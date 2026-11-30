@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import "./FacultyDashboard.css";
 import Header from "../common/Header";
@@ -11,6 +11,21 @@ import {
   submitFacultyIaMarksApi,
   sendFacultyMessageApi,
   getFacultyMessagesApi,
+  getFacultyAchievementsApi,
+  addFacultyPublicationApi,
+  deleteFacultyPublicationApi,
+  addFacultyPatentApi,
+  deleteFacultyPatentApi,
+  addFacultyFundingApi,
+  deleteFacultyFundingApi,
+  addFacultyResearchApi,
+  deleteFacultyResearchApi,
+  addFacultyAwardApi,
+  deleteFacultyAwardApi,
+  addFacultyWorkshopApi,
+  deleteFacultyWorkshopApi,
+  addFacultyFdpApi,
+  deleteFacultyFdpApi,
 } from "../services/apiService";
 import { DEPARTMENTS } from "../data/departments";
 import {
@@ -37,6 +52,10 @@ import {
   Phone,
   Upload,
   Eye,
+  ExternalLink,
+  Search,
+  Trash2,
+  Filter,
 } from "lucide-react";
 
 const PROFILE_FIELD_LABELS = {
@@ -303,108 +322,28 @@ export default function FacultyDashboard({
   const isTimetableSubmitted = Boolean(timetableSubmissions[timetableKey]);
 
   // Achievements sub-tab selection:
-  // 'publication' | 'patent' | 'funding' | 'research' | 'awards' | 'workshops' | 'fdp' | 'reports'
+  // 'publication' | 'patent' | 'funding' | 'research' | 'awards' | 'workshops' | 'fdp' | 'view'
   const [achievementsSubTab, setAchievementsSubTab] = useState("publication");
 
-  // Publications state with comprehensive dataset matching all required fields
-  const [publicationsList, setPublicationsList] = useState([
-    {
-      id: "PUB-1",
-      academicYear: "2025-26",
-      author: "Dr. Ramesh Kumar",
-      coAuthor: "Prof. Anitha Rao, Dr. Sudhir Prabhu",
-      titleOfPaper:
-        "Deep Learning-Based Semantic Image Segmentation for Low-Power Autonomous UAV Edge Devices",
-      journalConferenceName:
-        "IEEE Transactions on Industrial Informatics, Vol. 21, Issue 4, pp. 3201-3212",
-      nationalOrInternational: "International",
-      publicationType: "Journal",
-      issnIsbn: "ISSN 1551-3203",
-      doiLink: "https://doi.org/10.1109/TII.2025.3214567",
-      indexing: "Scopus",
-      qFactor: "Q1",
-      citations: 42,
-    },
-    {
-      id: "PUB-2",
-      academicYear: "2024-25",
-      author: "Dr. Ramesh Kumar",
-      coAuthor: "Dr. K. V. Rajesh, Sneha Pai",
-      titleOfPaper:
-        "Low-Power Reconfigurable VLSI Architecture for Real-Time Edge Signal Processing",
-      journalConferenceName:
-        "Elsevier Microprocessors and Microsystems, Vol. 104, Article 104891",
-      nationalOrInternational: "International",
-      publicationType: "Journal",
-      issnIsbn: "ISSN 0141-9331",
-      doiLink: "https://doi.org/10.1016/j.micpro.2024.104891",
-      indexing: "SCI",
-      qFactor: "Q2",
-      citations: 28,
-    },
-    {
-      id: "PUB-3",
-      academicYear: "2023-24",
-      author: "Dr. Ramesh Kumar",
-      coAuthor: "Prof. Mahesh Shetty",
-      titleOfPaper:
-        "FPGA Implementation of Pipelined FFT Architecture for High-Throughput 5G Baseband Systems",
-      journalConferenceName:
-        "Springer Wireless Personal Communications, Vol. 129, pp. 1145-1160",
-      nationalOrInternational: "International",
-      publicationType: "Journal",
-      issnIsbn: "ISSN 0929-6212",
-      doiLink: "https://doi.org/10.1007/s11277-023-10482-1",
-      indexing: "Scopus",
-      qFactor: "Q2",
-      citations: 36,
-    },
-    {
-      id: "PUB-4",
-      academicYear: "2024-25",
-      author: "Dr. Ramesh Kumar",
-      coAuthor: "Vikram Nayak, Dr. S. Rao",
-      titleOfPaper:
-        "Energy Efficient MAC Protocols for Wireless Body Area Networks in Healthcare Telemetry",
-      journalConferenceName:
-        "International Conference on Emerging Trends in VLSI & Embedded Systems (ICETVES 2024)",
-      nationalOrInternational: "International",
-      publicationType: "Conference",
-      issnIsbn: "ISBN 978-1-6654-9872-3",
-      doiLink: "https://doi.org/10.1109/ICETVES.2024.981245",
-      indexing: "IEEE Xplore",
-      qFactor: "Q3",
-      citations: 14,
-    },
-    {
-      id: "PUB-5",
-      academicYear: "2023-24",
-      author: "Dr. Ramesh Kumar",
-      coAuthor: "Dr. M. S. Bhat",
-      titleOfPaper:
-        "Security Paradigms and Cryptographic Acceleration on RISC-V SoC Architectures",
-      journalConferenceName:
-        "CRC Press / Taylor & Francis - Advances in Hardware Security, Chapter 7, pp. 145-178",
-      nationalOrInternational: "National",
-      publicationType: "Book Chapter",
-      issnIsbn: "ISBN 978-0-367-45892-1",
-      doiLink: "https://doi.org/10.1201/9781003029145-7",
-      indexing: "Scopus",
-      qFactor: "Q4",
-      citations: 9,
-    },
-  ]);
+  // Dynamic state for all 7 pill-shaped tabs (fetched from MySQL DB)
+  const [publicationsList, setPublicationsList] = useState([]);
+  const [patentsList, setPatentsList] = useState([]);
+  const [fundingList, setFundingList] = useState([]);
+  const [researchList, setResearchList] = useState([]);
+  const [awardsList, setAwardsList] = useState([]);
+  const [workshopsList, setWorkshopsList] = useState([]);
+  const [fdpList, setFdpList] = useState([]);
+  const [achievementsLoading, setAchievementsLoading] = useState(true);
 
-  // Publication filter states
+  // Consolidated View Academic Year Filter
+  const [viewFilterYear, setViewFilterYear] = useState("All");
+
+  // 1. Publication Form & Handlers
   const [pubFilterYear, setPubFilterYear] = useState("All");
   const [showAddPubForm, setShowAddPubForm] = useState(false);
-
-  // New Publication form state with the exact requested fields:
-  // Academic Year, Author, Co-Author, Title of Paper, Name of Journal/Conference,
-  // National or International, Publication Type, ISSN/ISBN, DOI link, Indexing, Q Factor
   const initialPubFormState = {
     academicYear: "2026-27",
-    author: "Dr. Ramesh Kumar",
+    author: "Mr. nikhil",
     coAuthor: "",
     titleOfPaper: "",
     journalConferenceName: "",
@@ -414,19 +353,17 @@ export default function FacultyDashboard({
     doiLink: "",
     indexing: "Scopus",
     qFactor: "Q1",
+    citations: 0,
+    year: 2026,
   };
-
   const [pubFormData, setPubFormData] = useState(initialPubFormState);
 
   const handlePubFormChange = (e) => {
     const { name, value } = e.target;
-    setPubFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setPubFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handlePubFormSubmit = (e) => {
+  const handlePubFormSubmit = async (e) => {
     e.preventDefault();
     if (!pubFormData.titleOfPaper.trim()) {
       showToast("Please enter the Title of Paper");
@@ -441,96 +378,41 @@ export default function FacultyDashboard({
       return;
     }
 
-    const newRecord = {
-      id: `PUB-${Date.now()}`,
-      ...pubFormData,
-      citations: 0,
-    };
-
-    setPublicationsList((prev) => [newRecord, ...prev]);
-    showToast(
-      `Publication "${newRecord.titleOfPaper.slice(0, 32)}..." added successfully!`,
-    );
-    setPubFormData({
-      ...initialPubFormState,
-      academicYear: pubFormData.academicYear,
-    });
-    setShowAddPubForm(false);
+    try {
+      const payload = {
+        ...pubFormData,
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyPublicationApi(payload, authToken);
+      setPublicationsList((prev) => [created, ...prev]);
+      showToast(`Publication "${created.titleOfPaper.slice(0, 32)}..." added and stored in DB!`);
+      setPubFormData({
+        ...initialPubFormState,
+        academicYear: pubFormData.academicYear,
+      });
+      setShowAddPubForm(false);
+    } catch (err) {
+      showToast(`Failed to save publication: ${err.message}`);
+    }
   };
 
-  // Patents state with realistic records matching all requested fields:
-  // academicYear, applicantName, coApplicantName, title, applicationNumber,
-  // filedDate, publishedDate, status (Published | Granted),
-  // patentType (Design | Utility | Copyright | Trademark), certificateName
-  const [patentsList, setPatentsList] = useState([
-    {
-      id: "PAT-001",
-      academicYear: "2025-26",
-      applicantName: "Dr. Ramesh Kumar",
-      coApplicantName: "AJIET IoT Research Group, Prof. Anitha Rao",
-      title:
-        "IoT-Enabled Smart Agricultural Soil Health Monitoring Sensor Unit",
-      applicationNumber: "202441012345 A",
-      filedDate: "2024-02-15",
-      publishedDate: "2024-04-12",
-      status: "Published",
-      patentType: "Utility",
-      certificateName: "Patent_Publication_202441012345.pdf",
-    },
-    {
-      id: "PAT-002",
-      academicYear: "2024-25",
-      applicantName: "Dr. Ramesh Kumar",
-      coApplicantName: "A J Institute of Engineering & Technology",
-      title:
-        "Low-Power Reconfigurable Edge AI Processor for Aerial Surveillance Drones",
-      applicationNumber: "202341054321",
-      filedDate: "2023-08-20",
-      publishedDate: "2024-01-10",
-      status: "Granted",
-      patentType: "Design",
-      certificateName: "Patent_Grant_Certificate_489124.pdf",
-    },
-    {
-      id: "PAT-003",
-      academicYear: "2023-24",
-      applicantName: "Dr. Ramesh Kumar",
-      coApplicantName: "Dr. Sudhir Prabhu",
-      title:
-        "AJIET Embedded IoT Firmware Architecture for Real-Time Edge Telemetry",
-      applicationNumber: "SW-18492/2023",
-      filedDate: "2023-05-10",
-      publishedDate: "2023-09-18",
-      status: "Granted",
-      patentType: "Copyright",
-      certificateName: "Copyright_Registration_SW18492.pdf",
-    },
-    {
-      id: "PAT-004",
-      academicYear: "2024-25",
-      applicantName: "A J Institute of Engineering & Technology",
-      coApplicantName: "Dr. Ramesh Kumar (Brand Coordinator)",
-      title: "AJIET EduTech Smart Campus Management Logo & Device Mark",
-      applicationNumber: "TM-5928104",
-      filedDate: "2024-01-05",
-      publishedDate: "2024-06-22",
-      status: "Published",
-      patentType: "Trademark",
-      certificateName: "Trademark_Journal_Ad_5928104.pdf",
-    },
-  ]);
+  const handleDeletePublication = async (pubId) => {
+    if (!window.confirm("Are you sure you want to delete this publication from the database?")) return;
+    try {
+      await deleteFacultyPublicationApi(pubId, authToken);
+      setPublicationsList((prev) => prev.filter((p) => p.id !== pubId));
+      showToast("Publication removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
 
-  // Patent filter states
+  // 2. Patents Form & Handlers
   const [patentFilterYear, setPatentFilterYear] = useState("All");
   const [showAddPatentForm, setShowAddPatentForm] = useState(false);
-
-  // New Patent Form State with requested fields:
-  // academic year, applicant name, co applicant name, title, application number,
-  // patent file date, patent published date, status (Published | Granted),
-  // type of patent (Design | Utility | Copyright | Trademark), upload the certificate
   const initialPatentFormState = {
     academicYear: "2026-27",
-    applicantName: "Dr. Ramesh Kumar",
+    applicantName: "Mr. nikhil",
     coApplicantName: "",
     title: "",
     applicationNumber: "",
@@ -540,29 +422,22 @@ export default function FacultyDashboard({
     patentType: "Utility",
     certificateName: "",
   };
-
   const [patentFormData, setPatentFormData] = useState(initialPatentFormState);
 
   const handlePatentFormChange = (e) => {
     const { name, value } = e.target;
-    setPatentFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setPatentFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handlePatentCertificateUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      setPatentFormData((prev) => ({
-        ...prev,
-        certificateName: file.name,
-      }));
+      setPatentFormData((prev) => ({ ...prev, certificateName: file.name }));
       showToast(`Selected certificate: ${file.name}`);
     }
   };
 
-  const handlePatentFormSubmit = (e) => {
+  const handlePatentFormSubmit = async (e) => {
     e.preventDefault();
     if (!patentFormData.title.trim()) {
       showToast("Please enter the Title of Patent / Invention");
@@ -577,91 +452,67 @@ export default function FacultyDashboard({
       return;
     }
 
-    const newRecord = {
-      id: `PAT-${Date.now()}`,
-      ...patentFormData,
-      certificateName:
-        patentFormData.certificateName || "Patent_Certificate_Uploaded.pdf",
-    };
-
-    setPatentsList((prev) => [newRecord, ...prev]);
-    showToast(
-      `Patent "${newRecord.title.slice(0, 32)}..." registered successfully!`,
-    );
-    setPatentFormData({
-      ...initialPatentFormState,
-      academicYear: patentFormData.academicYear,
-    });
-    setShowAddPatentForm(false);
+    try {
+      const payload = {
+        ...patentFormData,
+        certificateName: patentFormData.certificateName || "Patent_Certificate.pdf",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyPatentApi(payload, authToken);
+      setPatentsList((prev) => [created, ...prev]);
+      showToast(`Patent "${created.title.slice(0, 32)}..." registered and stored in DB!`);
+      setPatentFormData({
+        ...initialPatentFormState,
+        academicYear: patentFormData.academicYear,
+      });
+      setShowAddPatentForm(false);
+    } catch (err) {
+      showToast(`Failed to save patent: ${err.message}`);
+    }
   };
 
-  // Funding / Sponsored Research state
-  const [fundingList, setFundingList] = useState([
-    {
-      id: "FUND-1",
-      academicYear: "2023-24",
-      submissionDate: "2023-02-18",
-      projectTitle:
-        "IoT Based Coastal Environmental Quality Monitoring Network",
-      pi: "Dr. Ramesh Kumar",
-      coPi: "Prof. Anitha Rao",
-      agency: "Visvesvaraya Technological University",
-      fundAmount: "250000",
-      status: "Granted",
-      documentName: "VTU_Sanction_Order.pdf",
-    },
-    {
-      id: "FUND-2",
-      academicYear: "2024-25",
-      submissionDate: "2024-04-10",
-      projectTitle:
-        "Modernization of Advanced Embedded DSP and VLSI Laboratory",
-      pi: "Dr. Sudhir Prabhu",
-      coPi: "Dr. Ramesh Kumar",
-      agency: "All India Council for Technical Education",
-      fundAmount: "150000",
-      status: "Submitted",
-      documentName: "AICTE_MODROBS_Proposal.pdf",
-    },
-  ]);
+  const handleDeletePatent = async (patId) => {
+    if (!window.confirm("Are you sure you want to delete this patent record from the database?")) return;
+    try {
+      await deleteFacultyPatentApi(patId, authToken);
+      setPatentsList((prev) => prev.filter((p) => p.id !== patId));
+      showToast("Patent record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
+  // 3. Funding Form & Handlers
   const [showAddFundingForm, setShowAddFundingForm] = useState(false);
   const [fundingFilterYear, setFundingFilterYear] = useState("All");
   const initialFundingFormState = {
     academicYear: "2026-27",
     submissionDate: "",
     projectTitle: "",
-    pi: "Dr. Ramesh Kumar",
+    pi: "Mr. nikhil",
     coPi: "",
     agency: "",
     fundAmount: "",
     status: "Submitted",
     documentName: "",
   };
-  const [fundingFormData, setFundingFormData] = useState(
-    initialFundingFormState,
-  );
+  const [fundingFormData, setFundingFormData] = useState(initialFundingFormState);
   const [achievementViewRecord, setAchievementViewRecord] = useState(null);
 
   const handleFundingFormChange = (e) => {
     const { name, value } = e.target;
-    setFundingFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFundingFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleFundingDocumentUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      setFundingFormData((prev) => ({
-        ...prev,
-        documentName: file.name,
-      }));
+      setFundingFormData((prev) => ({ ...prev, documentName: file.name }));
       showToast(`Selected document: ${file.name}`);
     }
   };
 
-  const handleFundingFormSubmit = (e) => {
+  const handleFundingFormSubmit = async (e) => {
     e.preventDefault();
     if (!fundingFormData.submissionDate) {
       showToast("Please select the Date of Submission");
@@ -679,26 +530,259 @@ export default function FacultyDashboard({
       showToast("Please enter the Funding Agency");
       return;
     }
-    if (
-      !fundingFormData.fundAmount ||
-      Number(fundingFormData.fundAmount) <= 0
-    ) {
+    if (!fundingFormData.fundAmount || Number(fundingFormData.fundAmount) <= 0) {
       showToast("Please enter a valid Fund Amount");
       return;
     }
 
-    const newRecord = {
-      id: `FUND-${Date.now()}`,
-      ...fundingFormData,
-      documentName: fundingFormData.documentName || "Funding_Document.pdf",
-    };
+    try {
+      const payload = {
+        ...fundingFormData,
+        documentName: fundingFormData.documentName || "Funding_Sanction_Order.pdf",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyFundingApi(payload, authToken);
+      setFundingList((prev) => [created, ...prev]);
+      showToast(`Funding record "${created.projectTitle.slice(0, 32)}..." saved to database!`);
+      setFundingFormData(initialFundingFormState);
+      setShowAddFundingForm(false);
+    } catch (err) {
+      showToast(`Failed to save funding: ${err.message}`);
+    }
+  };
 
-    setFundingList((prev) => [newRecord, ...prev]);
-    showToast(
-      `Funding record "${newRecord.projectTitle.slice(0, 32)}..." submitted successfully!`,
-    );
-    setFundingFormData(initialFundingFormState);
-    setShowAddFundingForm(false);
+  const handleDeleteFunding = async (fundId) => {
+    if (!window.confirm("Are you sure you want to delete this funding record from the database?")) return;
+    try {
+      await deleteFacultyFundingApi(fundId, authToken);
+      setFundingList((prev) => prev.filter((f) => f.id !== fundId));
+      showToast("Funding record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
+  // 4. Research Guidance & Domains Form & Handlers
+  const [showAddResearchForm, setShowAddResearchForm] = useState(false);
+  const initialResearchFormState = {
+    academicYear: "2026-27",
+    category: "PhD Scholar",
+    scholarName: "",
+    usn: "",
+    researchArea: "",
+    year: "2026",
+    status: "Active",
+  };
+  const [researchFormData, setResearchFormData] = useState(initialResearchFormState);
+
+  const handleResearchFormChange = (e) => {
+    const { name, value } = e.target;
+    setResearchFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleResearchFormSubmit = async (e) => {
+    e.preventDefault();
+    if (!researchFormData.scholarName.trim()) {
+      showToast("Please enter Scholar / Domain Name");
+      return;
+    }
+    if (!researchFormData.researchArea.trim()) {
+      showToast("Please enter Research Area");
+      return;
+    }
+
+    try {
+      const payload = {
+        ...researchFormData,
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyResearchApi(payload, authToken);
+      setResearchList((prev) => [created, ...prev]);
+      showToast("Research record saved to database!");
+      setResearchFormData(initialResearchFormState);
+      setShowAddResearchForm(false);
+    } catch (err) {
+      showToast(`Failed to save research record: ${err.message}`);
+    }
+  };
+
+  const handleDeleteResearch = async (resId) => {
+    if (!window.confirm("Are you sure you want to delete this research record from the database?")) return;
+    try {
+      await deleteFacultyResearchApi(resId, authToken);
+      setResearchList((prev) => prev.filter((r) => r.id !== resId));
+      showToast("Research record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
+  // 5. Honors & Awards Form & Handlers
+  const [showAddAwardForm, setShowAddAwardForm] = useState(false);
+  const initialAwardFormState = {
+    academicYear: "2026-27",
+    awardTitle: "",
+    conferringBody: "",
+    description: "",
+    awardDate: "2026",
+    recognitionLevel: "National",
+    certificateName: "",
+  };
+  const [awardFormData, setAwardFormData] = useState(initialAwardFormState);
+
+  const handleAwardFormChange = (e) => {
+    const { name, value } = e.target;
+    setAwardFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleAwardFormSubmit = async (e) => {
+    e.preventDefault();
+    if (!awardFormData.awardTitle.trim()) {
+      showToast("Please enter Award Title");
+      return;
+    }
+    if (!awardFormData.conferringBody.trim()) {
+      showToast("Please enter Conferring Body / Organization");
+      return;
+    }
+
+    try {
+      const payload = {
+        ...awardFormData,
+        certificateName: awardFormData.certificateName || "Award_Certificate.pdf",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyAwardApi(payload, authToken);
+      setAwardsList((prev) => [created, ...prev]);
+      showToast(`Award "${created.awardTitle.slice(0, 32)}..." saved to database!`);
+      setAwardFormData(initialAwardFormState);
+      setShowAddAwardForm(false);
+    } catch (err) {
+      showToast(`Failed to save award: ${err.message}`);
+    }
+  };
+
+  const handleDeleteAward = async (awdId) => {
+    if (!window.confirm("Are you sure you want to delete this award record from the database?")) return;
+    try {
+      await deleteFacultyAwardApi(awdId, authToken);
+      setAwardsList((prev) => prev.filter((a) => a.id !== awdId));
+      showToast("Award record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
+  // 6. Workshops Form & Handlers
+  const [showAddWorkshopForm, setShowAddWorkshopForm] = useState(false);
+  const initialWorkshopFormState = {
+    academicYear: "2026-27",
+    workshopTitle: "",
+    role: "Participant",
+    organizingInstitute: "",
+    durationDates: "1 Day",
+    audience: "",
+    certificateName: "",
+  };
+  const [workshopFormData, setWorkshopFormData] = useState(initialWorkshopFormState);
+
+  const handleWorkshopFormChange = (e) => {
+    const { name, value } = e.target;
+    setWorkshopFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleWorkshopFormSubmit = async (e) => {
+    e.preventDefault();
+    if (!workshopFormData.workshopTitle.trim()) {
+      showToast("Please enter Workshop Theme & Title");
+      return;
+    }
+    if (!workshopFormData.organizingInstitute.trim()) {
+      showToast("Please enter Organizing Institute");
+      return;
+    }
+
+    try {
+      const payload = {
+        ...workshopFormData,
+        certificateName: workshopFormData.certificateName || "Workshop_Certificate.pdf",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyWorkshopApi(payload, authToken);
+      setWorkshopsList((prev) => [created, ...prev]);
+      showToast("Workshop record saved to database!");
+      setWorkshopFormData(initialWorkshopFormState);
+      setShowAddWorkshopForm(false);
+    } catch (err) {
+      showToast(`Failed to save workshop: ${err.message}`);
+    }
+  };
+
+  const handleDeleteWorkshop = async (wsId) => {
+    if (!window.confirm("Are you sure you want to delete this workshop record from the database?")) return;
+    try {
+      await deleteFacultyWorkshopApi(wsId, authToken);
+      setWorkshopsList((prev) => prev.filter((w) => w.id !== wsId));
+      showToast("Workshop record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
+  // 7. FDP Form & Handlers
+  const [showAddFdpForm, setShowAddFdpForm] = useState(false);
+  const initialFdpFormState = {
+    academicYear: "2026-27",
+    fdpTitle: "",
+    fdpType: "ATAL",
+    organizingInstitute: "",
+    durationDates: "5 Days",
+    status: "Certified",
+    certificateName: "",
+  };
+  const [fdpFormData, setFdpFormData] = useState(initialFdpFormState);
+
+  const handleFdpFormChange = (e) => {
+    const { name, value } = e.target;
+    setFdpFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleFdpFormSubmit = async (e) => {
+    e.preventDefault();
+    if (!fdpFormData.fdpTitle.trim()) {
+      showToast("Please enter FDP Program Title");
+      return;
+    }
+    if (!fdpFormData.organizingInstitute.trim()) {
+      showToast("Please enter Host Institution");
+      return;
+    }
+
+    try {
+      const payload = {
+        ...fdpFormData,
+        certificateName: fdpFormData.certificateName || "FDP_Certificate.pdf",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyFdpApi(payload, authToken);
+      setFdpList((prev) => [created, ...prev]);
+      showToast("FDP record saved to database!");
+      setFdpFormData(initialFdpFormState);
+      setShowAddFdpForm(false);
+    } catch (err) {
+      showToast(`Failed to save FDP: ${err.message}`);
+    }
+  };
+
+  const handleDeleteFdp = async (fdpId) => {
+    if (!window.confirm("Are you sure you want to delete this FDP record from the database?")) return;
+    try {
+      await deleteFacultyFdpApi(fdpId, authToken);
+      setFdpList((prev) => prev.filter((f) => f.id !== fdpId));
+      showToast("FDP record removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
   };
 
   // Subjects assigned via HOD/API
@@ -878,6 +962,36 @@ export default function FacultyDashboard({
       )
       .catch(() => setSentMessages([]));
   }, [profileData.facultyId]);
+
+  // Dynamic fetch of all 7 achievements pill tabs from MySQL database
+  useEffect(() => {
+    let isCurrent = true;
+    const loadAchievements = async () => {
+      setAchievementsLoading(true);
+      try {
+        const facId = profileData.facultyId || currentUser?.username || "DEFAULT";
+        const data = await getFacultyAchievementsApi(facId, authToken);
+        if (isCurrent && data) {
+          setPublicationsList(data.publications || []);
+          setPatentsList(data.patents || []);
+          setFundingList(data.funding || []);
+          setResearchList(data.research || []);
+          setAwardsList(data.awards || []);
+          setWorkshopsList(data.workshops || []);
+          setFdpList(data.fdp || []);
+        }
+      } catch (err) {
+        console.error("Failed to load achievements from database:", err);
+      } finally {
+        if (isCurrent) setAchievementsLoading(false);
+      }
+    };
+
+    loadAchievements();
+    return () => {
+      isCurrent = false;
+    };
+  }, [profileData.facultyId, authToken]);
 
   // Fetch assignments only after the signed-in faculty profile is resolved.
   useEffect(() => {
@@ -1527,6 +1641,92 @@ export default function FacultyDashboard({
     return matchesYear;
   });
 
+  // Filtered Funding by Academic Year
+  const filteredFunding = fundingList.filter((fund) => {
+    const matchesYear =
+      fundingFilterYear === "All" || fund.academicYear === fundingFilterYear;
+    return matchesYear;
+  });
+
+  // Available academic years for View page
+  const availableAcademicYears = useMemo(() => {
+    const years = [
+      "2026-27",
+      "2025-26",
+      "2024-25",
+      "2023-24",
+      "2022-23",
+      "2021-22",
+      "2017-18",
+      "2014-15",
+      "2013-14",
+    ];
+    const set = new Set(years);
+    [
+      ...publicationsList,
+      ...patentsList,
+      ...fundingList,
+      ...researchList,
+      ...awardsList,
+      ...workshopsList,
+      ...fdpList,
+    ].forEach((item) => {
+      if (item && item.academicYear) set.add(item.academicYear);
+    });
+    return Array.from(set).sort().reverse();
+  }, [
+    publicationsList,
+    patentsList,
+    fundingList,
+    researchList,
+    awardsList,
+    workshopsList,
+    fdpList,
+  ]);
+
+  // Filtered lists for the Consolidated View page
+  const viewPublications = useMemo(() => {
+    return publicationsList.filter(
+      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+    );
+  }, [publicationsList, viewFilterYear]);
+
+  const viewPatents = useMemo(() => {
+    return patentsList.filter(
+      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+    );
+  }, [patentsList, viewFilterYear]);
+
+  const viewFunding = useMemo(() => {
+    return fundingList.filter(
+      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+    );
+  }, [fundingList, viewFilterYear]);
+
+  const viewResearch = useMemo(() => {
+    return researchList.filter(
+      (r) => viewFilterYear === "All" || r.academicYear === viewFilterYear
+    );
+  }, [researchList, viewFilterYear]);
+
+  const viewAwards = useMemo(() => {
+    return awardsList.filter(
+      (a) => viewFilterYear === "All" || a.academicYear === viewFilterYear
+    );
+  }, [awardsList, viewFilterYear]);
+
+  const viewWorkshops = useMemo(() => {
+    return workshopsList.filter(
+      (w) => viewFilterYear === "All" || w.academicYear === viewFilterYear
+    );
+  }, [workshopsList, viewFilterYear]);
+
+  const viewFdp = useMemo(() => {
+    return fdpList.filter(
+      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+    );
+  }, [fdpList, viewFilterYear]);
+
   const filteredMessageUsns = SAMPLE_STUDENT_USNS.filter(
     (usn) =>
       usn.toLowerCase().includes(messageUsnQuery.trim().toLowerCase()) &&
@@ -1618,6 +1818,7 @@ export default function FacultyDashboard({
               <nav className="sidebar-nav-menu">
                 <div className="sidebar-menu-heading">Faculty Operations</div>
 
+                {/* 1. Profile */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "profile" ? "active" : ""}`}
@@ -1635,6 +1836,7 @@ export default function FacultyDashboard({
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 2. Achievements */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "achievements" ? "active" : ""}`}
@@ -1652,6 +1854,7 @@ export default function FacultyDashboard({
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 3. Time Table */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "timetable" ? "active" : ""}`}
@@ -1662,11 +1865,14 @@ export default function FacultyDashboard({
                   </div>
                   <div className="nav-item-text">
                     <span className="nav-title">Time Table</span>
-                    <span className="nav-subtitle">Teaching schedule</span>
+                    <span className="nav-subtitle">
+                      Upload and view schedules
+                    </span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 4. Subject Details */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "courses" ? "active" : ""}`}
@@ -1678,12 +1884,13 @@ export default function FacultyDashboard({
                   <div className="nav-item-text">
                     <span className="nav-title">Subject Details</span>
                     <span className="nav-subtitle">
-                      Assigned subjects and courses
+                      Attendance &amp; IA marks
                     </span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 5. Other Responsibilities */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "events" ? "active" : ""}`}
@@ -1694,11 +1901,14 @@ export default function FacultyDashboard({
                   </div>
                   <div className="nav-item-text">
                     <span className="nav-title">Other Responsibilities</span>
-                    <span className="nav-subtitle">Events and activities</span>
+                    <span className="nav-subtitle">
+                      Events &amp; student activities
+                    </span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 6. Message */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "message" ? "active" : ""}`}
@@ -1709,11 +1919,14 @@ export default function FacultyDashboard({
                   </div>
                   <div className="nav-item-text">
                     <span className="nav-title">Message</span>
-                    <span className="nav-subtitle">Faculty communications</span>
+                    <span className="nav-subtitle">
+                      Broadcast to students
+                    </span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
 
+                {/* 7. Leave apply */}
                 <button
                   type="button"
                   className={`sidebar-nav-item ${activeTab === "leave" ? "active" : ""}`}
@@ -1723,8 +1936,10 @@ export default function FacultyDashboard({
                     <FileText size={18} />
                   </div>
                   <div className="nav-item-text">
-                    <span className="nav-title">Leave Apply</span>
-                    <span className="nav-subtitle">Leave requests</span>
+                    <span className="nav-title">Leave apply</span>
+                    <span className="nav-subtitle">
+                      Submit request for approval
+                    </span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
@@ -1784,7 +1999,7 @@ export default function FacultyDashboard({
                 <div className="mini-icon-wrap">
                   <BookOpen size={19} />
                 </div>
-                <span className="mini-item-label">Subject Details</span>
+                <span className="mini-item-label">Subjects</span>
               </button>
 
               <button
@@ -1796,7 +2011,7 @@ export default function FacultyDashboard({
                 <div className="mini-icon-wrap">
                   <Users size={19} />
                 </div>
-                <span className="mini-item-label">Other Responsibilities</span>
+                <span className="mini-item-label">Activities</span>
               </button>
 
               <button
@@ -1815,12 +2030,12 @@ export default function FacultyDashboard({
                 type="button"
                 className={`sidebar-mini-item ${activeTab === "leave" ? "active" : ""}`}
                 onClick={() => setActiveTab("leave")}
-                title="Leave Apply"
+                title="Leave apply"
               >
                 <div className="mini-icon-wrap">
                   <FileText size={19} />
                 </div>
-                <span className="mini-item-label">Leave Apply</span>
+                <span className="mini-item-label">Leave</span>
               </button>
             </nav>
           )}
@@ -2098,11 +2313,12 @@ export default function FacultyDashboard({
                 </button>
                 <button
                   type="button"
-                  className={`achievements-pill-btn ${achievementsSubTab === "reports" ? "active" : ""}`}
-                  onClick={() => setAchievementsSubTab("reports")}
+                  className={`achievements-pill-btn achievements-view-btn ${achievementsSubTab === "view" ? "active" : ""}`}
+                  onClick={() => setAchievementsSubTab("view")}
+                  title="View Consolidated Achievements &amp; Google Scholar Profile"
                 >
-                  <FileSpreadsheet size={14} />
-                  <span>Report Generation</span>
+                  <Eye size={14} />
+                  <span>View</span>
                 </button>
               </div>
 
@@ -2225,7 +2441,7 @@ export default function FacultyDashboard({
                                 name="author"
                                 value={pubFormData.author}
                                 onChange={handlePubFormChange}
-                                placeholder="Primary author name (e.g., Dr. Ramesh Kumar)"
+                                placeholder="Primary author name (e.g., Mr. nikhil)"
                                 className="pub-form-input"
                                 required
                               />
@@ -2509,6 +2725,16 @@ export default function FacultyDashboard({
                                       >
                                         View
                                       </button>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete publication from DB"
+                                        aria-label="Delete publication"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeletePublication(pub.id)}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
                                     </div>
                                   </td>
                                 </tr>
@@ -2644,7 +2870,7 @@ export default function FacultyDashboard({
                                 name="applicantName"
                                 value={patentFormData.applicantName}
                                 onChange={handlePatentFormChange}
-                                placeholder="Primary applicant name (e.g., Dr. Ramesh Kumar)"
+                                placeholder="Primary applicant name (e.g., Mr. nikhil)"
                                 className="pub-form-input"
                                 required
                               />
@@ -2889,6 +3115,16 @@ export default function FacultyDashboard({
                                         }
                                       >
                                         View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete patent from DB"
+                                        aria-label="Delete patent"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeletePatent(pat.id)}
+                                      >
+                                        <Trash2 size={13} />
                                       </button>
                                     </div>
                                   </td>
@@ -3288,6 +3524,16 @@ export default function FacultyDashboard({
                                         >
                                           View
                                         </button>
+                                        <button
+                                          type="button"
+                                          className="achievement-action-btn"
+                                          title="Delete funding from DB"
+                                          aria-label="Delete funding"
+                                          style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                          onClick={() => handleDeleteFunding(fund.id)}
+                                        >
+                                          <Trash2 size={13} />
+                                        </button>
                                       </div>
                                     </td>
                                   </tr>
@@ -3311,88 +3557,131 @@ export default function FacultyDashboard({
                           Research Domains &amp; Doctoral Supervision
                         </h2>
                         <p className="toolbar-subheading">
-                          Supervision of registered Ph.D. scholars and
-                          institutional laboratory infrastructure
+                          Supervision of registered Ph.D. scholars and institutional research domains stored in database
                         </p>
                       </div>
                       <button
                         type="button"
                         className="btn-primary-action"
-                        onClick={() =>
-                          showToast("Add research scholar record dialog opened")
-                        }
+                        onClick={() => setShowAddResearchForm((prev) => !prev)}
                       >
-                        <Plus size={15} />
-                        <span>Log Research Record</span>
+                        {showAddResearchForm ? <X size={15} /> : <Plus size={15} />}
+                        <span>{showAddResearchForm ? "Close Form" : "Log Research Record"}</span>
                       </button>
                     </div>
 
+                    {showAddResearchForm && (
+                      <div className="pub-form-card">
+                        <div className="pub-form-header">
+                          <div className="pub-form-title-group">
+                            <Plus size={16} className="text-primary" />
+                            <div>
+                              <h3 className="pub-form-title">Enter Research Guidance / Domain Record</h3>
+                              <p className="pub-form-desc">Log registered doctoral scholars or research competencies directly into database</p>
+                            </div>
+                          </div>
+                        </div>
+                        <form onSubmit={handleResearchFormSubmit} className="pub-form-body">
+                          <div className="pub-form-grid">
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Record Category <span className="req-star">*</span></label>
+                              <select name="category" value={researchFormData.category} onChange={handleResearchFormChange} className="pub-form-input pub-form-select">
+                                <option value="PhD Scholar">PhD Scholar Under Guidance</option>
+                                <option value="Research Domain">Active Research Domain</option>
+                              </select>
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">{researchFormData.category === "PhD Scholar" ? "Scholar Name" : "Domain Title"} <span className="req-star">*</span></label>
+                              <input type="text" name="scholarName" value={researchFormData.scholarName} onChange={handleResearchFormChange} placeholder={researchFormData.category === "PhD Scholar" ? "e.g., Mrs. Priya Shenoy" : "e.g., Edge AI & TinyML"} className="pub-form-input" required />
+                            </div>
+                            {researchFormData.category === "PhD Scholar" && (
+                              <div className="pub-form-field">
+                                <label className="pub-field-label">University USN / Reg No</label>
+                                <input type="text" name="usn" value={researchFormData.usn} onChange={handleResearchFormChange} placeholder="e.g., 4JK22PE001" className="pub-form-input" />
+                              </div>
+                            )}
+                            <div className="pub-form-field" style={{ gridColumn: researchFormData.category === "PhD Scholar" ? "span 1" : "span 2" }}>
+                              <label className="pub-field-label">Research Area / Description <span className="req-star">*</span></label>
+                              <input type="text" name="researchArea" value={researchFormData.researchArea} onChange={handleResearchFormChange} placeholder="e.g., Deep Learning Architectures for Edge UAV Detection" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Registration Year</label>
+                              <input type="text" name="year" value={researchFormData.year} onChange={handleResearchFormChange} placeholder="e.g., 2024" className="pub-form-input" />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Progress Status</label>
+                              <select name="status" value={researchFormData.status} onChange={handleResearchFormChange} className="pub-form-input pub-form-select">
+                                <option value="Active">Active</option>
+                                <option value="Coursework Completed">Coursework Completed</option>
+                                <option value="Comprehensive Viva Completed">Comprehensive Viva Completed</option>
+                                <option value="Thesis Submitted">Thesis Submitted</option>
+                                <option value="Degree Awarded">Degree Awarded</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div className="pub-form-actions">
+                            <button type="submit" className="btn-primary-action">
+                              <CheckCircle2 size={15} />
+                              <span>Save to Database</span>
+                            </button>
+                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddResearchForm(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
                     <div className="p-20">
-                      <h4
-                        style={{
-                          margin: "0 0 10px 0",
-                          fontSize: "0.9rem",
-                          color: "var(--faculty-navy)",
-                          fontWeight: 800,
-                        }}
-                      >
+                      <h4 style={{ margin: "0 0 10px 0", fontSize: "0.9rem", color: "var(--faculty-navy)", fontWeight: 800 }}>
                         Active Research Domains
                       </h4>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "10px",
-                          flexWrap: "wrap",
-                          marginBottom: "1.25rem",
-                        }}
-                      >
-                        <span
-                          className="hero-pill"
-                          style={{
-                            background: "#e0f2fe",
-                            color: "#0369a1",
-                            borderColor: "#bae6fd",
-                            padding: "6px 12px",
-                            fontSize: "0.8rem",
-                          }}
-                        >
-                          Edge Computing &amp; TinyML for Embedded Vision
-                        </span>
-                        <span
-                          className="hero-pill"
-                          style={{
-                            background: "#e0f2fe",
-                            color: "#0369a1",
-                            borderColor: "#bae6fd",
-                            padding: "6px 12px",
-                            fontSize: "0.8rem",
-                          }}
-                        >
-                          Reconfigurable VLSI Architectures &amp; FPGA DSP
-                        </span>
-                        <span
-                          className="hero-pill"
-                          style={{
-                            background: "#e0f2fe",
-                            color: "#0369a1",
-                            borderColor: "#bae6fd",
-                            padding: "6px 12px",
-                            fontSize: "0.8rem",
-                          }}
-                        >
-                          IoT Wireless Sensor Networks for Environmental
-                          Telemetry
-                        </span>
+                      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "1.25rem" }}>
+                        {researchList.filter((r) => r.category === "Research Domain").length > 0 ? (
+                          researchList
+                            .filter((r) => r.category === "Research Domain")
+                            .map((domain) => (
+                              <span
+                                key={domain.id}
+                                className="hero-pill"
+                                style={{
+                                  background: "#e0f2fe",
+                                  color: "#0369a1",
+                                  borderColor: "#bae6fd",
+                                  padding: "6px 12px",
+                                  fontSize: "0.8rem",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                }}
+                              >
+                                <strong>{domain.scholarName}:</strong> {domain.researchArea}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteResearch(domain.id)}
+                                  style={{
+                                    background: "none",
+                                    border: "none",
+                                    color: "#ef4444",
+                                    cursor: "pointer",
+                                    padding: "0 2px",
+                                    fontSize: "14px",
+                                    fontWeight: "bold",
+                                  }}
+                                  title="Delete domain from DB"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))
+                        ) : (
+                          <p style={{ color: "#64748b", fontSize: "0.85rem", fontStyle: "italic" }}>
+                            No research domains recorded yet. Add one via "Log Research Record".
+                          </p>
+                        )}
                       </div>
 
-                      <h4
-                        style={{
-                          margin: "0 0 10px 0",
-                          fontSize: "0.9rem",
-                          color: "var(--faculty-navy)",
-                          fontWeight: 800,
-                        }}
-                      >
+                      <h4 style={{ margin: "0 0 10px 0", fontSize: "0.9rem", color: "var(--faculty-navy)", fontWeight: 800 }}>
                         VTU Registered Ph.D. Scholars Under Guidance
                       </h4>
                       <div className="erp-table-responsive">
@@ -3404,49 +3693,51 @@ export default function FacultyDashboard({
                               <th>Research Area</th>
                               <th>Year</th>
                               <th>Status</th>
+                              <th style={{ width: "80px" }}>Actions</th>
                             </tr>
                           </thead>
                           <tbody>
-                            <tr>
-                              <td>
-                                <strong>Mrs. Priya Shenoy</strong>
-                              </td>
-                              <td>
-                                <span className="erp-code-pill">
-                                  4JK22PE001
-                                </span>
-                              </td>
-                              <td>
-                                Deep Learning Architectures for Edge UAV
-                                Detection
-                              </td>
-                              <td>2022</td>
-                              <td>
-                                <span className="status-badge completed">
-                                  Comprehensive Viva Completed
-                                </span>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td>
-                                <strong>Mr. Karthik Hegde</strong>
-                              </td>
-                              <td>
-                                <span className="erp-code-pill">
-                                  4JK23PE004
-                                </span>
-                              </td>
-                              <td>
-                                Ultra-Low Power Biosensors for Wearable
-                                Healthcare
-                              </td>
-                              <td>2023</td>
-                              <td>
-                                <span className="status-badge upcoming">
-                                  Coursework Completed
-                                </span>
-                              </td>
-                            </tr>
+                            {researchList.filter((r) => r.category !== "Research Domain").length === 0 ? (
+                              <tr>
+                                <td colSpan="6" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
+                                  No registered research scholars found in database. Use "Log Research Record" above to add one.
+                                </td>
+                              </tr>
+                            ) : (
+                              researchList
+                                .filter((r) => r.category !== "Research Domain")
+                                .map((scholar) => (
+                                  <tr key={scholar.id}>
+                                    <td><strong>{scholar.scholarName}</strong></td>
+                                    <td><span className="erp-code-pill">{scholar.usn || "N/A"}</span></td>
+                                    <td>{scholar.researchArea}</td>
+                                    <td>{scholar.year}</td>
+                                    <td>
+                                      <span
+                                        className={`status-badge ${
+                                          scholar.status.toLowerCase().includes("completed")
+                                            ? "completed"
+                                            : "upcoming"
+                                        }`}
+                                      >
+                                        {scholar.status}
+                                      </span>
+                                    </td>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete research record from DB"
+                                        aria-label="Delete research record"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeleteResearch(scholar.id)}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -3465,75 +3756,107 @@ export default function FacultyDashboard({
                           Academic Honors, Medals &amp; Recognitions
                         </h2>
                         <p className="toolbar-subheading">
-                          Distinctions awarded by professional societies,
-                          universities, and institutions
+                          Distinctions awarded by professional societies, universities, and institutions stored in database
                         </p>
                       </div>
                       <button
                         type="button"
                         className="btn-primary-action"
-                        onClick={() => showToast("Add award form opened")}
+                        onClick={() => setShowAddAwardForm((prev) => !prev)}
                       >
-                        <Plus size={15} />
-                        <span>Add Award</span>
+                        {showAddAwardForm ? <X size={15} /> : <Plus size={15} />}
+                        <span>{showAddAwardForm ? "Close Form" : "Add Award"}</span>
                       </button>
                     </div>
 
+                    {showAddAwardForm && (
+                      <div className="pub-form-card">
+                        <div className="pub-form-header">
+                          <div className="pub-form-title-group">
+                            <Plus size={16} className="text-primary" />
+                            <div>
+                              <h3 className="pub-form-title">Enter Award / Honor Details</h3>
+                              <p className="pub-form-desc">Save recognition or distinction directly to database</p>
+                            </div>
+                          </div>
+                        </div>
+                        <form onSubmit={handleAwardFormSubmit} className="pub-form-body">
+                          <div className="pub-form-grid">
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Award Title <span className="req-star">*</span></label>
+                              <input type="text" name="awardTitle" value={awardFormData.awardTitle} onChange={handleAwardFormChange} placeholder="e.g., Best Faculty Researcher of the Year" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Conferring Body / Organization <span className="req-star">*</span></label>
+                              <input type="text" name="conferringBody" value={awardFormData.conferringBody} onChange={handleAwardFormChange} placeholder="e.g., IEEE Bangalore Section or AJIET" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
+                              <label className="pub-field-label">Description / Citation</label>
+                              <input type="text" name="description" value={awardFormData.description} onChange={handleAwardFormChange} placeholder="e.g., Awarded for highest number of Q1/Q2 Scopus indexed articles" className="pub-form-input" />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Conferral Date / Year</label>
+                              <input type="text" name="awardDate" value={awardFormData.awardDate} onChange={handleAwardFormChange} placeholder="e.g., Nov 2024" className="pub-form-input" />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Recognition Level</label>
+                              <select name="recognitionLevel" value={awardFormData.recognitionLevel} onChange={handleAwardFormChange} className="pub-form-input pub-form-select">
+                                <option value="International">International</option>
+                                <option value="National">National</option>
+                                <option value="State">State / University</option>
+                                <option value="Institutional">Institutional</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div className="pub-form-actions">
+                            <button type="submit" className="btn-primary-action">
+                              <CheckCircle2 size={15} />
+                              <span>Save Award to Database</span>
+                            </button>
+                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddAwardForm(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
                     <div className="p-20">
-                      <div className="award-item-row">
-                        <div className="award-icon-badge">
-                          <Award size={22} />
+                      {awardsList.length === 0 ? (
+                        <div className="empty-state-box">
+                          <Award size={32} className="text-muted" />
+                          <p className="empty-state-text">No honors or awards found in database. Click "Add Award" above to enter one.</p>
                         </div>
-                        <div className="award-details">
-                          <h4>Best Faculty Researcher of the Year (2024)</h4>
-                          <p>
-                            Awarded by AJ Institute of Engineering &amp;
-                            Technology for highest number of Q1/Q2 Scopus
-                            indexed articles.
-                          </p>
-                          <div className="award-meta">
-                            Conferred on Teachers' Day 2024 • Citation &amp;
-                            Cash Prize of ₹ 25,000
-                          </div>
+                      ) : (
+                        <div className="awards-grid-container">
+                          {awardsList.map((awd) => (
+                            <div key={awd.id} className="award-item-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                              <div style={{ display: "flex", gap: "14px", flex: 1 }}>
+                                <div className="award-icon-badge">
+                                  <Award size={22} />
+                                </div>
+                                <div className="award-details">
+                                  <h4>{awd.awardTitle}</h4>
+                                  <p>{awd.description || "Recognized by " + awd.conferringBody}</p>
+                                  <div className="award-meta">
+                                    {awd.conferringBody} • {awd.awardDate || awd.academicYear} • Level: {awd.recognitionLevel || "National"}
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="achievement-action-btn"
+                                title="Delete award from DB"
+                                aria-label="Delete award"
+                                style={{ color: "#ef4444", borderColor: "#fca5a5", marginLeft: "12px" }}
+                                onClick={() => handleDeleteAward(awd.id)}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                      </div>
-
-                      <div className="award-item-row">
-                        <div className="award-icon-badge">
-                          <Sparkles size={22} />
-                        </div>
-                        <div className="award-details">
-                          <h4>Elevation to IEEE Senior Member (SMIEEE)</h4>
-                          <p>
-                            Elevated by the IEEE Board of Directors in
-                            recognition of significant professional
-                            contributions in signal processing.
-                          </p>
-                          <div className="award-meta">
-                            IEEE Bangalore Section • Member ID: 94104921 •
-                            Elected: Nov 2024
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="award-item-row">
-                        <div className="award-icon-badge">
-                          <Award size={22} />
-                        </div>
-                        <div className="award-details">
-                          <h4>
-                            Best Conference Paper Presentation Award (ICSS-23)
-                          </h4>
-                          <p>
-                            International Conference on Smart Systems for paper
-                            titled "FPGA Implementation of FFT for 5G Wireless
-                            Communications".
-                          </p>
-                          <div className="award-meta">
-                            December 2023 • Plaque &amp; Certificate of Merit
-                          </div>
-                        </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3549,19 +3872,70 @@ export default function FacultyDashboard({
                           Technical Workshops Record
                         </h2>
                         <p className="toolbar-subheading">
-                          Record of hands-on workshops conducted as resource
-                          person and skill enhancement workshops attended
+                          Record of hands-on workshops conducted as resource person and skill enhancement workshops attended
                         </p>
                       </div>
                       <button
                         type="button"
                         className="btn-primary-action"
-                        onClick={() => showToast("Log workshop dialog opened")}
+                        onClick={() => setShowAddWorkshopForm((prev) => !prev)}
                       >
-                        <Plus size={15} />
-                        <span>Log Workshop</span>
+                        {showAddWorkshopForm ? <X size={15} /> : <Plus size={15} />}
+                        <span>{showAddWorkshopForm ? "Close Form" : "Log Workshop"}</span>
                       </button>
                     </div>
+
+                    {showAddWorkshopForm && (
+                      <div className="pub-form-card">
+                        <div className="pub-form-header">
+                          <div className="pub-form-title-group">
+                            <Plus size={16} className="text-primary" />
+                            <div>
+                              <h3 className="pub-form-title">Enter Workshop Details</h3>
+                              <p className="pub-form-desc">Save conducted or attended workshop record to database</p>
+                            </div>
+                          </div>
+                        </div>
+                        <form onSubmit={handleWorkshopFormSubmit} className="pub-form-body">
+                          <div className="pub-form-grid">
+                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
+                              <label className="pub-field-label">Workshop Theme &amp; Title <span className="req-star">*</span></label>
+                              <input type="text" name="workshopTitle" value={workshopFormData.workshopTitle} onChange={handleWorkshopFormChange} placeholder="e.g., Hands-on Workshop on ARM Cortex Microcontrollers & RTOS for IoT" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Role <span className="req-star">*</span></label>
+                              <select name="role" value={workshopFormData.role} onChange={handleWorkshopFormChange} className="pub-form-input pub-form-select">
+                                <option value="Participant">Participant</option>
+                                <option value="Resource Person">Resource Person</option>
+                                <option value="Coordinator">Coordinator / Convenor</option>
+                                <option value="Keynote Speaker">Keynote Speaker</option>
+                              </select>
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Organizing Institute <span className="req-star">*</span></label>
+                              <input type="text" name="organizingInstitute" value={workshopFormData.organizingInstitute} onChange={handleWorkshopFormChange} placeholder="e.g., NITK Surathkal or AJIET" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Duration &amp; Dates</label>
+                              <input type="text" name="durationDates" value={workshopFormData.durationDates} onChange={handleWorkshopFormChange} placeholder="e.g., 18-20 Jan 2026 (3 Days)" className="pub-form-input" />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Audience / Attendees</label>
+                              <input type="text" name="audience" value={workshopFormData.audience} onChange={handleWorkshopFormChange} placeholder="e.g., 90 UG Students or Faculty & Scholars" className="pub-form-input" />
+                            </div>
+                          </div>
+                          <div className="pub-form-actions">
+                            <button type="submit" className="btn-primary-action">
+                              <CheckCircle2 size={15} />
+                              <span>Save Workshop to Database</span>
+                            </button>
+                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddWorkshopForm(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
 
                     <div className="erp-table-responsive">
                       <table className="erp-data-table">
@@ -3573,73 +3947,44 @@ export default function FacultyDashboard({
                             <th>Organizing Institute</th>
                             <th>Duration / Dates</th>
                             <th>Audience</th>
+                            <th style={{ width: "80px" }}>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          <tr>
-                            <td>1</td>
-                            <td>
-                              <strong>
-                                Hands-on Workshop on ARM Cortex Microcontrollers
-                                &amp; RTOS for IoT
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="erp-credit-badge">
-                                Resource Person
-                              </span>
-                            </td>
-                            <td>AJIET Robotics &amp; IoT Club</td>
-                            <td>14-Mar-2026 (1 Day)</td>
-                            <td>90 UG Students</td>
-                          </tr>
-                          <tr>
-                            <td>2</td>
-                            <td>
-                              <strong>
-                                National Hands-on Workshop on LabVIEW and
-                                Real-Time FPGA Systems
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="erp-code-pill">Participant</span>
-                            </td>
-                            <td>NITK Surathkal</td>
-                            <td>18-20 Jan 2026 (3 Days)</td>
-                            <td>Faculty &amp; Scholars</td>
-                          </tr>
-                          <tr>
-                            <td>3</td>
-                            <td>
-                              <strong>
-                                IPR &amp; Patent Drafting for Engineering
-                                Innovations
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="erp-credit-badge">
-                                Keynote Speaker
-                              </span>
-                            </td>
-                            <td>AJIET IPR Cell</td>
-                            <td>08-Nov-2025 (1 Day)</td>
-                            <td>120 Faculty Members</td>
-                          </tr>
-                          <tr>
-                            <td>4</td>
-                            <td>
-                              <strong>
-                                High-Frequency 5G Antenna Simulation using Ansys
-                                HFSS
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="erp-code-pill">Participant</span>
-                            </td>
-                            <td>VTU Center for PG Studies, Muddenahalli</td>
-                            <td>12-14 Aug 2025 (3 Days)</td>
-                            <td>Faculty Delegates</td>
-                          </tr>
+                          {workshopsList.length === 0 ? (
+                            <tr>
+                              <td colSpan="7" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
+                                No workshops recorded in database. Click "Log Workshop" above to add one.
+                              </td>
+                            </tr>
+                          ) : (
+                            workshopsList.map((ws, idx) => (
+                              <tr key={ws.id}>
+                                <td>{idx + 1}</td>
+                                <td><strong>{ws.workshopTitle}</strong></td>
+                                <td>
+                                  <span className={ws.role === "Resource Person" || ws.role === "Keynote Speaker" ? "erp-credit-badge" : "erp-code-pill"}>
+                                    {ws.role}
+                                  </span>
+                                </td>
+                                <td>{ws.organizingInstitute}</td>
+                                <td>{ws.durationDates}</td>
+                                <td>{ws.audience || "Faculty & Students"}</td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="achievement-action-btn"
+                                    title="Delete workshop from DB"
+                                    aria-label="Delete workshop"
+                                    style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                    onClick={() => handleDeleteWorkshop(ws.id)}
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -3657,19 +4002,71 @@ export default function FacultyDashboard({
                           Faculty Development Programs (FDPs)
                         </h2>
                         <p className="toolbar-subheading">
-                          AICTE ATAL, NPTEL, and University sponsored multi-day
-                          faculty enhancement programs
+                          AICTE ATAL, NPTEL, and University sponsored multi-day faculty enhancement programs
                         </p>
                       </div>
                       <button
                         type="button"
                         className="btn-primary-action"
-                        onClick={() => showToast("Log FDP dialog opened")}
+                        onClick={() => setShowAddFdpForm((prev) => !prev)}
                       >
-                        <Plus size={15} />
-                        <span>Log FDP Record</span>
+                        {showAddFdpForm ? <X size={15} /> : <Plus size={15} />}
+                        <span>{showAddFdpForm ? "Close Form" : "Log FDP Record"}</span>
                       </button>
                     </div>
+
+                    {showAddFdpForm && (
+                      <div className="pub-form-card">
+                        <div className="pub-form-header">
+                          <div className="pub-form-title-group">
+                            <Plus size={16} className="text-primary" />
+                            <div>
+                              <h3 className="pub-form-title">Enter FDP Program Record</h3>
+                              <p className="pub-form-desc">Save multi-day pedagogical training program directly to database</p>
+                            </div>
+                          </div>
+                        </div>
+                        <form onSubmit={handleFdpFormSubmit} className="pub-form-body">
+                          <div className="pub-form-grid">
+                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
+                              <label className="pub-field-label">FDP Program Title <span className="req-star">*</span></label>
+                              <input type="text" name="fdpTitle" value={fdpFormData.fdpTitle} onChange={handleFdpFormChange} placeholder='e.g., 5-Day National FDP on "AI & ML in Signal Processing"' className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Category / Agency <span className="req-star">*</span></label>
+                              <select name="fdpType" value={fdpFormData.fdpType} onChange={handleFdpFormChange} className="pub-form-input pub-form-select">
+                                <option value="AICTE ATAL">AICTE ATAL Academy</option>
+                                <option value="NPTEL-AICTE">NPTEL-AICTE (MHRD)</option>
+                                <option value="IEEE / Professional">IEEE / Professional Society</option>
+                                <option value="VTU">VTU Supported</option>
+                                <option value="Internal IQAC">Internal Quality (IQAC)</option>
+                              </select>
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Host / Organizing Institution <span className="req-star">*</span></label>
+                              <input type="text" name="organizingInstitute" value={fdpFormData.organizingInstitute} onChange={handleFdpFormChange} placeholder="e.g., IIT Madras or AJIET Campus" className="pub-form-input" required />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Duration &amp; Dates</label>
+                              <input type="text" name="durationDates" value={fdpFormData.durationDates} onChange={handleFdpFormChange} placeholder="e.g., 22-26 Jul 2026 (5 Days)" className="pub-form-input" />
+                            </div>
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">Status / Grade Awarded</label>
+                              <input type="text" name="status" value={fdpFormData.status} onChange={handleFdpFormChange} placeholder="e.g., Certified ✓ or Elite + Silver Medal" className="pub-form-input" />
+                            </div>
+                          </div>
+                          <div className="pub-form-actions">
+                            <button type="submit" className="btn-primary-action">
+                              <CheckCircle2 size={15} />
+                              <span>Save FDP to Database</span>
+                            </button>
+                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddFdpForm(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
 
                     <div className="erp-table-responsive">
                       <table className="erp-data-table">
@@ -3680,92 +4077,45 @@ export default function FacultyDashboard({
                             <th>Category / Agency</th>
                             <th>Host Institution</th>
                             <th>Duration &amp; Dates</th>
-                            <th>Certificate</th>
+                            <th>Certificate / Status</th>
+                            <th style={{ width: "80px" }}>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          <tr>
-                            <td>1</td>
-                            <td>
-                              <strong>
-                                5-Day National FDP on "AI &amp; Machine Learning
-                                in Signal Processing"
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="grant-pill">
-                                IEEE Bangalore Section
-                              </span>
-                            </td>
-                            <td>AJIET Mangaluru (As Coordinator)</td>
-                            <td>22-26 Jul 2026 (5 Days)</td>
-                            <td>
-                              <span className="status-badge completed">
-                                Coordinator Certificate ✓
-                              </span>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td>2</td>
-                            <td>
-                              <strong>
-                                AICTE ATAL 1-Week FDP on "Edge Computing &amp;
-                                TinyML for Smart Healthcare"
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="grant-pill">
-                                AICTE ATAL Academy
-                              </span>
-                            </td>
-                            <td>IIT Mandi (Online Mode)</td>
-                            <td>15-20 Jan 2026 (1 Week)</td>
-                            <td>
-                              <span className="status-badge completed">
-                                Grade A Certificate ✓
-                              </span>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td>3</td>
-                            <td>
-                              <strong>
-                                NPTEL-AICTE FDP on "Digital VLSI System Design"
-                                (12 Weeks)
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="grant-pill">MHRD / NPTEL</span>
-                            </td>
-                            <td>IIT Madras</td>
-                            <td>Jul - Oct 2025 (12 Weeks)</td>
-                            <td>
-                              <span className="status-badge completed">
-                                Elite + Silver Medal ✓
-                              </span>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td>4</td>
-                            <td>
-                              <strong>
-                                FDP on "Pedagogical Innovations in Outcome-Based
-                                Education (OBE)"
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="grant-pill">
-                                Internal Quality (IQAC)
-                              </span>
-                            </td>
-                            <td>AJIET Campus</td>
-                            <td>10-14 Feb 2025 (5 Days)</td>
-                            <td>
-                              <span className="status-badge completed">
-                                Certified ✓
-                              </span>
-                            </td>
-                          </tr>
+                          {fdpList.length === 0 ? (
+                            <tr>
+                              <td colSpan="7" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
+                                No FDP programs recorded in database. Click "Log FDP Record" above to add one.
+                              </td>
+                            </tr>
+                          ) : (
+                            fdpList.map((fdp, idx) => (
+                              <tr key={fdp.id}>
+                                <td>{idx + 1}</td>
+                                <td><strong>{fdp.fdpTitle}</strong></td>
+                                <td><span className="grant-pill">{fdp.fdpType}</span></td>
+                                <td>{fdp.organizingInstitute}</td>
+                                <td>{fdp.durationDates}</td>
+                                <td>
+                                  <span className="status-badge completed">
+                                    {fdp.status || "Certified ✓"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="achievement-action-btn"
+                                    title="Delete FDP record from DB"
+                                    aria-label="Delete FDP record"
+                                    style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                    onClick={() => handleDeleteFdp(fdp.id)}
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -3773,169 +4123,695 @@ export default function FacultyDashboard({
                 </div>
               )}
 
-              {/* ---------------- 8. REPORT GENERATION ---------------- */}
-              {achievementsSubTab === "reports" && (
-                <div>
-                  <div className="erp-card-container">
-                    <div className="erp-card-toolbar">
-                      <div>
-                        <h2 className="toolbar-heading">
-                          Accreditation &amp; Performance Appraisal Report
-                          Generation
-                        </h2>
-                        <p className="toolbar-subheading">
-                          Generate and download official compliance reports for
-                          NBA, NAAC, VTU, and Annual Faculty Appraisal
-                        </p>
-                      </div>
+              {/* ---------------- 8. SCHOLAR CONSOLIDATED ACHIEVEMENTS VIEW ---------------- */}
+              {(achievementsSubTab === "view" || achievementsSubTab === "reports") && (
+                <div className="scholar-profile-page">
+                  {/* Top Action & Navigation Bar */}
+                  <div className="scholar-top-action-bar">
+                    <div className="scholar-top-left">
+                      <button
+                        type="button"
+                        className="btn-secondary-action scholar-back-btn"
+                        onClick={() => setAchievementsSubTab("publication")}
+                      >
+                        <ChevronRight size={14} style={{ transform: "rotate(180deg)" }} />
+                        <span>Back to Tabs</span>
+                      </button>
+                      <span className="scholar-brand-tag">
+                        <Award size={14} /> Consolidated Academic Portfolio &amp; Scholar Profile
+                      </span>
                     </div>
 
-                    <div className="p-20">
-                      <div className="report-cards-grid">
-                        {/* Report 1: NBA Criteria 5 */}
-                        <div className="report-export-card">
-                          <div className="report-card-top">
-                            <h4>
-                              NBA Criterion 5 Faculty Contributions Report
-                            </h4>
-                            <p>
-                              Compiles publications, FDPs attended/conducted,
-                              patents, faculty interaction with outside world,
-                              and R&amp;D grants formatted for NBA Peer Team.
-                            </p>
+                    <div className="scholar-top-right">
+                      <div className="scholar-top-year-filter">
+                        <Filter size={13} className="scholar-filter-icon" />
+                        <span className="scholar-filter-label">Academic Year:</span>
+                        <select
+                          className="scholar-year-select scholar-year-select-top"
+                          value={viewFilterYear}
+                          onChange={(e) => setViewFilterYear(e.target.value)}
+                          title="Filter all sections by Academic Year"
+                        >
+                          <option value="All">All Academic Years</option>
+                          {availableAcademicYears.map((yr) => (
+                            <option key={yr} value={yr}>
+                              {yr}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary-action scholar-print-btn"
+                        onClick={() => window.print()}
+                      >
+                        <Printer size={14} />
+                        <span>Print / Save PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary-action"
+                        onClick={() => {
+                          if (navigator.clipboard) {
+                            navigator.clipboard.writeText(window.location.href);
+                            showToast("Scholar profile link copied to clipboard");
+                          }
+                        }}
+                      >
+                        <Share2 size={13} />
+                        <span>Share Profile</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Faculty Profile Header Card matching Profile Tab */}
+                  <div className="scholar-header-card" style={{ padding: 0, overflow: "hidden" }}>
+                    <header className="faculty-resume-hero">
+                      <div className="faculty-resume-avatar">
+                        {registeredData?.photograph || profileImage ? (
+                          <img
+                            src={registeredData?.photograph || profileImage}
+                            alt={facultyDisplayName || "Faculty"}
+                          />
+                        ) : (
+                          <span>{teacherInitials}</span>
+                        )}
+                      </div>
+                      <div className="faculty-resume-identity">
+                        <p className="faculty-resume-eyebrow">
+                          Academic Professional
+                        </p>
+                        <h2>{facultyDisplayName || "Faculty Member"}</h2>
+                        <p className="faculty-resume-role">
+                          {[profileData.designation, profileData.department]
+                            .filter(Boolean)
+                            .join(" · ") || "Faculty"}
+                        </p>
+                        {profileData.facultyId && (
+                          <span className="faculty-resume-id">
+                            Faculty ID: {profileData.facultyId}
+                          </span>
+                        )}
+                        <div className="faculty-resume-contact">
+                          {registeredData?.email && (
+                            <a href={`mailto:${registeredData.email}`}>
+                              <Mail size={15} />
+                              <span>{registeredData.email}</span>
+                            </a>
+                          )}
+                          {registeredData?.mobile && (
+                            <a
+                              href={`tel:${registeredData.mobile.replace(/[^\d+]/g, "")}`}
+                            >
+                              <Phone size={15} />
+                              <span>{registeredData.mobile}</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </header>
+                  </div>
+
+                  {/* Main Two-Column Layout (Center Feed + Right Scholar Sidebar) */}
+                  <div className="scholar-layout-grid">
+                    {/* Left Column: All Achievements Unified on One Page */}
+                    <div className="scholar-main-col">
+                      {/* Section 1: Research Publications (Google Scholar Table) */}
+                      <div id="scholar-publications" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <FileText size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Research Publications
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Peer-reviewed journal papers and indexed conference proceedings
+                              </span>
+                            </div>
                           </div>
-                          <div className="report-card-actions">
-                            <button
-                              type="button"
-                              className="btn-primary-action"
-                              onClick={() =>
-                                showToast(
-                                  "NBA Criterion 5 Report (PDF) generated and download started!",
-                                )
-                              }
-                            >
-                              <Download size={14} />
-                              <span>Export PDF</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-secondary-action"
-                              onClick={() =>
-                                showToast("NBA Excel Sheet downloaded")
-                              }
-                            >
-                              <span>Excel (.xlsx)</span>
-                            </button>
+                          <div className="scholar-head-filter-actions">
+                            <div className="scholar-inline-year-filter">
+                              <Filter size={13} className="scholar-filter-icon" />
+                              <span className="scholar-filter-label">Academic Year:</span>
+                              <select
+                                id="scholar-year-select"
+                                className="scholar-year-select"
+                                value={viewFilterYear}
+                                onChange={(e) => setViewFilterYear(e.target.value)}
+                                title="Filter by Academic Year"
+                              >
+                                <option value="All">All Academic Years</option>
+                                {availableAcademicYears.map((yr) => (
+                                  <option key={yr} value={yr}>
+                                    {yr}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <span className="scholar-count-badge">
+                              {viewPublications.length} {viewPublications.length === 1 ? "Article" : "Articles"}
+                            </span>
                           </div>
                         </div>
 
-                        {/* Report 2: NAAC Criteria 3 */}
-                        <div className="report-export-card">
-                          <div className="report-card-top">
-                            <h4>
-                              NAAC Criterion 3 Research, Innovations &amp;
-                              Extension
-                            </h4>
-                            <p>
-                              Includes indexed journal metrics, citations,
-                              h-index, books/chapters published, funded research
-                              projects, and consultancy records.
-                            </p>
+                        <div className="scholar-table-responsive">
+                          <table className="scholar-table">
+                            <thead>
+                              <tr>
+                                <th>TITLE</th>
+                                <th style={{ width: "100px", textAlign: "right" }}>YEAR</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {viewPublications.length === 0 ? (
+                                <tr>
+                                  <td colSpan={2} className="scholar-empty-cell">
+                                    <div className="scholar-empty-state">
+                                      <p>
+                                        No research publications found for Academic Year{" "}
+                                        <strong>{viewFilterYear}</strong>.
+                                      </p>
+                                      {viewFilterYear !== "All" && (
+                                        <button
+                                          type="button"
+                                          className="btn-secondary-action scholar-empty-reset-btn"
+                                          onClick={() => setViewFilterYear("All")}
+                                        >
+                                          Show All Academic Years
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ) : (
+                                viewPublications.map((pub, idx) => (
+                                  <tr key={pub.id || idx}>
+                                    <td className="scholar-pub-cell">
+                                      <a
+                                        href="#view-details"
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          setAchievementViewRecord({
+                                            type: "Publication",
+                                            data: pub,
+                                          });
+                                        }}
+                                        className="scholar-pub-title"
+                                        title="Click to view full publication details"
+                                      >
+                                        {pub.titleOfPaper}
+                                      </a>
+                                      <div className="scholar-pub-authors">
+                                        {pub.author}
+                                        {pub.coAuthor ? `, ${pub.coAuthor}` : ""}
+                                      </div>
+                                      <div className="scholar-pub-journal">
+                                        <em>{pub.journalConferenceName}</em>
+                                      </div>
+                                      <div className="scholar-pub-badges">
+                                        {pub.qFactor && pub.qFactor !== "Not Applicable" && (
+                                          <span className={`scholar-q-pill q-${pub.qFactor.toLowerCase()}`}>
+                                            {pub.qFactor}
+                                          </span>
+                                        )}
+                                        <span className="scholar-type-pill">
+                                          {pub.publicationType || "Journal"}
+                                        </span>
+                                        <span className="scholar-indexing-pill">
+                                          {pub.indexing || "Scopus"}
+                                        </span>
+                                        {pub.nationalOrInternational && (
+                                          <span className="scholar-scope-pill">
+                                            {pub.nationalOrInternational}
+                                          </span>
+                                        )}
+                                        {pub.academicYear && (
+                                          <span
+                                            className="scholar-scope-pill"
+                                            style={{
+                                              background: "#eef2ff",
+                                              color: "#3730a3",
+                                              borderColor: "#c7d2fe",
+                                              fontWeight: 600,
+                                            }}
+                                          >
+                                            {pub.academicYear}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="scholar-year-cell">
+                                      {pub.year || pub.academicYear?.split("-")[0] || "—"}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Section 2: Patents & IPR */}
+                      <div id="scholar-patents" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <ShieldCheck size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Patents &amp; Intellectual Property Rights (IPR)
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Patents filed and granted with Indian and International Patent Offices
+                              </span>
+                            </div>
                           </div>
-                          <div className="report-card-actions">
-                            <button
-                              type="button"
-                              className="btn-primary-action"
-                              onClick={() =>
-                                showToast(
-                                  "NAAC Criterion 3 Report (PDF) downloaded!",
-                                )
-                              }
-                            >
-                              <Download size={14} />
-                              <span>Export PDF</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-secondary-action"
-                              onClick={() =>
-                                showToast("NAAC Excel Sheet downloaded")
-                              }
-                            >
-                              <span>Excel (.xlsx)</span>
-                            </button>
+                          <span className="scholar-count-badge">
+                            {viewPatents.length} Patents
+                          </span>
+                        </div>
+
+                        <div className="scholar-items-list">
+                          {viewPatents.length === 0 ? (
+                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
+                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                                {viewFilterYear === "All"
+                                  ? "No patents or IPR records logged yet."
+                                  : `No patents found for Academic Year ${viewFilterYear}.`}
+                              </p>
+                              {viewFilterYear !== "All" && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary-action scholar-empty-reset-btn"
+                                  onClick={() => setViewFilterYear("All")}
+                                >
+                                  Show All Academic Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            viewPatents.map((pat) => (
+                              <div key={pat.id} className="scholar-item-card">
+                                <div className="scholar-item-header">
+                                  <h4
+                                    className="scholar-item-title"
+                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    title="Click to view full patent details"
+                                    onClick={() =>
+                                      setAchievementViewRecord({
+                                        type: "Patent",
+                                        data: pat,
+                                      })
+                                    }
+                                  >
+                                    {pat.title}
+                                  </h4>
+                                  <div className="scholar-item-tags">
+                                    <span className={`pat-status-badge ${pat.status.toLowerCase()}`}>
+                                      {pat.status === "Granted" && (
+                                        <CheckCircle2 size={11} style={{ marginRight: 3 }} />
+                                      )}
+                                      {pat.status}
+                                    </span>
+                                    <span className={`pat-type-badge type-${pat.patentType?.toLowerCase()}`}>
+                                      {pat.patentType}
+                                    </span>
+                                    <span className="pub-year-badge">{pat.academicYear}</span>
+                                  </div>
+                                </div>
+                                <p className="scholar-item-meta">
+                                  Application No: <strong>{pat.applicationNumber}</strong>
+                                  {pat.filedDate && (
+                                    <> • Filed Date: <strong>{pat.filedDate}</strong></>
+                                  )}
+                                  {pat.publishedDate && (
+                                    <> • Published Date: <strong>{pat.publishedDate}</strong></>
+                                  )}
+                                </p>
+                                <div className="scholar-item-footer">
+                                  <span>
+                                    <strong>Applicant(s):</strong> {pat.applicantName}
+                                    {pat.coApplicantName ? ` • ${pat.coApplicantName}` : ""}
+                                  </span>
+                                  {pat.certificateName && (
+                                    <span
+                                      className="pat-cert-pill"
+                                      onClick={() =>
+                                        showToast(`Viewing certificate: ${pat.certificateName}`)
+                                      }
+                                    >
+                                      <FileText size={12} />
+                                      <span>{pat.certificateName}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 3: Sponsored Research Projects & Grants */}
+                      <div id="scholar-funding" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <TrendingUp size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Sponsored Research Projects &amp; Institutional Grants
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Extramural research funding from VTU, AICTE, and Government Agencies
+                              </span>
+                            </div>
+                          </div>
+                          <span className="scholar-count-badge">
+                            {viewFunding.length} Grants (₹ {viewFunding.reduce((acc, f) => acc + (Number(f.fundAmount) || 0), 0).toLocaleString("en-IN")})
+                          </span>
+                        </div>
+
+                        <div className="scholar-items-list">
+                          {viewFunding.length === 0 ? (
+                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
+                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                                {viewFilterYear === "All"
+                                  ? "No funding or grant records found."
+                                  : `No funding records found for Academic Year ${viewFilterYear}.`}
+                              </p>
+                              {viewFilterYear !== "All" && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary-action scholar-empty-reset-btn"
+                                  onClick={() => setViewFilterYear("All")}
+                                >
+                                  Show All Academic Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            viewFunding.map((fund) => (
+                              <div key={fund.id} className="scholar-item-card">
+                                <div className="scholar-item-header">
+                                  <h4
+                                    className="scholar-item-title"
+                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    title="Click to view full funding details"
+                                    onClick={() =>
+                                      setAchievementViewRecord({
+                                        type: "Funding",
+                                        data: fund,
+                                      })
+                                    }
+                                  >
+                                    {fund.projectTitle}
+                                  </h4>
+                                  <span className="scholar-grant-amount">
+                                    ₹ {Number(fund.fundAmount || 0).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                                <p className="scholar-item-meta">
+                                  Sponsoring Body: <strong>{fund.agency}</strong> • Status:{" "}
+                                  <span className="scholar-status-text">{fund.status}</span>
+                                  {fund.academicYear && (
+                                    <> • Academic Year: <strong>{fund.academicYear}</strong></>
+                                  )}
+                                </p>
+                                <div className="scholar-item-footer">
+                                  <span>
+                                    <strong>PI:</strong> {fund.pi}
+                                    {fund.coPi ? ` • Co-PI: ${fund.coPi}` : ""}
+                                  </span>
+                                  {fund.documentName && (
+                                    <span className="pat-cert-pill">
+                                      <FileText size={12} />
+                                      <span>{fund.documentName}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 4: Research Domains & Ph.D. Guidance */}
+                      <div id="scholar-research" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <Sparkles size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Research Domains &amp; Doctoral Supervision
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Recognized Research Center under Visvesvaraya Technological University
+                              </span>
+                            </div>
+                          </div>
+                          <span className="scholar-count-badge">
+                            {viewResearch.length} Scholars / Domains
+                          </span>
+                        </div>
+
+                        <div className="scholar-research-grid">
+                          {viewResearch.length === 0 ? (
+                            <div className="scholar-item-card" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "1.5rem" }}>
+                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                                {viewFilterYear === "All"
+                                  ? "No research guidance records added yet."
+                                  : `No research guidance records found for Academic Year ${viewFilterYear}.`}
+                              </p>
+                              {viewFilterYear !== "All" && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary-action scholar-empty-reset-btn"
+                                  onClick={() => setViewFilterYear("All")}
+                                >
+                                  Show All Academic Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            viewResearch.map((resItem) => (
+                              <div key={resItem.id} className="scholar-research-box">
+                                <h5>
+                                  {resItem.category} — {resItem.scholarName} {resItem.usn ? `(${resItem.usn})` : ""}
+                                </h5>
+                                <p>
+                                  <strong>Research Area:</strong> {resItem.researchArea}
+                                </p>
+                                <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#64748b" }}>
+                                  <span>Year: {resItem.year || resItem.academicYear || "—"}</span> •{" "}
+                                  <span className="status-badge completed" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
+                                    {resItem.status}
+                                  </span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 5: Academic Honors & Awards */}
+                      <div id="scholar-awards" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <Award size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Academic Honors, Medals &amp; Recognitions
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Professional elevations, merit plaques, and institutional recognitions
+                              </span>
+                            </div>
+                          </div>
+                          <span className="scholar-count-badge">{viewAwards.length} Honors</span>
+                        </div>
+
+                        <div className="scholar-awards-list">
+                          {viewAwards.length === 0 ? (
+                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
+                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                                {viewFilterYear === "All"
+                                  ? "No academic awards or recognitions recorded yet."
+                                  : `No academic awards found for Academic Year ${viewFilterYear}.`}
+                              </p>
+                              {viewFilterYear !== "All" && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary-action scholar-empty-reset-btn"
+                                  onClick={() => setViewFilterYear("All")}
+                                >
+                                  Show All Academic Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            viewAwards.map((award) => (
+                              <div key={award.id} className="scholar-award-row">
+                                <div className="scholar-award-icon">
+                                  <Award size={20} />
+                                </div>
+                                <div className="scholar-award-details">
+                                  <h4>{award.awardTitle}</h4>
+                                  {award.description && <p>{award.description}</p>}
+                                  <span className="scholar-award-date">
+                                    Conferred by <strong>{award.conferringBody}</strong>{" "}
+                                    {award.academicYear ? `• [${award.academicYear}]` : ""}{" "}
+                                    {award.awardDate ? `• ${award.awardDate}` : ""}{" "}
+                                    {award.recognitionLevel ? `• [${award.recognitionLevel}]` : ""}
+                                  </span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 6: Workshops & FDPs */}
+                      <div id="scholar-workshops" className="scholar-section-card">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <GraduationCap size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Workshops &amp; Faculty Development Programs (FDPs)
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Continuing education, pedagogical enhancements, and skill development
+                              </span>
+                            </div>
+                          </div>
+                          <span className="scholar-count-badge">
+                            {viewWorkshops.length + viewFdp.length} Programs
+                          </span>
+                        </div>
+
+                        <div className="scholar-table-responsive">
+                          <table className="scholar-table">
+                            <thead>
+                              <tr>
+                                <th>PROGRAM TITLE &amp; THEME</th>
+                                <th>CATEGORY / AGENCY</th>
+                                <th>ROLE / STATUS</th>
+                                <th>DATES &amp; DURATION</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {viewWorkshops.length === 0 && viewFdp.length === 0 ? (
+                                <tr>
+                                  <td colSpan={4} style={{ textAlign: "center", padding: "1.5rem" }} className="text-muted">
+                                    <p style={{ margin: "0 0 0.5rem" }}>
+                                      {viewFilterYear === "All"
+                                        ? "No workshops or FDP records logged yet."
+                                        : `No workshops or FDP records found for Academic Year ${viewFilterYear}.`}
+                                    </p>
+                                    {viewFilterYear !== "All" && (
+                                      <button
+                                        type="button"
+                                        className="btn-secondary-action scholar-empty-reset-btn"
+                                        onClick={() => setViewFilterYear("All")}
+                                      >
+                                        Show All Academic Years
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ) : (
+                                <>
+                                  {viewFdp.map((fdp) => (
+                                    <tr key={`fdp-${fdp.id}`}>
+                                      <td>
+                                        <strong>{fdp.fdpTitle}</strong>
+                                        <div className="scholar-pub-journal">{fdp.organizingInstitute}</div>
+                                      </td>
+                                      <td>
+                                        <span className="grant-pill">{fdp.fdpType}</span>
+                                      </td>
+                                      <td>
+                                        <span className="status-badge completed">{fdp.status}</span>
+                                      </td>
+                                      <td>{fdp.durationDates}</td>
+                                    </tr>
+                                  ))}
+                                  {viewWorkshops.map((ws) => (
+                                    <tr key={`ws-${ws.id}`}>
+                                      <td>
+                                        <strong>{ws.workshopTitle}</strong>
+                                        <div className="scholar-pub-journal">{ws.organizingInstitute}</div>
+                                      </td>
+                                      <td>
+                                        <span className="grant-pill">{ws.audience || "Technical"}</span>
+                                      </td>
+                                      <td>
+                                        <span className="erp-credit-badge">{ws.role}</span>
+                                      </td>
+                                      <td>{ws.durationDates}</td>
+                                    </tr>
+                                  ))}
+                                </>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Accreditation Compliance Reports Strip */}
+                      <div className="scholar-section-card scholar-reports-strip">
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <Download size={18} className="scholar-sec-icon" />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                Official Compliance &amp; Appraisal Reports
+                              </h3>
+                              <span className="scholar-section-sub">
+                                Export formatted reports for NBA, NAAC, VTU, and Annual Faculty Appraisal
+                              </span>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Report 3: VTU PBAS Self-Appraisal */}
-                        <div className="report-export-card">
-                          <div className="report-card-top">
-                            <h4>
-                              VTU Performance Based Appraisal System (PBAS)
-                            </h4>
-                            <p>
-                              Annual faculty self-appraisal score sheet
-                              computing Category I (Teaching), Category II
-                              (Co-curricular), and Category III (Research) API
-                              scores.
-                            </p>
-                          </div>
-                          <div className="report-card-actions">
-                            <button
-                              type="button"
-                              className="btn-primary-action"
-                              onClick={() =>
-                                showToast("VTU PBAS Report (PDF) downloaded!")
-                              }
-                            >
-                              <Download size={14} />
-                              <span>Export PDF</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-secondary-action"
-                              onClick={() =>
-                                showToast("PBAS Score Excel downloaded")
-                              }
-                            >
-                              <span>Excel (.xlsx)</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Report 4: Consolidated CV Dossier */}
-                        <div className="report-export-card">
-                          <div className="report-card-top">
-                            <h4>
-                              Complete Consolidated Faculty Dossier &amp;
-                              Bio-Data
-                            </h4>
-                            <p>
-                              Executive biographical curriculum vitae combining
-                              qualifications, teaching load, publications,
-                              grants, and university bodies membership.
-                            </p>
-                          </div>
-                          <div className="report-card-actions">
-                            <button
-                              type="button"
-                              className="btn-primary-action"
-                              onClick={() => window.print()}
-                            >
-                              <Printer size={14} />
-                              <span>Print / PDF CV</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-secondary-action"
-                              onClick={() =>
-                                showToast("Dossier link copied to clipboard")
-                              }
-                            >
-                              <Share2 size={13} />
-                              <span>Share Link</span>
-                            </button>
-                          </div>
+                        <div className="scholar-export-btns-grid">
+                          <button
+                            type="button"
+                            className="scholar-export-pill-btn"
+                            onClick={() =>
+                              showToast("NBA Criterion 5 Report (PDF) generated and download started!")
+                            }
+                          >
+                            <Download size={13} />
+                            <span>NBA Criterion 5 (PDF)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="scholar-export-pill-btn"
+                            onClick={() =>
+                              showToast("NAAC Criterion 3 Report (PDF) downloaded!")
+                            }
+                          >
+                            <Download size={13} />
+                            <span>NAAC Criterion 3 (PDF)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="scholar-export-pill-btn"
+                            onClick={() =>
+                              showToast("VTU PBAS Report (PDF) downloaded!")
+                            }
+                          >
+                            <Download size={13} />
+                            <span>VTU PBAS Score (PDF)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="scholar-export-pill-btn"
+                            onClick={() => window.print()}
+                          >
+                            <Printer size={13} />
+                            <span>Complete Dossier (Print)</span>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -5690,7 +6566,18 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      <strong>{value || "-"}</strong>
+                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                        <a
+                          href={value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                        >
+                          {value}
+                        </a>
+                      ) : (
+                        <strong>{value || "-"}</strong>
+                      )}
                     </div>
                   ))}
                 </>
@@ -5726,7 +6613,18 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      <strong>{value || "-"}</strong>
+                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                        <a
+                          href={value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                        >
+                          {value}
+                        </a>
+                      ) : (
+                        <strong>{value || "-"}</strong>
+                      )}
                     </div>
                   ))}
                 </>
@@ -5758,7 +6656,18 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      <strong>{value || "-"}</strong>
+                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                        <a
+                          href={value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                        >
+                          {value}
+                        </a>
+                      ) : (
+                        <strong>{value || "-"}</strong>
+                      )}
                     </div>
                   ))}
                 </>
