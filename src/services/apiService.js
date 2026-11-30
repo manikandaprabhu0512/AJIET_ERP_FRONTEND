@@ -416,3 +416,218 @@ export async function markStudentMessageReadApi(usn, messageId) {
     throw new Error(data.message || "Failed to update notification.");
   return data;
 }
+
+/* ====================================================
+   FACULTY ACHIEVEMENTS & PORTFOLIO APIs (7 DYNAMIC TABS)
+   ==================================================== */
+
+export async function getFacultyAchievementsApi(facultyId = "DEFAULT", token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(
+    `${API_BASE_URL}/academic/faculty-achievements/${encodeURIComponent(facultyId || "DEFAULT")}`,
+    { headers },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to fetch faculty achievements");
+  }
+  return data;
+}
+
+// 1. Publications
+export async function addFacultyPublicationApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/publications`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add publication");
+  return data.publication;
+}
+
+export async function deleteFacultyPublicationApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/publications/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete publication");
+  return data;
+}
+
+// 2. Patents
+export async function addFacultyPatentApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/patents`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add patent");
+  return data.patent;
+}
+
+export async function deleteFacultyPatentApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/patents/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete patent");
+  return data;
+}
+
+// 3. Funding
+export async function addFacultyFundingApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/funding`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add funding record");
+  return data.funding;
+}
+
+export async function deleteFacultyFundingApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/funding/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete funding record");
+  return data;
+}
+
+// 4. Research Guidance / Domains
+export async function addFacultyResearchApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/research`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add research record");
+  return data.research;
+}
+
+export async function deleteFacultyResearchApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/research/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete research record");
+  return data;
+}
+
+// 5. Awards & Recognitions
+export async function addFacultyAwardApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/awards`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add award record");
+  return data.award;
+}
+
+export async function deleteFacultyAwardApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/awards/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete award record");
+  return data;
+}
+
+// 6. Workshops
+export async function addFacultyWorkshopApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/workshops`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add workshop record");
+  return data.workshop;
+}
+
+export async function deleteFacultyWorkshopApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/workshops/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete workshop record");
+  return data;
+}
+
+// 7. FDP
+export async function addFacultyFdpApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/fdp`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add FDP record");
+  return data.fdp;
+}
+
+export async function deleteFacultyFdpApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/fdp/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete FDP record");
+  return data;
+}
