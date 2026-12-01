@@ -44,7 +44,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
     onSelectRole({
       category: "student",
       subRole: "Student",
-      title: "Student Portal Login",
+      title: "Student Login",
       identifierType: "USN",
       exampleId: "4JK26AB123",
     });
@@ -54,7 +54,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
     onSelectRole({
       category: "faculty",
       subRole: "Faculty",
-      title: "Faculty Portal Login",
+      title: "Faculty Login",
       identifierType: "Staff ID",
       exampleId: "ABCDE12345",
     });
@@ -64,7 +64,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
     onSelectRole({
       category: "department",
       subRole: "Department",
-      title: "Department Portal Login",
+      title: "Department Login",
       identifierType: "Staff ID",
       exampleId: "HODCS12345",
     });
@@ -74,7 +74,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
     onSelectRole({
       category: "institution",
       subRole: "Institutional Staff",
-      title: "Institutional Portal Login",
+      title: "Institutional Login",
       identifierType: "Staff ID",
       exampleId: "PRIN012345",
     });
