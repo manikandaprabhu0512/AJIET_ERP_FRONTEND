@@ -21,7 +21,8 @@
 /* Master Container - College Background */
 .portal-container {
   min-height: 100vh;
-  width: 100vw;
+  min-height: 100dvh;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,10 +45,10 @@
   display: flex;
   flex-direction: row;
   width: 100%;
-  max-width: 960px;
+  max-width: 950px;
   background: #ffffff;
   border: 1px solid var(--erp-border);
-  border-radius: 40px;
+  border-radius: 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   overflow: hidden;
   box-sizing: border-box;
@@ -57,10 +58,11 @@
    LEFT INSTITUTIONAL BRANDING PANEL
    ---------------------------------------------------- */
 .portal-brand-panel {
-  flex: 0 0 42%;
+  position: relative;
+  flex: 0 0 56%;
   background: #f8fafc;
   border-right: 1px solid var(--erp-border);
-  padding: 40px 32px;
+  padding: 32px 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -70,8 +72,8 @@
 }
 
 .brand-logo-container {
-  width: 120px;
-  height: 120px;
+  width: 160px;
+  height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -89,12 +91,18 @@
 }
 
 .brand-college-name {
-  font-size: 1.4rem;
+  font-size: 1.1rem;
   font-weight: 800;
   color: var(--erp-navy);
-  letter-spacing: 0.5px;
+  letter-spacing: 0;
   margin: 0;
   line-height: 1.25;
+  white-space: nowrap;
+}
+
+.brand-college-name > span {
+  display: block;
+  white-space: nowrap;
 }
 
 .brand-college-sub {
@@ -108,7 +116,7 @@
 .brand-location {
   display: inline-block;
   margin-top: 6px;
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--erp-text-sub);
@@ -116,6 +124,9 @@
 }
 
 .brand-change-role-btn {
+  position: absolute;
+  top: 24px;
+  left: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -125,7 +136,7 @@
   color: var(--erp-navy);
   padding: 7px 12px;
   border-radius: 6px;
-  font-size: 0.82rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease;
@@ -225,10 +236,11 @@
    ---------------------------------------------------- */
 .portal-form-panel {
   flex: 1;
-  padding: 36px 36px;
+  min-width: 0;
+  padding: 36px 34px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   background: #e9eef6;
   box-sizing: border-box;
 }
@@ -276,11 +288,12 @@
 
 /* Form Header Area */
 .form-header-area {
-  margin-bottom: 16px;
+  margin-bottom: 24px;
+  text-align: center;
 }
 
 .form-title {
-  font-size: 1.45rem;
+  font-size: 1.75rem;
   font-weight: 700;
   color: var(--erp-navy);
   margin: 0 0 4px 0;
@@ -331,12 +344,15 @@
   gap: 5px;
 }
 
-.field-label {
-  font-size: 0.82rem;
+.portal-login-form .field-label {
+  font-size: 0.875rem;
   font-weight: 700;
   color: #334155;
   text-transform: uppercase;
   letter-spacing: 0.3px;
+  min-height: 0;
+  margin: 0;
+  line-height: 1.35;
 }
 
 .label-with-action {
@@ -348,7 +364,7 @@
 .forgot-link-btn {
   background: none;
   border: none;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--erp-navy-light);
   cursor: pointer;
@@ -378,7 +394,7 @@
 .portal-input {
   width: 100%;
   padding: 10px 12px 10px 38px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   color: #0f172a;
   background: #ffffff;
   border: 1px solid var(--erp-border-dark);
@@ -402,7 +418,7 @@
 .portal-select {
   width: 100%;
   padding: 10px 36px 10px 12px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   color: #0f172a;
   background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;
   background-size: 16px;
@@ -440,7 +456,7 @@
 }
 
 .field-hint {
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   color: #64748b;
 }
 
@@ -448,15 +464,19 @@
 .captcha-container-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #dbe4ef;
+  border-radius: 10px;
+  background: #f8fafc;
 }
 
 .captcha-canvas-wrap {
-  flex: 1;
-  background: #f8fafc;
+  flex: 0 0 124px;
+  background: #ffffff;
   border: 1px solid var(--erp-border);
-  border-radius: 4px;
-  height: 40px;
+  border-radius: 6px;
+  height: 46px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -470,11 +490,11 @@
 }
 
 .captcha-refresh {
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
-  background: #f8fafc;
-  border: 1px solid var(--erp-border);
+  width: 30px;
+  height: 36px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
   color: var(--erp-navy);
   display: flex;
   align-items: center;
@@ -488,10 +508,52 @@
   background: #e2e8f0;
 }
 
+.captcha-refresh:focus-visible {
+  outline: 2px solid var(--erp-navy);
+  outline-offset: 2px;
+}
+
+.captcha-entry {
+  flex: 1;
+  min-width: 0;
+}
+
+.captcha-entry .portal-input {
+  padding: 11px 10px;
+  border-color: #cbd5e1;
+  border-radius: 6px;
+}
+
+@media (max-width: 420px) {
+  .captcha-container-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .captcha-canvas-wrap {
+    flex-basis: 96px;
+  }
+
+  .captcha-refresh {
+    width: 26px;
+    padding: 0;
+  }
+
+  .captcha-entry {
+    flex: 1;
+  }
+
+  .captcha-entry .portal-input {
+    padding: 10px 6px;
+    font-size: 0.875rem;
+  }
+}
+
 /* Student sign-up hint below submit */
 .portal-signup-hint {
   text-align: center;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: var(--erp-text-sub);
   margin: 2px 0 0 0;
 }
@@ -522,7 +584,7 @@
   color: #ffffff;
   border: 1px solid var(--erp-navy-dark);
   border-radius: 4px;
-  font-size: 0.94rem;
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease;
@@ -534,12 +596,16 @@
 }
 
 /* Footer note */
-.portal-form-footer {
+.portal-brand-footer {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  right: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   color: var(--erp-text-sub);
   margin-top: 20px;
   text-align: center;
@@ -550,7 +616,7 @@
    ==================================================== */
 
 /* --- MOBILE DEVICES (< 768px) --- */
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .portal-container {
     padding: 14px 10px;
     align-items: flex-start;
@@ -574,9 +640,13 @@
     text-align: left;
   }
 
+  .portal-brand-footer {
+    display: none;
+  }
+
   .brand-logo-container {
-    width: 58px;
-    height: 58px;
+    width: 76px;
+    height: 76px;
     margin: 0;
   }
 
@@ -585,6 +655,8 @@
   }
 
   .brand-change-role-btn {
+    position: static;
+    order: 0;
     flex-shrink: 0;
     padding: 8px 11px;
   }
@@ -610,7 +682,7 @@
   }
 
   .form-title {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
   }
 }
 
@@ -625,38 +697,68 @@
   }
 
   .portal-input {
-    font-size: 0.88rem;
+    font-size: 1rem;
     padding: 9px 10px 9px 34px;
   }
 }
 
-/* --- TABLETS (769px - 1024px) --- */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .portal-card-shell {
-    max-width: 740px;
-  }
-
-  .portal-brand-panel {
-    flex: 0 0 40%;
-    padding: 32px 22px;
-  }
-}
-
 /* --- LARGE SCREENS & DESKTOPS (> 1600px) --- */
-@media (min-width: 1600px) {
-  .portal-card-shell {
-    max-width: 1040px;
+@media (max-width: 1024px) and (max-height: 740px) {
+  .portal-container {
+    padding: 8px;
   }
 
   .portal-brand-panel {
-    padding: 48px 40px;
+    padding: 10px 18px;
+  }
+
+  .brand-logo-container {
+    width: 60px;
+    height: 60px;
   }
 
   .portal-form-panel {
-    padding: 48px 44px;
+    padding: 16px 14px;
+  }
+
+  .form-header-area {
+    margin-bottom: 16px;
+  }
+
+  .portal-login-form {
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .portal-card-shell {
+    max-width: 950px;
+    min-height: 600px;
+  }
+
+  .portal-brand-panel {
+    padding: 40px 28px;
+  }
+
+  .portal-form-panel {
+    padding: 40px 36px;
   }
 
   .form-title {
-    font-size: 1.65rem;
+    font-size: 1.75rem;
+  }
+
+  .brand-logo-container {
+    width: 180px;
+    height: 180px;
+  }
+
+  .portal-login-form {
+    gap: 18px;
+  }
+
+  .portal-login-form .portal-input {
+    min-height: 48px;
+    font-size: 1rem;
   }
 }

@@ -11,7 +11,7 @@ import {
   RotateCw,
   Lock,
   User,
-  ShieldCheck,
+  Copyright,
   ArrowRight,
   ArrowLeft,
   Info,
@@ -85,16 +85,27 @@ export default function LoginPortal({
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, width, height);
 
-    ctx.font = 'bold 24px "SF Pro Text", monospace, sans-serif';
-    ctx.fillStyle = "#042d57";
+    for (let i = 0; i < 45; i++) {
+      ctx.fillStyle = ["#dbeafe", "#e2e8f0", "#cbd5e1"][i % 3];
+      ctx.beginPath();
+      ctx.arc(Math.random() * width, Math.random() * height, 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.font = "bold 26px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-
-    const spacedText = code.split("").join("   ");
-    ctx.fillText(spacedText, width / 2, height / 2);
+    code.split("").forEach((character, index) => {
+      ctx.save();
+      ctx.translate((width / (code.length + 1)) * (index + 1), height / 2);
+      ctx.rotate((Math.random() - 0.5) * 0.3);
+      ctx.fillStyle = index % 2 ? "#0d4b8a" : "#042d57";
+      ctx.fillText(character, 0, 0);
+      ctx.restore();
+    });
   }, []);
 
   const refreshCaptcha = useCallback(() => {
@@ -322,8 +333,9 @@ export default function LoginPortal({
           </div>
 
           <div className="brand-text-block">
-            <h1 className="brand-college-name">A.J. INSTITUTE</h1>
-            <p className="brand-college-name">OF ENGINEERING & TECHNOLOGY</p>
+            <h1 className="brand-college-name">
+              A.J. INSTITUTE OF ENGINEERING &amp; TECHNOLOGY
+            </h1>
             <span className="brand-location">MANGALURU • ESTD 2006</span>
           </div>
 
@@ -336,6 +348,10 @@ export default function LoginPortal({
             <ArrowLeft size={16} />
             <span>Change Role</span>
           </button>
+          <div className="portal-brand-footer">
+            {/* <Copyright size={15} aria-hidden="true" /> */}
+            <span>© A J Institute of Engineering &amp; Technology</span>
+          </div>
         </div>
 
         {/* Right Form Panel */}
@@ -489,14 +505,18 @@ export default function LoginPortal({
 
             {/* Captcha Box */}
             <div className="field-group">
-              <label className="field-label">Security Verification</label>
+              <label className="field-label" htmlFor="login-captcha-input">
+                Security Verification
+              </label>
               <div className="captcha-container-row">
                 <div className="captcha-canvas-wrap">
                   <canvas
                     ref={canvasRef}
-                    width={220}
-                    height={42}
+                    width={140}
+                    height={48}
                     className="captcha-render"
+                    role="img"
+                    aria-label="Security verification code"
                   />
                 </div>
                 <button
@@ -508,18 +528,19 @@ export default function LoginPortal({
                 >
                   <RotateCw size={18} />
                 </button>
-              </div>
-              <div className="input-box" style={{ marginTop: "8px" }}>
-                <input
-                  type="text"
-                  className="portal-input"
-                  placeholder="Enter 4-character code shown above"
-                  maxLength={6}
-                  value={userCaptcha}
-                  onChange={(e) => setUserCaptcha(e.target.value)}
-                  autoComplete="off"
-                  required
-                />
+                <div className="input-box captcha-entry">
+                  <input
+                    id="login-captcha-input"
+                    type="text"
+                    className="portal-input"
+                    placeholder="Enter code"
+                    maxLength={4}
+                    value={userCaptcha}
+                    onChange={(e) => setUserCaptcha(e.target.value)}
+                    autoComplete="off"
+                    required
+                  />
+                </div>
               </div>
             </div>
 
@@ -538,7 +559,7 @@ export default function LoginPortal({
                   className="portal-signup-link"
                   onClick={onStudentSignup}
                 >
-                  Register your account →
+                  Register your account
                 </button>
               </p>
             )}
@@ -552,17 +573,11 @@ export default function LoginPortal({
                   className="portal-signup-link"
                   onClick={onFacultySignup}
                 >
-                  Register your account →
+                  Register your account
                 </button>
               </p>
             )}
           </form>
-
-          {/* Footer note */}
-          <div className="portal-form-footer">
-            <ShieldCheck size={15} />
-            <span>A J Institute of Engineering & Technology</span>
-          </div>
         </div>
       </div>
 
