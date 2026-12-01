@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./StudentDashboard.css";
 import Header from "../common/Header";
+import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import { calculateIaResults, formatIaResult } from "../utils/iaResults";
 import {
@@ -490,6 +491,7 @@ export default function StudentDashboard({
           currentSemester: dbProfile.current_semester || prev.currentSemester,
           enrolledYear: dbProfile.enrolled_year || prev.enrolledYear,
           fullName: dbProfile.full_name || prev.fullName,
+          profilePhotoUrl: dbProfile.profilePhotoUrl || null,
           dob: dbProfile.dob ? String(dbProfile.dob).split("T")[0] : prev.dob,
           gender: dbProfile.gender || prev.gender,
           bloodGroup: dbProfile.blood_group || prev.bloodGroup,
@@ -755,6 +757,7 @@ export default function StudentDashboard({
         currentDate={currentDate}
         currentTime={currentTime}
         displayName={studentData.fullName}
+        profilePhotoUrl={studentData.profilePhotoUrl}
         displaySubtitle={studentData.usn}
       />
 
@@ -780,12 +783,14 @@ export default function StudentDashboard({
               <div className="sidebar-student-card">
                 <div className="student-avatar-wrap">
                   <div className="student-initials-badge">
+                    <ProfileAvatar src={studentData.profilePhotoUrl} alt={`${studentData.fullName} profile photo`}>
                     {studentData.fullName
                       .split(" ")
                       .filter(Boolean)
                       .map((n) => n[0])
                       .slice(0, 2)
                       .join("") || "ST"}
+                    </ProfileAvatar>
                   </div>
                 </div>
                 <div className="sidebar-student-meta">

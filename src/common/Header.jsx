@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ProfileAvatar from "./ProfileAvatar";
 import "./Header.css";
 import ajietLogo from "../assets/ajiet-logo.png";
 import { Home, Bell, Settings, Search, User, LogOut, Menu } from "lucide-react";
@@ -11,7 +12,8 @@ export default function Header({
   currentDate = null,
   currentTime = null,
   displayName = null,
-  displaySubtitle = null
+  displaySubtitle = null,
+  profilePhotoUrl = null
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -121,7 +123,11 @@ export default function Header({
         >
           {/* Avatar Icon: switches from User to red gradient Logout icon on hover */}
           <div className="user-avatar-circle">
-            <User size={19} className="avatar-icon icon-user" />
+            <span className="header-avatar-photo icon-user">
+              <ProfileAvatar src={profilePhotoUrl} alt={`${headerName} profile photo`}>
+                <User size={19} className="avatar-icon" />
+              </ProfileAvatar>
+            </span>
             <LogOut size={19} className="avatar-icon icon-logout" />
           </div>
 

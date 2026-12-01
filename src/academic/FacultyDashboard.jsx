@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import "./FacultyDashboard.css";
 import Header from "../common/Header";
+import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import {
   getFacultyAssignedSubjectsApi,
@@ -1617,6 +1618,7 @@ export default function FacultyDashboard({
     "department",
     "designation",
     "photograph",
+    "profilePhotoUrl",
     ...PROFILE_EDUCATION_LEVELS.flatMap((level) =>
       profileFields
         .filter((field) => field.key.toLowerCase().startsWith(level.prefix))
@@ -1627,7 +1629,7 @@ export default function FacultyDashboard({
   const additionalProfileFields = profileFields.filter(
     (field) => !groupedProfileKeys.has(field.key),
   );
-  const profileImage = getProfileImageSource(registeredData?.photograph);
+  const profileImage = registeredData?.profilePhotoUrl || getProfileImageSource(registeredData?.photograph);
   const facultySubtitle = [
     profileData.designation,
     profileData.department && `Department of ${profileData.department}`,
@@ -1893,6 +1895,7 @@ export default function FacultyDashboard({
         isSidebarOpen={isSidebarOpen}
         displayName={facultyDisplayName || "Faculty"}
         displaySubtitle={facultySubtitle}
+        profilePhotoUrl={profileImage}
         currentDate={currentDate}
         currentTime={currentTime}
       />
@@ -1945,7 +1948,9 @@ export default function FacultyDashboard({
               <div className="sidebar-profile-card">
                 <div className="profile-avatar-wrap">
                   <div className="profile-initials-badge">
+                    <ProfileAvatar src={profileImage} alt={`${facultyDisplayName || "Faculty"} profile photo`}>
                     {teacherInitials}
+                    </ProfileAvatar>
                   </div>
                 </div>
                 <div className="sidebar-profile-meta">
