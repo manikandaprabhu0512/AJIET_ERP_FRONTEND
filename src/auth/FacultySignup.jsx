@@ -4,6 +4,7 @@ import { z } from "zod";
 import "./FacultySignup.css";
 import ajietLogo from "../assets/ajiet-logo.png";
 import Footer from "../common/Footer";
+import RegistrationImageInput from "./RegistrationImageInput";
 import { registerFacultyApi } from "../services/apiService";
 import { DEPARTMENTS } from "../data/departments";
 import {
@@ -20,7 +21,6 @@ import {
   BadgeCheck,
   BookOpen,
   Award,
-  Camera,
   Fingerprint,
   FileText,
   Landmark,
@@ -339,7 +339,6 @@ const facultySignupZodSchema = z
       .trim()
       .min(1, "Aadhaar number is required.")
       .regex(/^\d{12}$/, "Aadhaar number must be strictly 12 digits."),
-    photograph: z.string().optional(),
     awards: z.string().optional(),
     linkedinProfile: z.string().optional(),
     academiaProfile: z.string().optional(),
@@ -478,8 +477,6 @@ export default function FacultySignup({ onBackToLogin }) {
     panNumber: "",
     pfNpsNumber: "",
     aadhaarNumber: "",
-    photograph: "",
-    photoName: "",
     awards: "",
     linkedinProfile: "",
     academiaProfile: "",
@@ -512,6 +509,19 @@ export default function FacultySignup({ onBackToLogin }) {
   const [touched, setTouched] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState(null);
+  const [signature, setSignature] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!profilePhoto) {
+      setPhotoPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(profilePhoto);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [profilePhoto]);
 
   const handleFieldChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -540,23 +550,6 @@ export default function FacultySignup({ onBackToLogin }) {
         setFormErrors((prev) => ({ ...prev, [field]: errMap[field] }));
       }
     }
-  };
-
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!["image/jpeg", "image/png"].includes(file.type)) {
-        alert("Please upload an image in JPEG or PNG format.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        handleFieldChange("photograph", reader.result);
-        handleFieldChange("photoName", file.name);
-      };
-      reader.readAsDataURL(file);
-    }
-    e.target.value = "";
   };
 
   const handleLhtUpload = (e) => {
@@ -593,6 +586,12 @@ export default function FacultySignup({ onBackToLogin }) {
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
+    setSubmitError("");
+    if (!profilePhoto || !signature) {
+      setSubmitError("Upload both your profile photo and signature to continue.");
+      document.getElementById(!profilePhoto ? "faculty-photo-upload" : "faculty-signature-upload")?.focus();
+      return;
+    }
     const allTouched = Object.keys(formData).reduce(
       (acc, key) => ({ ...acc, [key]: true }),
       {},
@@ -655,8 +654,6 @@ export default function FacultySignup({ onBackToLogin }) {
       panNumber: formData.panNumber.toUpperCase(),
       pfNpsNumber: formData.pfNpsNumber,
       aadhaarNumber: formData.aadhaarNumber,
-      photograph: formData.photograph,
-      photoName: formData.photoName,
       awards: formData.awards,
       linkedinProfile: formData.linkedinProfile,
       academiaProfile: formData.academiaProfile,
@@ -681,11 +678,10 @@ export default function FacultySignup({ onBackToLogin }) {
     };
 
     try {
-      await registerFacultyApi(facultyPayload);
+      await registerFacultyApi(facultyPayload, { profilePhoto, signature });
 
       const sessionFacultyProfile = {
         ...facultyPayload,
-        photograph: "",
         biometricImpressionLht: "",
       };
       delete sessionFacultyProfile.password;
@@ -717,6 +713,8 @@ export default function FacultySignup({ onBackToLogin }) {
 
   const handleResetForm = () => {
     if (window.confirm("Are you sure you want to reset all entered details?")) {
+      setProfilePhoto(null);
+      setSignature(null);
       setFormData({
         department: DEPARTMENTS[0],
         title: "Prof.",
@@ -756,8 +754,6 @@ export default function FacultySignup({ onBackToLogin }) {
         panNumber: "",
         pfNpsNumber: "",
         aadhaarNumber: "",
-        photograph: "",
-        photoName: "",
         awards: "",
         linkedinProfile: "",
         academiaProfile: "",
@@ -1811,30 +1807,19 @@ export default function FacultySignup({ onBackToLogin }) {
                     )}
                   </div>
 
-                  {/* 7. Photograph (JPEG, PNG) attachment */}
-                  <div className="form-field-group">
-                    <label className="form-label" htmlFor="faculty-photo-upload">
-                      Photograph (JPEG, PNG)
-                    </label>
-                    <label htmlFor="faculty-photo-upload" className="file-upload-bar">
-                      <input
-                        id="faculty-photo-upload"
-                        type="file"
-                        accept="image/jpeg,image/png"
-                        style={{ display: "none" }}
-                        onChange={handlePhotoUpload}
-                      />
-                      <div className="upload-bar-left">
-                        <Camera size={15} style={{ color: "var(--erp-navy)", flexShrink: 0 }} />
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                          {formData.photoName || "Attach Photograph"}
-                        </span>
-                      </div>
-                      <span className={`upload-bar-badge ${formData.photograph ? "attached" : ""}`}>
-                        {formData.photograph ? "Attached ✓" : "Browse"}
-                      </span>
-                    </label>
-                  </div>
+                  {submitError && <p className="field-err-msg" role="alert">{submitError}</p>}
+                  <RegistrationImageInput
+                    id="faculty-photo-upload"
+                    label="Profile photo"
+                    file={profilePhoto}
+                    onChange={setProfilePhoto}
+                  />
+                  <RegistrationImageInput
+                    id="faculty-signature-upload"
+                    label="Signature"
+                    file={signature}
+                    onChange={setSignature}
+                  />
 
                   {/* 8. Biometric impression of LHT (jpeg, png) attach */}
                   <div className="form-field-group">
@@ -2563,14 +2548,20 @@ export default function FacultySignup({ onBackToLogin }) {
                     )}
                     {/* Media attachments */}
                     <div className="preview-attachments-row">
-                      {formData.photograph && (
+                      {photoPreviewUrl && (
                         <div className="preview-media-item">
                           <span className="media-label">Photograph:</span>
                           <img
-                            src={formData.photograph}
+                            src={photoPreviewUrl}
                             alt="Faculty Photo"
                             className="media-thumb-preview"
                           />
+                        </div>
+                      )}
+                      {signature && (
+                        <div className="preview-media-item">
+                          <span className="media-label">Signature</span>
+                          <span>{signature.name}</span>
                         </div>
                       )}
                       {formData.biometricImpressionLht && (
@@ -2764,10 +2755,10 @@ export default function FacultySignup({ onBackToLogin }) {
                   <span className="badge-status-pill">Active</span>
                 </div>
                 <div className="badge-body">
-                  {formData.photograph && (
+                  {photoPreviewUrl && (
                     <div style={{ textAlign: "center", marginBottom: "14px" }}>
                       <img
-                        src={formData.photograph}
+                        src={photoPreviewUrl}
                         alt="Faculty"
                         style={{
                           width: "80px",
