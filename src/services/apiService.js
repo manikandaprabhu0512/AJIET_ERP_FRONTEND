@@ -1,42 +1,27 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
-/**
- * Register a new student into MySQL
- */
-export async function registerStudentApi(studentData) {
-  const response = await fetch(`${API_BASE_URL}/auth/register-student`, {
+async function submitRegistration(path, data, { profilePhoto, signature } = {}, fallbackMessage) {
+  const body = new FormData();
+  body.append("registration", JSON.stringify(data));
+  if (profilePhoto) body.append("profilePhoto", profilePhoto);
+  if (signature) body.append("signature", signature);
+  const response = await fetch(`${API_BASE_URL}/auth/${path}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(studentData),
+    body,
   });
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || "Failed to submit student registration");
-  }
-  return data;
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || fallbackMessage);
+  return result;
 }
 
-/**
- * Register a new faculty member into MySQL
- */
-export async function registerFacultyApi(facultyData) {
-  const response = await fetch(`${API_BASE_URL}/auth/register-faculty`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(facultyData),
-  });
+export function registerStudentApi(studentData, images) {
+  return submitRegistration("register-student", studentData, images, "Failed to submit student registration.");
+}
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || "Failed to submit faculty registration");
-  }
-  return data;
+export function registerFacultyApi(facultyData, images) {
+  return submitRegistration("register-faculty", facultyData, images, "Failed to submit faculty registration.");
 }
 
 /**

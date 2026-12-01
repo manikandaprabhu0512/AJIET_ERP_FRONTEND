@@ -4,6 +4,7 @@ import { z } from "zod";
 import "./StudentSignup.css";
 import ajietLogo from "../assets/ajiet-logo.png";
 import Footer from "../common/Footer";
+import RegistrationImageInput from "./RegistrationImageInput";
 import {
   INDIAN_STATES_AND_DISTRICTS,
   ALL_INDIAN_STATES,
@@ -397,6 +398,8 @@ export default function StudentSignup({ onBackToLogin }) {
   };
 
   const [formData, setFormData] = useState(initialFormState);
+  const [profilePhoto, setProfilePhoto] = useState(null);
+  const [signature, setSignature] = useState(null);
   const [touched, setTouched] = useState({});
   const [formErrors, setFormErrors] = useState({});
   const [currentStep, setCurrentStep] = useState("form"); // 'form' | 'preview' | 'success'
@@ -610,6 +613,8 @@ export default function StudentSignup({ onBackToLogin }) {
   const handleReset = () => {
     if (window.confirm("Are you sure you want to clear all form fields?")) {
       setFormData(initialFormState);
+      setProfilePhoto(null);
+      setSignature(null);
       setTouched({});
       setFormErrors({});
       setCurrentStep("form");
@@ -1842,6 +1847,14 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
               </section>
 
+              <section className="form-card-section" aria-labelledby="student-image-heading">
+                <h3 className="section-title" id="student-image-heading">Photo and signature</h3>
+                <div className="form-grid-3col">
+                  <RegistrationImageInput id="student-profile-photo" label="Passport size profile photo" file={profilePhoto} onChange={setProfilePhoto} />
+                  <RegistrationImageInput id="student-signature" label="Signature" file={signature} onChange={setSignature} />
+                </div>
+              </section>
+
               {/* Action Buttons Toolbar */}
               <div className="form-action-toolbar">
                 <div className="toolbar-left">
@@ -2276,6 +2289,26 @@ export default function StudentSignup({ onBackToLogin }) {
               </div>
             </section>
 
+            {(profilePhoto || signature) && (
+              <section className="form-card-section preview-card-section">
+                <h3 className="section-title">Photo and signature</h3>
+                <div className="preview-grid-2col">
+                  {profilePhoto && (
+                    <div className="preview-field-cell">
+                      <span className="preview-field-label">Profile photo</span>
+                      <strong className="preview-field-val">{profilePhoto.name}</strong>
+                    </div>
+                  )}
+                  {signature && (
+                    <div className="preview-field-cell">
+                      <span className="preview-field-label">Signature</span>
+                      <strong className="preview-field-val">{signature.name}</strong>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
             {/* Preview Action Toolbar */}
             <div className="form-action-toolbar preview-toolbar">
               <div className="toolbar-left">
@@ -2319,7 +2352,7 @@ export default function StudentSignup({ onBackToLogin }) {
                     setSubmitError("");
                     try {
                       // 1. Submit to MySQL Backend
-                      await registerStudentApi(formData);
+                      await registerStudentApi(formData, { profilePhoto, signature });
 
                       // 2. Keep local session for immediate seamless preview
                       sessionStorage.setItem(
