@@ -209,9 +209,14 @@
 .system-live-clock {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #eaf2fb;
+  border: 1px solid #c9dbef;
+  border-radius: 10px;
+  white-space: nowrap;
   font-size: clamp(0.7rem, 0.74vw, 0.9rem);
-  color: #64748b;
+  color: #042d57;
   font-family: "SF Mono", Consolas, monospace;
 }
 

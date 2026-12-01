@@ -782,7 +782,7 @@ export default function FacultySignup({ onBackToLogin }) {
   return (
     <div className="faculty-signup-container">
       {/* Institutional Top Masthead Banner */}
-      <header className="faculty-masthead">
+      <header className="erp-masthead faculty-registration-masthead">
         <div className="masthead-main-row">
           <div className="masthead-logo-col">
             <img src={ajietLogo} alt="AJIET Emblem" className="masthead-logo-img" />
@@ -813,25 +813,6 @@ export default function FacultySignup({ onBackToLogin }) {
           </div>
         </div>
 
-        {/* Sub-bar with Return Button */}
-        <div className="faculty-subbar">
-          <div className="subbar-content-row">
-            <div className="subbar-title-wrap">
-              <Briefcase size={16} />
-              <span className="subbar-title">
-                FACULTY ONBOARDING & ACADEMIC REGISTRATION PORTAL
-              </span>
-            </div>
-            <button
-              type="button"
-              className="subbar-return-btn"
-              onClick={handleReturnToLogin}
-            >
-              <ArrowLeft size={14} />
-              <span>Return to Faculty Login</span>
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* Main Container */}
@@ -840,11 +821,12 @@ export default function FacultySignup({ onBackToLogin }) {
         {currentStep === "form" && (
           <div className="signup-form-wrapper">
             {/* Intro Hero Banner */}
-            <div className="signup-intro-banner">
-              <div className="intro-badge">
-                <Briefcase size={14} />
-                <span>OFFICIAL FACULTY ONBOARDING</span>
+            <div className="signup-intro-banner faculty-enrollment-intro">
+              <div className="faculty-intro-titlebar">
+                <Briefcase size={18} aria-hidden="true" />
+                <span>FACULTY ONBOARDING &amp; ACADEMIC REGISTRATION PORTAL</span>
               </div>
+              <div className="faculty-intro-body">
               <h2 className="intro-title">New Faculty Member Registration</h2>
               <p className="intro-description">
                 Welcome to A. J. Institute of Engineering & Technology. Please fill out
@@ -876,9 +858,19 @@ export default function FacultySignup({ onBackToLogin }) {
                     Under Pay & Bank Details and LIC Visits, record compensation, bank credentials, and institutions visited during last LIC.
                   </span>
                 </div>
+                <div className="instruction-item">
+                  <span className="step-num">5</span>
+                  <span>
+                    Already enrolled with active credentials?{" "}
+                    <button type="button" className="text-link-inline" onClick={handleReturnToLogin}>
+                      Return to Faculty Login
+                    </button>
+                    .
+                  </span>
+                </div>
+              </div>
               </div>
             </div>
-
             <form onSubmit={handleFormSubmit} className="faculty-actual-form" noValidate>
               {/* SECTION 01: Faculty Details */}
               <section className="form-card-section">
@@ -2239,54 +2231,72 @@ export default function FacultySignup({ onBackToLogin }) {
               </section>
 
               {/* Institutional Undertaking & Declaration */}
-              <div className="declaration-box" style={{ marginTop: "24px", marginBottom: "8px" }}>
-                <label className="declaration-checkbox-label">
+              <section className="form-card-section declaration-section">
+                <div className="section-header-row">
+                  <div className="section-badge-num">08</div>
+                  <div className="section-header-text">
+                    <h3 className="section-title">Institutional Declaration &amp; Undertaking</h3>
+                    <p className="section-subtitle">Code of conduct and authenticity verification statement</p>
+                  </div>
+                </div>
+                <div className={`declaration-box ${touched.declarationAccepted && formErrors.declarationAccepted ? "declaration-box-invalid" : ""}`}>
+                  <div className="declaration-scroll-content">
+                    <p><strong>I hereby solemnly declare that:</strong></p>
+                    <ol>
+                      <li>All details submitted above are true, complete, and correct to the best of my knowledge.</li>
+                      <li>I comply with AICTE, VTU, and AJIET faculty employment guidelines.</li>
+                      <li>I agree to uphold the professional ethics, academic integrity, and responsibilities expected of faculty at A. J. Institute of Engineering &amp; Technology.</li>
+                      <li>I understand that my default initial portal password will be my Faculty Institution ID for first-time login.</li>
+                    </ol>
+                  </div>
+                <label className={`declaration-checkbox-row ${touched.declarationAccepted && formErrors.declarationAccepted ? "checkbox-row-invalid" : ""}`}>
                   <input
                     type="checkbox"
+                    name="declarationAccepted"
+                    className="form-checkbox"
                     checked={formData.declarationAccepted}
+                    onBlur={() => handleBlur("declarationAccepted")}
                     onChange={(e) =>
                       handleFieldChange("declarationAccepted", e.target.checked)
                     }
                   />
-                  <span>
-                    <strong>Institutional Undertaking & Declaration:</strong> I hereby
-                    solemnly affirm that all details submitted above are true, complete,
-                    and correct to the best of my knowledge and comply with AICTE, VTU,
-                    and AJIET faculty employment guidelines. I agree to uphold the
-                    professional ethics, academic integrity, and responsibilities
-                    expected of faculty at A. J. Institute of Engineering & Technology. Default initial portal password will be assigned as your Faculty Institution ID for first-time login.
+                  <span className="checkbox-label-text">
+                    I have read, understood, and accept the institutional declaration, code of conduct, and faculty employment guidelines.{" "}
+                    <span className="text-danger">*</span>
                   </span>
                 </label>
                 {touched.declarationAccepted && formErrors.declarationAccepted && (
-                  <span className="field-err-msg" style={{ marginTop: "8px" }}>
+                  <span className="field-err-msg" role="alert" style={{ marginTop: "8px" }}>
                     {formErrors.declarationAccepted}
                   </span>
                 )}
               </div>
+              </section>
 
               {/* Form Bottom Actions */}
-              <div className="form-actions-bottom">
+              <div className="faculty-registration-actions">
+                <div className="faculty-registration-secondary-actions">
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={handleResetForm}
+                  onClick={handleReturnToLogin}
                 >
-                  <RotateCcw size={15} />
-                  <span>Reset Form</span>
+                  <ArrowLeft size={16} />
+                  <span>Back to Login</span>
                 </button>
-                <div className="actions-right">
                   <button
                     type="button"
-                    className="btn-outline"
-                    onClick={handleReturnToLogin}
+                    className="btn-tertiary"
+                    onClick={handleResetForm}
                   >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    <span>Review & Verify Registration</span>
-                    <ArrowRight size={16} />
+                    <RotateCcw size={15} />
+                    <span>Reset Form</span>
                   </button>
                 </div>
+                  <button type="submit" className="btn-primary-submit">
+                    <BookOpen size={16} />
+                    <span>Review Registration Details</span>
+                  </button>
               </div>
             </form>
           </div>
