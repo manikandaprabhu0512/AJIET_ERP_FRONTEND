@@ -64,7 +64,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
     onSelectRole({
       category: "department",
       subRole: "Department",
-      title: "Departmental Portal Login",
+      title: "Department Portal Login",
       identifierType: "Staff ID",
       exampleId: "HODCS12345",
     });
@@ -182,7 +182,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
               <Building2 size={26} />
             </div>
             <div className="btn-text-content">
-              <span className="btn-primary-title">Departmental</span>
+              <span className="btn-primary-title">Department</span>
               <span className="btn-action-line">
                 Portal <ArrowRight size={18} className="btn-arrow" />
               </span>

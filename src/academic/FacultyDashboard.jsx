@@ -13,6 +13,7 @@ import {
   getFacultyMessagesApi,
 } from "../services/apiService";
 import { DEPARTMENTS } from "../data/departments";
+import { calculateIaResults, formatIaResult, readIaMark } from "../utils/iaResults";
 import {
   User,
   Users,
@@ -87,6 +88,22 @@ const PROFILE_FIELD_LABELS = {
 };
 
 const ACADEMIC_YEAR_OPTIONS = ["2026-27", "2025-26", "2024-25", "2023-24"];
+const IA_MARK_COLUMNS = [
+  { field: "ia1", label: "IA1", maximum: 25, editable: true },
+  { field: "ia2", label: "IA2", maximum: 25, editable: true },
+  { field: "finalIa", label: "Final IA", maximum: 25 },
+  { field: "task1", label: "Task 1", editable: true },
+  { field: "task2", label: "Task 2", editable: true },
+  { field: "finalTask", label: "Final Task", maximum: 25 },
+  { field: "finalCie", label: "Final CIE", maximum: 50 },
+  { field: "external", label: "External", maximum: 50, editable: true },
+  { field: "total", label: "Total", maximum: 100 },
+  { field: "gradePoints", label: "Grade Points" },
+  { field: "creditPoints", label: "Credit Points" },
+  { field: "gradeLetter", label: "Grade Letter" },
+];
+const IA_TABLE_COLUMN_COUNT = IA_MARK_COLUMNS.length + 3;
+
 const CLASS_SCHEDULE = [
   { classNo: 1, time: "9:00 - 9:55" },
   { classNo: 2, time: "9:55 - 10:50" },
@@ -283,7 +300,9 @@ export default function FacultyDashboard({
   const [iaMarksDraft, setIaMarksDraft] = useState({});
   const [isSubmittingIaMarks, setIsSubmittingIaMarks] = useState(false);
   const [iaExcelFileName, setIaExcelFileName] = useState("");
-  const [subjectFormStatus, setSubjectFormStatus] = useState("");
+  const [subjectFormStatus, setSubjectStatus] = useState(null);
+  const setSubjectFormStatus = (message, isError = false) =>
+    setSubjectStatus(message ? { message, isError } : null);
   const isAssessmentSubmitting =
     isSubmittingAttendance || isSubmittingIaMarks;
   const [messageRecipientMode, setMessageRecipientMode] = useState("all");
@@ -1087,7 +1106,7 @@ export default function FacultyDashboard({
 
       let importedCount = 0;
       const nextDraft = { ...iaMarksDraft };
-      const limits = { ia1: 25, ia2: 25, task1: 10, task2: 10, finalIa: 25 };
+      const limits = { ia1: 25, ia2: 25, external: 50 };
 
       rows.forEach((row) => {
         const normalized = Object.fromEntries(
@@ -1115,7 +1134,7 @@ export default function FacultyDashboard({
           ia2: student.iaMarks?.ia2 ?? "",
           task1: student.iaMarks?.task1 ?? "",
           task2: student.iaMarks?.task2 ?? "",
-          finalIa: student.iaMarks?.finalIa ?? "",
+          external: student.iaMarks?.external ?? "",
         };
 
         const imported = { ...current };
@@ -1124,13 +1143,13 @@ export default function FacultyDashboard({
           ["ia2", ["ia2"]],
           ["task1", ["task1", "taski"]],
           ["task2", ["task2", "taskii"]],
-          ["finalIa", ["finalia", "finaliamarks"]],
+          ["external", ["external", "externalmarks"]],
         ].forEach(([field, keys]) => {
           const rawValue = readMark(keys);
           if (rawValue !== undefined && rawValue !== "") {
             const value = Number(rawValue);
             if (Number.isFinite(value)) {
-              imported[field] = Math.max(0, Math.min(value, limits[field]));
+              imported[field] = limits[field] ? Math.max(0, Math.min(value, limits[field])) : Math.max(0, value);
             }
           }
         });
@@ -1147,7 +1166,7 @@ export default function FacultyDashboard({
           : "No matching USN records were found in the uploaded file.",
       );
     } catch {
-      setSubjectFormStatus("Unable to read the uploaded Excel file. Please check the format.");
+      setSubjectFormStatus("Unable to read the uploaded Excel file. Please check the format.", true);
     }
 
     event.target.value = "";
@@ -1163,7 +1182,7 @@ export default function FacultyDashboard({
       IA2: "",
       "Task 1": "",
       "Task 2": "",
-      "Final IA": "",
+      External: "",
     }));
     const worksheet = XLSX.utils.json_to_sheet(templateRows);
     const workbook = XLSX.utils.book_new();
@@ -1211,7 +1230,7 @@ export default function FacultyDashboard({
         );
       }
     } catch (error) {
-      setSubjectFormStatus(error.message || "Failed to save attendance.");
+      setSubjectFormStatus(error.message || "Failed to save attendance.", true);
     } finally {
       setIsSubmittingAttendance(false);
     }
@@ -1227,7 +1246,7 @@ export default function FacultyDashboard({
         ia2: record.iaMarks?.ia2 ?? "",
         task1: record.iaMarks?.task1 ?? "",
         task2: record.iaMarks?.task2 ?? "",
-        finalIa: record.iaMarks?.finalIa ?? "",
+        external: record.iaMarks?.external ?? "",
       };
       return {
         studentId: record.studentId,
@@ -1236,7 +1255,7 @@ export default function FacultyDashboard({
         ia2: draft.ia2,
         task1: draft.task1,
         task2: draft.task2,
-        finalIa: draft.finalIa,
+        external: draft.external,
       };
     });
 
@@ -1262,7 +1281,7 @@ export default function FacultyDashboard({
         );
       }
     } catch (error) {
-      setSubjectFormStatus(error.message || "Failed to save IA marks.");
+      setSubjectFormStatus(error.message || "Failed to save IA marks.", true);
     } finally {
       setIsSubmittingIaMarks(false);
     }
@@ -4914,9 +4933,12 @@ export default function FacultyDashboard({
                         </section>
 
                         {subjectFormStatus && (
-                          <div className="subject-submit-status" role="status">
-                            <CheckCircle2 size={16} />
-                            {subjectFormStatus}
+                          <div
+                            className={`subject-submit-status${subjectFormStatus.isError ? " is-error" : ""}`}
+                            role={subjectFormStatus.isError ? "alert" : "status"}
+                          >
+                            {!subjectFormStatus.isError && <CheckCircle2 size={16} />}
+                            {subjectFormStatus.message}
                           </div>
                         )}
                         <div className="subject-form-actions">
@@ -5007,25 +5029,25 @@ export default function FacultyDashboard({
                                   <th>Sl. No.</th>
                                   <th>USN</th>
                                   <th>Student Name</th>
-                                  <th>IA1 <small>/25</small></th>
-                                  <th>IA2 <small>/25</small></th>
-                                  <th>Task 1 <small>/10</small></th>
-                                  <th>Task 2 <small>/10</small></th>
-                                  <th>Final IA <small>/25</small></th>
+                                  {IA_MARK_COLUMNS.map(({ field, label, maximum }) => (
+                                    <th key={field} scope="col">
+                                      {label}{maximum != null && <small> /{maximum}</small>}
+                                    </th>
+                                  ))}
                                 </tr>
                               </thead>
                               <tbody>
                                 {subjectRosterLoading ? (
                                   <tr>
-                                    <td colSpan="8">Loading enrolled students...</td>
+                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>Loading enrolled students...</td>
                                   </tr>
                                 ) : subjectRosterError ? (
                                   <tr>
-                                    <td colSpan="8">{subjectRosterError}</td>
+                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>{subjectRosterError}</td>
                                   </tr>
                                 ) : subjectRoster.length === 0 ? (
                                   <tr>
-                                    <td colSpan="8">
+                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>
                                       No students match this subject's department, academic year, semester, and section.
                                     </td>
                                   </tr>
@@ -5036,43 +5058,45 @@ export default function FacultyDashboard({
                                     ia2: record.iaMarks?.ia2 ?? "",
                                     task1: record.iaMarks?.task1 ?? "",
                                     task2: record.iaMarks?.task2 ?? "",
-                                    finalIa: record.iaMarks?.finalIa ?? "",
+                                    external: record.iaMarks?.external ?? "",
                                   };
-                                  const updateIa = (field, value, maximum) => {
-                                    const numericValue = value === "" ? "" : Math.max(0, Math.min(Number(value), maximum));
+                                  const updateIa = (field, value, maximum = null) => {
+                                    const parsed = readIaMark(value);
+                                    const numericValue = parsed == null ? "" : Math.max(0, Math.min(parsed, maximum ?? Infinity));
                                     setIaMarksDraft((current) => ({
                                       ...current,
                                       [draftKey]: {
-                                        ...draft,
+                                        ...(current[draftKey] ?? draft),
                                         [field]: numericValue,
                                       },
                                     }));
+                                  };
+                                  const results = {
+                                    ...calculateIaResults(draft),
+                                    creditPoints: selectedSubjectCredits,
                                   };
                                   return (
                                     <tr key={record.studentId}>
                                       <td>{index + 1}</td>
                                       <td className="cell-code">{record.studentId}</td>
                                       <td>{record.studentName}</td>
-                                      {[
-                                        ["ia1", "IA1", 25],
-                                        ["ia2", "IA2", 25],
-                                        ["task1", "Task 1", 10],
-                                        ["task2", "Task 2", 10],
-                                        ["finalIa", "Final IA", 25],
-                                      ].map(([field, label, maximum]) => (
+                                      {IA_MARK_COLUMNS.map(({ field, label, maximum, editable }) => (
                                         <td key={field}>
-                                          <input
-                                            className="ia-mark-input"
-                                            type="number"
-                                            min="0"
-                                            max={maximum}
-                                            disabled={isSubmittingIaMarks}
-                                            aria-label={`${label} marks for ${record.studentName}`}
-                                            value={draft[field]}
-                                            onChange={(event) =>
-                                              updateIa(field, event.target.value, maximum)
-                                            }
-                                          />
+                                          {editable ? (
+                                            <input
+                                              className="ia-mark-input"
+                                              type="number"
+                                              min="0"
+                                              max={maximum}
+                                              step="any"
+                                              disabled={isSubmittingIaMarks}
+                                              aria-label={`${label} marks for ${record.studentName}`}
+                                              value={draft[field]}
+                                              onChange={(event) =>
+                                                updateIa(field, event.target.value, maximum)
+                                              }
+                                            />
+                                          ) : formatIaResult(results[field])}
                                         </td>
                                       ))}
                                     </tr>
@@ -5083,9 +5107,12 @@ export default function FacultyDashboard({
                           </div>
                         </section>
                         {subjectFormStatus && (
-                          <div className="subject-submit-status" role="status">
-                            <CheckCircle2 size={16} />
-                            {subjectFormStatus}
+                          <div
+                            className={`subject-submit-status${subjectFormStatus.isError ? " is-error" : ""}`}
+                            role={subjectFormStatus.isError ? "alert" : "status"}
+                          >
+                            {!subjectFormStatus.isError && <CheckCircle2 size={16} />}
+                            {subjectFormStatus.message}
                           </div>
                         )}
                         <div className="subject-form-actions">

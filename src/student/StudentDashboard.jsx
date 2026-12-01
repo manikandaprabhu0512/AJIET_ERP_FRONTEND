@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import "./StudentDashboard.css";
 import Header from "../common/Header";
 import Footer from "../common/Footer";
+import { calculateIaResults, formatIaResult } from "../utils/iaResults";
 import {
   getProfileApi,
   getStudentGradesApi,
@@ -1230,84 +1231,89 @@ export default function StudentDashboard({
                         <div className="grade-ledger-title-bar">
                           <div className="ledger-title-left">
                             <span className="ledger-dept-label">
-                              Attendance &amp; IA Marks Report
+                              {selectedSemester ? `Semester ${selectedSemester} Report` : "Semester Report"}
                             </span>
                           </div>
                         </div>
                         <div className="grade-table-scroll-wrap">
                           <table className="vtu-grade-table faculty-assessment-table">
+                            <colgroup span={2} />
+                            <colgroup span={2} />
+                            <colgroup span={2} />
+                            <colgroup span={8} />
                             <thead>
                               <tr>
-                                <th>Academic Year</th>
-                                <th>Section</th>
-                                <th>Subject Code</th>
-                                <th>Subject</th>
-                                <th>Attendance (P / Total)</th>
-                                <th>Attendance %</th>
-                                <th>IA1 /25</th>
-                                <th>IA2 /25</th>
-                                <th>Task 1 /10</th>
-                                <th>Task 2 /10</th>
-                                <th>Final IA /25</th>
+                                <th rowSpan={2} scope="col" className="th-code">Subject Code</th>
+                                <th rowSpan={2} scope="col" className="th-subject">Subjects</th>
+                                <th colSpan={2} scope="colgroup" className="th-group-internal">Internal Marks</th>
+                                <th colSpan={2} scope="colgroup" className="th-group-attendance">Attendance %</th>
+                                <th rowSpan={2} scope="col">Final IA /25</th>
+                                <th rowSpan={2} scope="col">CIE /50</th>
+                                <th rowSpan={2} scope="col">Task Marks /25</th>
+                                <th rowSpan={2} scope="col">External Marks /50</th>
+                                <th rowSpan={2} scope="col">Total /100</th>
+                                <th rowSpan={2} scope="col">Grade Point</th>
+                                <th rowSpan={2} scope="col">Credit Point</th>
+                                <th rowSpan={2} scope="col">Grade Letter</th>
+                              </tr>
+                              <tr>
+                                <th scope="col" className="th-num">I /25</th>
+                                <th scope="col" className="th-num">II /25</th>
+                                <th scope="col" className="th-num">I</th>
+                                <th scope="col" className="th-num">II</th>
                               </tr>
                             </thead>
                             <tbody>
                               {facultyAssessments.length === 0 ? (
                                 <tr>
-                                  <td colSpan="11" className="td-empty-state">
+                                  <td colSpan={14} className="td-empty-state">
                                     No faculty attendance or IA submissions are
                                     available for Semester {selectedSemester}.
                                   </td>
                                 </tr>
                               ) : (
-                                facultyAssessments.map((assessment) => (
-                                  <tr
-                                    key={`${assessment.academicYear}-${assessment.section}-${assessment.subjectCode}`}
-                                  >
-                                    <td>{assessment.academicYear}</td>
-                                    <td>{assessment.section}</td>
-                                    <td className="td-center">
-                                      <span className="subject-code-badge">
-                                        {assessment.subjectCode}
-                                      </span>
-                                    </td>
-                                    <td className="td-subject-name">
-                                      {assessment.subjectName || "—"}
-                                    </td>
-                                    <td className="td-center">
-                                      {assessment.attendedPeriodCount} /{" "}
-                                      {assessment.periodCount}
-                                    </td>
-                                    <td className="td-center">
-                                      {assessment.attendancePercentage == null
-                                        ? "—"
-                                        : `${Number(assessment.attendancePercentage).toFixed(1)}%`}
-                                    </td>
-                                    <td className="td-center marks-val">
-                                      {assessment.ia1 ?? "—"}
-                                    </td>
-                                    <td className="td-center marks-val">
-                                      {assessment.ia2 ?? "—"}
-                                    </td>
-                                    <td className="td-center marks-val">
-                                      {assessment.task1 ?? "—"}
-                                    </td>
-                                    <td className="td-center marks-val">
-                                      {assessment.task2 ?? "—"}
-                                    </td>
-                                    <td className="td-center marks-val">
-                                      {assessment.finalIa ?? "—"}
-                                    </td>
-                                  </tr>
-                                ))
+                                facultyAssessments.map((assessment) => {
+                                  const result = calculateIaResults(assessment);
+                                  const hasInternalMarks = assessment.ia1 != null || assessment.ia2 != null;
+                                  const finalIa = hasInternalMarks ? result.finalIa : assessment.finalIa;
+                                  return (
+                                    <tr
+                                      key={`${assessment.academicYear}-${assessment.semester}-${assessment.section}-${assessment.subjectCode}`}
+                                    >
+                                      <td className="td-center">
+                                        <span className="subject-code-badge">
+                                          {assessment.subjectCode}
+                                        </span>
+                                      </td>
+                                      <td className="td-subject-name">
+                                        {assessment.subjectName || "—"}
+                                      </td>
+                                      <td className="td-center marks-val">{formatIaResult(assessment.ia1)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(assessment.ia2)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(assessment.attendanceI) === "—" ? "" : `${formatIaResult(assessment.attendanceI)}%`}</td>
+                                      <td className="td-center marks-val">{formatIaResult(assessment.attendanceII) === "—" ? "" : `${formatIaResult(assessment.attendanceII)}%`}</td>
+                                      <td className="td-center marks-val">{formatIaResult(finalIa)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(result.finalCie)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(result.finalTask)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(assessment.external)}</td>
+                                      <td className="td-center marks-val">{formatIaResult(result.total)}</td>
+                                      <td className="td-center">{formatIaResult(result.gradePoints)}</td>
+                                      <td className="td-center">{formatIaResult(assessment.credits)}</td>
+                                      <td className="td-center">{formatIaResult(result.gradeLetter)}</td>
+                                    </tr>
+                                  );
+                                })
                               )}
                             </tbody>
+                            <tfoot>
+                              <tr>
+                                <td colSpan={14} className="student-report-signature">
+                                  Student signature
+                                </td>
+                              </tr>
+                            </tfoot>
                           </table>
                         </div>
-                        <p className="faculty-assessment-note">
-                          Attendance totals include periods submitted by faculty
-                          for this subject.
-                        </p>
                       </div>
 
                       {/* ── Official VTU Grade Table (temporarily hidden) ── */}
