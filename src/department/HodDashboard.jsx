@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import "./HodDashboard.css";
 import Header from "../common/Header";
 import Footer from "../common/Footer";
+import HodAttendance from "./HodAttendance";
 import {
   getDepartmentOverviewApi,
   getFacultiesApi,
@@ -795,7 +796,6 @@ export default function HodDashboard({
     },
   ];
   const placeholderTabs = {
-    attendance: "Attendance",
     activities: "Other Activities",
     message: "Message",
   };
@@ -2605,6 +2605,8 @@ export default function HodDashboard({
               </div>
             </div>
           )}
+
+          {activeTab === "attendance" && <HodAttendance key={authToken} authToken={authToken} />}
 
           {placeholderTabs[activeTab] && (
             <div className="erp-tab-content">

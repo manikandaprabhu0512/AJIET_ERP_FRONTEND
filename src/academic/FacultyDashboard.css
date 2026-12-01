@@ -1207,6 +1207,12 @@
   font-weight: 700;
 }
 
+.subject-submit-status.is-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
 .subject-form-actions {
   display: flex;
   justify-content: flex-end;

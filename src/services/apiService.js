@@ -150,6 +150,18 @@ export async function getHodStudentsApi(token, filters = {}) {
   return data;
 }
 
+export async function getHodAttendanceApi(token, filters = {}, signal) {
+  const params = new URLSearchParams(filters);
+  const res = await fetch(`${API_BASE_URL}/academic/hod/attendance?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to fetch class attendance.");
+  return data;
+}
+
 export async function getHodStudentAssessmentReportApi(token, usn) {
   const res = await fetch(
     `${API_BASE_URL}/academic/hod/students/${encodeURIComponent(usn)}/assessment-report`,
@@ -339,6 +351,7 @@ export async function getStudentGradesApi(usn, semester = null, token = "") {
     ? `${API_BASE_URL}/academic/student-grades/${encodeURIComponent(usn)}?semester=${semester}`
     : `${API_BASE_URL}/academic/student-grades/${encodeURIComponent(usn)}`;
   const res = await fetch(url, {
+    cache: "no-store",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   const data = await res.json();

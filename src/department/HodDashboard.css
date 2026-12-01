@@ -1676,3 +1676,16 @@
     justify-content: center;
   }
 }
+.hod-attendance-threshold {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-block: 12px;
+}
+
+.hod-attendance-table .hod-attendance-subject-name {
+  display: block;
+  min-width: 8rem;
+  font-weight: 400;
+  white-space: normal;
+}

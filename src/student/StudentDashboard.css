@@ -2108,12 +2108,11 @@
   min-width: 1180px;
 }
 
-.faculty-assessment-note {
-  margin: 0;
-  padding: 10px 16px;
+.faculty-assessment-table tfoot .student-report-signature {
+  padding: 36px 24px 12px;
   border-top: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 0.72rem;
+  color: #334155;
+  font-size: 0.8rem;
 }
 
 /* Title bar */
