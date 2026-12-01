@@ -668,24 +668,17 @@ export default function StudentSignup({ onBackToLogin }) {
         </div>
       </header>
 
-      {/* 2. Institutional Sub-Band with Navigation Action */}
-      <div className="erp-portal-subbar">
-        <div className="subbar-content signup-subbar-row">
-          <div className="signup-subbar-title-wrap">
-            <GraduationCap size={18} />
-            <span className="subbar-title">
-              ONLINE STUDENT ADMISSIONS & ENROLLMENT PORTAL
-            </span>
-          </div>
-        </div>
-      </div>
-
       {/* 2. Main Body Container */}
       <main className="signup-main-content">
         {currentStep === "form" && (
           <div className="signup-form-wrapper">
             {/* Page Title & Instructions Banner */}
             <div className="signup-intro-banner">
+              <div className="signup-intro-titlebar">
+                <GraduationCap size={18} aria-hidden="true" />
+                <span>ONLINE STUDENT ADMISSIONS &amp; ENROLLMENT PORTAL</span>
+              </div>
+              <div className="signup-intro-body">
               <h2 className="intro-title">
                 New Student Enrollment & Account Registration
               </h2>
@@ -724,6 +717,7 @@ export default function StudentSignup({ onBackToLogin }) {
                     .
                   </span>
                 </div>
+              </div>
               </div>
             </div>
 

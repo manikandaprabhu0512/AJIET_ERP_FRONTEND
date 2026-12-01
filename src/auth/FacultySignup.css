@@ -3,6 +3,8 @@
    Institutional Academic Onboarding Layout & Styles
    ==================================================== */
 
+@import "./RoleSelectionGateway.css";
+
 :root {
   --erp-navy: #042d57;
   --erp-navy-dark: #021a35;
@@ -1127,6 +1129,132 @@
 }
 
 /* Responsive */
+.faculty-signup-container > .faculty-registration-masthead {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.faculty-signup-container .faculty-main-content {
+  max-width: 1240px;
+  padding: 24px 24px 60px;
+}
+
+.faculty-registration-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  margin-top: 8px;
+  background: white;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.faculty-registration-secondary-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .faculty-registration-actions { flex-direction: column-reverse; align-items: stretch; padding: 14px 20px; }
+  .faculty-registration-secondary-actions { width: 100%; }
+  .faculty-registration-secondary-actions button { flex: 1; }
+  .faculty-registration-actions button { justify-content: center; }
+}
+
+.faculty-signup-container .signup-intro-banner {
+  padding: 24px 28px;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.faculty-signup-container .faculty-enrollment-intro { padding: 0; }
+
+.faculty-intro-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--erp-navy);
+  color: white;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: center;
+}
+
+.faculty-intro-titlebar svg { flex-shrink: 0; }
+.faculty-intro-body { padding: 24px clamp(16px, 3vw, 28px); }
+.faculty-intro-body > button { margin-top: 16px; }
+.faculty-signup-container .signup-form-wrapper { gap: 22px; }
+.faculty-signup-container .faculty-actual-form { display: flex; flex-direction: column; gap: 28px; }
+.faculty-signup-container .form-card-section {
+  padding: 24px 28px;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.faculty-signup-container .form-label,
+.faculty-signup-container .field-label {
+  min-height: 0;
+  margin-bottom: 0;
+  line-height: 1.35;
+}
+.faculty-signup-container .form-input,
+.faculty-signup-container .form-select,
+.faculty-signup-container .country-code-select,
+.faculty-signup-container .currency-input-wrap {
+  height: 48px;
+  min-height: 48px;
+  min-width: 0;
+  font-size: 0.92rem;
+}
+.faculty-signup-container .form-textarea {
+  min-height: 96px;
+  max-width: 100%;
+}
+.faculty-signup-container .file-upload-bar,
+.faculty-signup-container .registration-image-upload-bar { min-height: 48px; }
+.faculty-signup-container .fields-grid-3,
+.faculty-signup-container .form-grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+.faculty-signup-container .span-2 { grid-column: span 2; }
+.faculty-signup-container .span-3,
+.faculty-signup-container .edu-subheading-divider { grid-column: 1 / -1; }
+.faculty-signup-container .form-field-group,
+.faculty-signup-container .section-header-text { min-width: 0; }
+.faculty-signup-container .title-col { max-width: none; }
+.faculty-signup-container .phone-input-split > .form-input { flex: 1; min-width: 0; }
+.faculty-signup-container .intro-title { font-size: 1.55rem; }
+.faculty-signup-container .intro-description { font-size: 0.92rem; line-height: 1.5; }
+
+@media (max-width: 960px) {
+  .faculty-signup-container .fields-grid-3,
+  .faculty-signup-container .form-grid-3col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .faculty-signup-container .faculty-main-content {
+    padding: 24px 12px calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+  .faculty-signup-container .fields-grid-3,
+  .faculty-signup-container .form-grid-3col { grid-template-columns: minmax(0, 1fr); }
+  .faculty-signup-container .span-2,
+  .faculty-signup-container .span-3 { grid-column: 1 / -1; }
+  .faculty-signup-container .form-card-section { padding: 18px 16px; }
+  .faculty-signup-container .intro-title { font-size: 1.3rem; }
+  .faculty-signup-container .form-action-toolbar { flex-direction: column; align-items: stretch; gap: 12px; }
+}
+
 @media (max-width: 900px) {
   .fields-grid-3,
   .preview-sections-grid,

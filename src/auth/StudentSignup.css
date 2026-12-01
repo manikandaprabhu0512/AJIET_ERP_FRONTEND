@@ -89,13 +89,36 @@
 }
 
 /* Intro & Instructions Hero Banner */
-.signup-intro-banner {
+.signup-page-container .signup-intro-banner {
   background: #ffffff;
   border: 1px solid var(--erp-border);
-  border-left: 5px solid var(--erp-navy);
   border-radius: 6px;
-  padding: 24px 28px;
+  padding: 0;
+  overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.signup-intro-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--erp-navy);
+  color: #ffffff;
+  border-bottom: 1px solid var(--erp-border);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: center;
+}
+
+.signup-intro-titlebar svg {
+  flex-shrink: 0;
+}
+
+.signup-intro-body {
+  padding: 24px clamp(16px, 3vw, 28px);
 }
 
 .intro-badge {
@@ -226,24 +249,50 @@
 }
 
 /* Form Grids */
-.form-grid-3col {
+.signup-page-container .form-grid-3col {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px 20px;
 }
 
-.form-grid-2col {
+.signup-page-container .form-grid-2col {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 20px;
 }
 
-.grid-span-2 {
+.signup-page-container .grid-span-2 {
   grid-column: span 2;
 }
 
-.grid-span-3 {
+.signup-page-container .grid-span-3 {
   grid-column: span 3;
+}
+
+.signup-page-container .form-control-group,
+.signup-page-container .input-with-icon,
+.signup-page-container .form-card-section,
+.signup-page-container .section-header-text,
+.signup-page-container .preview-field-cell {
+  min-width: 0;
+}
+
+.signup-page-container .form-input,
+.signup-page-container .form-select,
+.signup-page-container .form-textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.signup-page-container .phone-input-combo > .form-input,
+.signup-page-container .phone-input-combo > .input-with-icon {
+  flex: 1;
+  min-width: 0;
+}
+
+.signup-page-container .form-hint,
+.signup-page-container .preview-field-cell {
+  overflow-wrap: anywhere;
 }
 
 /* PG / Accommodation Conditional Box */
@@ -291,6 +340,29 @@
   color: #334155;
   text-transform: uppercase;
   letter-spacing: 0.3px;
+}
+
+.signup-page-container .form-label {
+  min-height: 0;
+  margin-bottom: 0;
+  line-height: 1.35;
+}
+
+.signup-page-container .form-input,
+.signup-page-container .form-select,
+.signup-page-container .country-code-select {
+  height: 48px;
+  min-height: 48px;
+}
+
+.signup-page-container textarea.form-input,
+.signup-page-container .form-textarea {
+  height: auto;
+  min-height: 96px;
+}
+
+.signup-page-container .registration-image-upload-bar {
+  min-height: 48px;
 }
 
 .input-with-icon {
@@ -802,12 +874,12 @@
    RESPONSIVE DESIGN BREAKPOINTS
    ==================================================== */
 @media (max-width: 960px) {
-  .form-grid-3col {
-    grid-template-columns: repeat(2, 1fr);
+  .signup-page-container .form-grid-3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grid-span-2,
-  .grid-span-3 {
+  .signup-page-container .grid-span-2,
+  .signup-page-container .grid-span-3 {
     grid-column: span 2;
   }
 }
@@ -843,15 +915,15 @@
     padding: 18px 16px;
   }
 
-  .form-grid-3col,
-  .form-grid-2col,
-  .preview-grid-2col,
-  .slip-review-row {
-    grid-template-columns: 1fr;
+  .signup-page-container .form-grid-3col,
+  .signup-page-container .form-grid-2col,
+  .signup-page-container .preview-grid-2col,
+  .signup-page-container .slip-review-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .grid-span-2,
-  .grid-span-3 {
+  .signup-page-container .grid-span-2,
+  .signup-page-container .grid-span-3 {
     grid-column: span 1;
   }
 
