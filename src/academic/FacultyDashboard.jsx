@@ -107,12 +107,13 @@ const PROFILE_FIELD_LABELS = {
 
 const ACADEMIC_YEAR_OPTIONS = ["2026-27", "2025-26", "2024-25", "2023-24"];
 const CLASS_SCHEDULE = [
-  { classNo: 1, time: "9:00 - 9:55" },
-  { classNo: 2, time: "9:55 - 10:50" },
-  { classNo: 3, time: "11:10 - 12:05" },
-  { classNo: 4, time: "1:25 - 2:15" },
-  { classNo: 5, time: "2:50 - 3:50" },
-  { classNo: 6, time: "3:50 - 4:40" },
+  { classNo: 1, time: "9:00am - 9:55am" },
+  { classNo: 2, time: "9:55am - 10:50am" },
+  { classNo: 3, time: "11:10am - 12:05pm" },
+  { classNo: 4, time: "12:05pm - 1:00pm" },
+  { classNo: 5, time: "2:00pm - 2:55pm" },
+  { classNo: 6, time: "3:05pm - 4:00pm" },
+  { classNo: 7, time: "4:00pm - 4:55pm" },
 ];
 const EVENT_TYPE_OPTIONS = [
   "Workshop",
@@ -241,6 +242,26 @@ const getProfileImageSource = (value) => {
   return "";
 };
 
+const calculateInclusiveDays = (fromDate, toDate) => {
+  if (!fromDate || !toDate) return "";
+  const [fy, fm, fd] = String(fromDate).split("-").map(Number);
+  const [ty, tm, td] = String(toDate).split("-").map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return "";
+  const diffMs = Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd);
+  if (diffMs < 0) return "";
+  return Math.floor(diffMs / 86400000) + 1;
+};
+
+const formatTotalDaysDisplay = (totalDays, fallbackDuration = "") => {
+  if (totalDays !== "" && totalDays !== null && totalDays !== undefined) {
+    const n = Number(totalDays);
+    if (Number.isFinite(n) && n > 0) {
+      return `${n} ${n === 1 ? "Day" : "Days"}`;
+    }
+  }
+  return fallbackDuration || "-";
+};
+
 export default function FacultyDashboard({
   onLogout = () => {},
   currentUser = null,
@@ -343,7 +364,7 @@ export default function FacultyDashboard({
   const [showAddPubForm, setShowAddPubForm] = useState(false);
   const initialPubFormState = {
     academicYear: "2026-27",
-    author: "Mr. nikhil",
+    author: "",
     coAuthor: "",
     titleOfPaper: "",
     journalConferenceName: "",
@@ -388,6 +409,7 @@ export default function FacultyDashboard({
       showToast(`Publication "${created.titleOfPaper.slice(0, 32)}..." added and stored in DB!`);
       setPubFormData({
         ...initialPubFormState,
+        author: facultyDisplayName || "",
         academicYear: pubFormData.academicYear,
       });
       setShowAddPubForm(false);
@@ -412,7 +434,7 @@ export default function FacultyDashboard({
   const [showAddPatentForm, setShowAddPatentForm] = useState(false);
   const initialPatentFormState = {
     academicYear: "2026-27",
-    applicantName: "Mr. nikhil",
+    applicantName: "",
     coApplicantName: "",
     title: "",
     applicationNumber: "",
@@ -455,7 +477,7 @@ export default function FacultyDashboard({
     try {
       const payload = {
         ...patentFormData,
-        certificateName: patentFormData.certificateName || "Patent_Certificate.pdf",
+        certificateName: patentFormData.certificateName || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyPatentApi(payload, authToken);
@@ -463,6 +485,7 @@ export default function FacultyDashboard({
       showToast(`Patent "${created.title.slice(0, 32)}..." registered and stored in DB!`);
       setPatentFormData({
         ...initialPatentFormState,
+        applicantName: facultyDisplayName || "",
         academicYear: patentFormData.academicYear,
       });
       setShowAddPatentForm(false);
@@ -489,7 +512,7 @@ export default function FacultyDashboard({
     academicYear: "2026-27",
     submissionDate: "",
     projectTitle: "",
-    pi: "Mr. nikhil",
+    pi: "",
     coPi: "",
     agency: "",
     fundAmount: "",
@@ -538,13 +561,17 @@ export default function FacultyDashboard({
     try {
       const payload = {
         ...fundingFormData,
-        documentName: fundingFormData.documentName || "Funding_Sanction_Order.pdf",
+        documentName: fundingFormData.documentName || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyFundingApi(payload, authToken);
       setFundingList((prev) => [created, ...prev]);
       showToast(`Funding record "${created.projectTitle.slice(0, 32)}..." saved to database!`);
-      setFundingFormData(initialFundingFormState);
+      setFundingFormData({
+        ...initialFundingFormState,
+        pi: facultyDisplayName || "",
+        academicYear: fundingFormData.academicYear,
+      });
       setShowAddFundingForm(false);
     } catch (err) {
       showToast(`Failed to save funding: ${err.message}`);
@@ -562,16 +589,16 @@ export default function FacultyDashboard({
     }
   };
 
-  // 4. Research Guidance & Domains Form & Handlers
+  // 4. Research Guidance & Scholars Form & Handlers
+  const [researchFilterYear, setResearchFilterYear] = useState("All");
   const [showAddResearchForm, setShowAddResearchForm] = useState(false);
   const initialResearchFormState = {
     academicYear: "2026-27",
-    category: "PhD Scholar",
-    scholarName: "",
+    candidateName: "",
     usn: "",
-    researchArea: "",
-    year: "2026",
-    status: "Active",
+    researchTitle: "",
+    status: "Course File Completion",
+    researchDate: "",
   };
   const [researchFormData, setResearchFormData] = useState(initialResearchFormState);
 
@@ -582,18 +609,30 @@ export default function FacultyDashboard({
 
   const handleResearchFormSubmit = async (e) => {
     e.preventDefault();
-    if (!researchFormData.scholarName.trim()) {
-      showToast("Please enter Scholar / Domain Name");
+    if (!researchFormData.candidateName.trim()) {
+      showToast("Please enter Candidate Name");
       return;
     }
-    if (!researchFormData.researchArea.trim()) {
-      showToast("Please enter Research Area");
+    if (!researchFormData.usn.trim()) {
+      showToast("Please enter USN of Candidate");
+      return;
+    }
+    if (!researchFormData.researchTitle.trim()) {
+      showToast("Please enter Research Title");
+      return;
+    }
+    if (!researchFormData.researchDate) {
+      showToast("Please select Date");
       return;
     }
 
     try {
       const payload = {
         ...researchFormData,
+        category: "PhD Scholar",
+        scholarName: researchFormData.candidateName,
+        researchArea: researchFormData.researchTitle,
+        year: researchFormData.researchDate.split("-")[0] || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyResearchApi(payload, authToken);
@@ -618,14 +657,13 @@ export default function FacultyDashboard({
   };
 
   // 5. Honors & Awards Form & Handlers
+  const [awardFilterYear, setAwardFilterYear] = useState("All");
   const [showAddAwardForm, setShowAddAwardForm] = useState(false);
   const initialAwardFormState = {
     academicYear: "2026-27",
-    awardTitle: "",
-    conferringBody: "",
-    description: "",
-    awardDate: "2026",
-    recognitionLevel: "National",
+    awardName: "",
+    awardAgency: "",
+    awardDate: "",
     certificateName: "",
   };
   const [awardFormData, setAwardFormData] = useState(initialAwardFormState);
@@ -635,26 +673,40 @@ export default function FacultyDashboard({
     setAwardFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleAwardFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setAwardFormData((prev) => ({ ...prev, certificateName: file.name }));
+      showToast(`Selected file: ${file.name}`);
+    }
+  };
+
   const handleAwardFormSubmit = async (e) => {
     e.preventDefault();
-    if (!awardFormData.awardTitle.trim()) {
-      showToast("Please enter Award Title");
+    if (!awardFormData.awardName.trim()) {
+      showToast("Please enter Name of the Award");
       return;
     }
-    if (!awardFormData.conferringBody.trim()) {
-      showToast("Please enter Conferring Body / Organization");
+    if (!awardFormData.awardAgency.trim()) {
+      showToast("Please enter Award Agency");
+      return;
+    }
+    if (!awardFormData.awardDate) {
+      showToast("Please select Date");
       return;
     }
 
     try {
       const payload = {
         ...awardFormData,
-        certificateName: awardFormData.certificateName || "Award_Certificate.pdf",
+        awardTitle: awardFormData.awardName.trim(),
+        conferringBody: awardFormData.awardAgency.trim(),
+        certificateName: awardFormData.certificateName || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyAwardApi(payload, authToken);
       setAwardsList((prev) => [created, ...prev]);
-      showToast(`Award "${created.awardTitle.slice(0, 32)}..." saved to database!`);
+      showToast(`Award "${(created.awardName || created.awardTitle || "").slice(0, 32)}..." saved to database!`);
       setAwardFormData(initialAwardFormState);
       setShowAddAwardForm(false);
     } catch (err) {
@@ -674,38 +726,58 @@ export default function FacultyDashboard({
   };
 
   // 6. Workshops Form & Handlers
+  const [workshopFilterYear, setWorkshopFilterYear] = useState("All");
   const [showAddWorkshopForm, setShowAddWorkshopForm] = useState(false);
   const initialWorkshopFormState = {
     academicYear: "2026-27",
     workshopTitle: "",
-    role: "Participant",
-    organizingInstitute: "",
-    durationDates: "1 Day",
-    audience: "",
-    certificateName: "",
+    fromDate: "",
+    toDate: "",
+    totalDays: "",
+    conductedBy: "",
   };
   const [workshopFormData, setWorkshopFormData] = useState(initialWorkshopFormState);
 
   const handleWorkshopFormChange = (e) => {
     const { name, value } = e.target;
-    setWorkshopFormData((prev) => ({ ...prev, [name]: value }));
+    setWorkshopFormData((prev) => {
+      const next = { ...prev, [name]: value };
+      if (name === "fromDate" || name === "toDate") {
+        next.totalDays = calculateInclusiveDays(next.fromDate, next.toDate);
+      }
+      return next;
+    });
   };
 
   const handleWorkshopFormSubmit = async (e) => {
     e.preventDefault();
     if (!workshopFormData.workshopTitle.trim()) {
-      showToast("Please enter Workshop Theme & Title");
+      showToast("Please enter Title of the Workshop");
       return;
     }
-    if (!workshopFormData.organizingInstitute.trim()) {
-      showToast("Please enter Organizing Institute");
+    if (!workshopFormData.fromDate || !workshopFormData.toDate) {
+      showToast("Please select From Date and To Date");
+      return;
+    }
+    const calculatedDays = calculateInclusiveDays(
+      workshopFormData.fromDate,
+      workshopFormData.toDate,
+    );
+    if (!calculatedDays) {
+      showToast("To Date must be on or after From Date");
+      return;
+    }
+    if (!workshopFormData.conductedBy.trim()) {
+      showToast("Please enter Workshop Conducted By");
       return;
     }
 
     try {
       const payload = {
         ...workshopFormData,
-        certificateName: workshopFormData.certificateName || "Workshop_Certificate.pdf",
+        totalDays: calculatedDays,
+        organizingInstitute: workshopFormData.conductedBy.trim(),
+        durationDates: `${workshopFormData.fromDate} to ${workshopFormData.toDate} (${calculatedDays} ${calculatedDays === 1 ? "Day" : "Days"})`,
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyWorkshopApi(payload, authToken);
@@ -730,38 +802,58 @@ export default function FacultyDashboard({
   };
 
   // 7. FDP Form & Handlers
+  const [fdpFilterYear, setFdpFilterYear] = useState("All");
   const [showAddFdpForm, setShowAddFdpForm] = useState(false);
   const initialFdpFormState = {
     academicYear: "2026-27",
     fdpTitle: "",
-    fdpType: "ATAL",
-    organizingInstitute: "",
-    durationDates: "5 Days",
-    status: "Certified",
-    certificateName: "",
+    fromDate: "",
+    toDate: "",
+    totalDays: "",
+    conductedBy: "",
   };
   const [fdpFormData, setFdpFormData] = useState(initialFdpFormState);
 
   const handleFdpFormChange = (e) => {
     const { name, value } = e.target;
-    setFdpFormData((prev) => ({ ...prev, [name]: value }));
+    setFdpFormData((prev) => {
+      const next = { ...prev, [name]: value };
+      if (name === "fromDate" || name === "toDate") {
+        next.totalDays = calculateInclusiveDays(next.fromDate, next.toDate);
+      }
+      return next;
+    });
   };
 
   const handleFdpFormSubmit = async (e) => {
     e.preventDefault();
     if (!fdpFormData.fdpTitle.trim()) {
-      showToast("Please enter FDP Program Title");
+      showToast("Please enter Title of the FDP");
       return;
     }
-    if (!fdpFormData.organizingInstitute.trim()) {
-      showToast("Please enter Host Institution");
+    if (!fdpFormData.fromDate || !fdpFormData.toDate) {
+      showToast("Please select From Date and To Date");
+      return;
+    }
+    const calculatedDays = calculateInclusiveDays(
+      fdpFormData.fromDate,
+      fdpFormData.toDate,
+    );
+    if (!calculatedDays) {
+      showToast("To Date must be on or after From Date");
+      return;
+    }
+    if (!fdpFormData.conductedBy.trim()) {
+      showToast("Please enter FDP Conducted By");
       return;
     }
 
     try {
       const payload = {
         ...fdpFormData,
-        certificateName: fdpFormData.certificateName || "FDP_Certificate.pdf",
+        totalDays: calculatedDays,
+        organizingInstitute: fdpFormData.conductedBy.trim(),
+        durationDates: `${fdpFormData.fromDate} to ${fdpFormData.toDate} (${calculatedDays} ${calculatedDays === 1 ? "Day" : "Days"})`,
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyFdpApi(payload, authToken);
@@ -965,11 +1057,19 @@ export default function FacultyDashboard({
 
   // Dynamic fetch of all 7 achievements pill tabs from MySQL database
   useEffect(() => {
+    if (profileLoading && !profileData.facultyId && !currentUser?.username) {
+      return undefined;
+    }
+    const facId = (profileData.facultyId || currentUser?.username || "").trim().toUpperCase();
+    if (!facId) {
+      setAchievementsLoading(false);
+      return undefined;
+    }
+
     let isCurrent = true;
     const loadAchievements = async () => {
       setAchievementsLoading(true);
       try {
-        const facId = profileData.facultyId || currentUser?.username || "DEFAULT";
         const data = await getFacultyAchievementsApi(facId, authToken);
         if (isCurrent && data) {
           setPublicationsList(data.publications || []);
@@ -991,7 +1091,15 @@ export default function FacultyDashboard({
     return () => {
       isCurrent = false;
     };
-  }, [profileData.facultyId, authToken]);
+  }, [profileLoading, profileData.facultyId, currentUser?.username, authToken]);
+
+  // Pre-fill dynamic faculty display name in new achievement forms once profile loads
+  useEffect(() => {
+    if (!facultyDisplayName) return;
+    setPubFormData((prev) => (prev.author ? prev : { ...prev, author: facultyDisplayName }));
+    setPatentFormData((prev) => (prev.applicantName ? prev : { ...prev, applicantName: facultyDisplayName }));
+    setFundingFormData((prev) => (prev.pi ? prev : { ...prev, pi: facultyDisplayName }));
+  }, [facultyDisplayName]);
 
   // Fetch assignments only after the signed-in faculty profile is resolved.
   useEffect(() => {
@@ -1648,20 +1756,43 @@ export default function FacultyDashboard({
     return matchesYear;
   });
 
-  // Available academic years for View page
+  // Filtered Research by Academic Year
+  const filteredResearch = researchList.filter((resItem) => {
+    const matchesYear =
+      researchFilterYear === "All" || resItem.academicYear === researchFilterYear;
+    return matchesYear;
+  });
+
+  // Filtered Awards by Academic Year
+  const filteredAwards = awardsList.filter((awd) => {
+    const matchesYear =
+      awardFilterYear === "All" || awd.academicYear === awardFilterYear;
+    return matchesYear;
+  });
+
+  // Filtered Workshops by Academic Year
+  const filteredWorkshops = workshopsList.filter((ws) => {
+    const matchesYear =
+      workshopFilterYear === "All" || ws.academicYear === workshopFilterYear;
+    return matchesYear;
+  });
+
+  // Filtered FDP by Academic Year
+  const filteredFdp = fdpList.filter((fdp) => {
+    const matchesYear =
+      fdpFilterYear === "All" || fdp.academicYear === fdpFilterYear;
+    return matchesYear;
+  });
+
+  // Available academic years for View page (dynamically merges DB records)
   const availableAcademicYears = useMemo(() => {
-    const years = [
+    const set = new Set([
       "2026-27",
       "2025-26",
       "2024-25",
       "2023-24",
       "2022-23",
-      "2021-22",
-      "2017-18",
-      "2014-15",
-      "2013-14",
-    ];
-    const set = new Set(years);
+    ]);
     [
       ...publicationsList,
       ...patentsList,
@@ -2351,30 +2482,32 @@ export default function FacultyDashboard({
                       </button>
                     </div>
 
-                    {/* Academic year filter */}
-                    <div className="pub-filters-bar">
-                      <div className="pub-filter-group">
-                        <label
-                          className="pub-filter-label"
-                          htmlFor="filterAcademicYear"
-                        >
-                          Academic Year:
-                        </label>
-                        <select
-                          id="filterAcademicYear"
-                          className="pub-filter-select"
-                          value={pubFilterYear}
-                          onChange={(e) => setPubFilterYear(e.target.value)}
-                        >
-                          <option value="All">All Academic Years</option>
-                          <option value="2026-27">2026-27 (Current)</option>
-                          <option value="2025-26">2025-26</option>
-                          <option value="2024-25">2024-25</option>
-                          <option value="2023-24">2023-24</option>
-                          <option value="2022-23">2022-23</option>
-                        </select>
+                    {/* Academic year filter (shown only when viewing table) */}
+                    {!showAddPubForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="filterAcademicYear"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="filterAcademicYear"
+                            className="pub-filter-select"
+                            value={pubFilterYear}
+                            onChange={(e) => setPubFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27 (Current)</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Add Publication Form Card */}
                     {showAddPubForm && (
@@ -2666,19 +2799,19 @@ export default function FacultyDashboard({
                         <div className="empty-state-box">
                           <FileText size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No publications found matching the selected filters.
+                            {pubFilterYear === "All"
+                              ? 'No publications added yet. Click "Add Publication" above to add one.'
+                              : `No publications found for Academic Year ${pubFilterYear}.`}
                           </p>
-                          <button
-                            type="button"
-                            className="btn-secondary-action"
-                            onClick={() => {
-                              setPubFilterYear("All");
-                              setPubFilterType("All");
-                              setPubSearchQuery("");
-                            }}
-                          >
-                            Clear Filters
-                          </button>
+                          {pubFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setPubFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <div className="erp-table-responsive achievements-table-wrap">
@@ -2779,30 +2912,32 @@ export default function FacultyDashboard({
                       </button>
                     </div>
 
-                    {/* Academic year filter */}
-                    <div className="pub-filters-bar">
-                      <div className="pub-filter-group">
-                        <label
-                          className="pub-filter-label"
-                          htmlFor="filterPatentYear"
-                        >
-                          Academic Year:
-                        </label>
-                        <select
-                          id="filterPatentYear"
-                          className="pub-filter-select"
-                          value={patentFilterYear}
-                          onChange={(e) => setPatentFilterYear(e.target.value)}
-                        >
-                          <option value="All">All Academic Years</option>
-                          <option value="2026-27">2026-27 (Current)</option>
-                          <option value="2025-26">2025-26</option>
-                          <option value="2024-25">2024-25</option>
-                          <option value="2023-24">2023-24</option>
-                          <option value="2022-23">2022-23</option>
-                        </select>
+                    {/* Academic year filter (shown only when viewing table) */}
+                    {!showAddPatentForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="filterPatentYear"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="filterPatentYear"
+                            className="pub-filter-select"
+                            value={patentFilterYear}
+                            onChange={(e) => setPatentFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27 (Current)</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Add Patent Form Card */}
                     {showAddPatentForm && (
@@ -3054,20 +3189,19 @@ export default function FacultyDashboard({
                         <div className="empty-state-box">
                           <ShieldCheck size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No patents found matching the selected filters.
+                            {patentFilterYear === "All"
+                              ? 'No patents added yet. Click "Add Patent" above to add one.'
+                              : `No patents found for Academic Year ${patentFilterYear}.`}
                           </p>
-                          <button
-                            type="button"
-                            className="btn-secondary-action"
-                            onClick={() => {
-                              setPatentFilterYear("All");
-                              setPatentFilterType("All");
-                              setPatentFilterStatus("All");
-                              setPatentSearchQuery("");
-                            }}
-                          >
-                            Clear Filters
-                          </button>
+                          {patentFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setPatentFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <div className="erp-table-responsive achievements-table-wrap">
@@ -3171,38 +3305,40 @@ export default function FacultyDashboard({
                       </button>
                     </div>
 
-                    <div className="pub-filters-bar">
-                      <div className="pub-filter-group">
-                        <label
-                          className="pub-filter-label"
-                          htmlFor="fundAcademicYearFilter"
-                        >
-                          Academic Year:
-                        </label>
-                        <select
-                          id="fundAcademicYearFilter"
-                          className="pub-filter-select"
-                          value={fundingFilterYear}
-                          onChange={(e) => setFundingFilterYear(e.target.value)}
-                        >
-                          <option value="All">All Academic Years</option>
-                          <option value="2026-27">2026-27</option>
-                          <option value="2025-26">2025-26</option>
-                          <option value="2024-25">2024-25</option>
-                          <option value="2023-24">2023-24</option>
-                          <option value="2022-23">2022-23</option>
-                        </select>
+                    {!showAddFundingForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="fundAcademicYearFilter"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="fundAcademicYearFilter"
+                            className="pub-filter-select"
+                            value={fundingFilterYear}
+                            onChange={(e) => setFundingFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
+                        {fundingFilterYear !== "All" && (
+                          <button
+                            type="button"
+                            className="pub-reset-filter-btn"
+                            onClick={() => setFundingFilterYear("All")}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
                       </div>
-                      {fundingFilterYear !== "All" && (
-                        <button
-                          type="button"
-                          className="pub-reset-filter-btn"
-                          onClick={() => setFundingFilterYear("All")}
-                        >
-                          Reset Filter
-                        </button>
-                      )}
-                    </div>
+                    )}
 
                     {showAddFundingForm && (
                       <div className="pub-form-card">
@@ -3443,24 +3579,23 @@ export default function FacultyDashboard({
                     )}
 
                     <div className="p-20">
-                      {fundingList.filter(
-                        (fund) =>
-                          fundingFilterYear === "All" ||
-                          fund.academicYear === fundingFilterYear,
-                      ).length === 0 ? (
+                      {filteredFunding.length === 0 ? (
                         <div className="empty-state-box">
                           <TrendingUp size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No funding records found for the selected academic
-                            year.
+                            {fundingFilterYear === "All"
+                              ? 'No funding records added yet. Click "Add Funding Details" above to add one.'
+                              : `No funding records found for Academic Year ${fundingFilterYear}.`}
                           </p>
-                          <button
-                            type="button"
-                            className="btn-secondary-action"
-                            onClick={() => setFundingFilterYear("All")}
-                          >
-                            Clear Filter
-                          </button>
+                          {fundingFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setFundingFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <div className="erp-table-responsive achievements-table-wrap">
@@ -3554,10 +3689,10 @@ export default function FacultyDashboard({
                     <div className="erp-card-toolbar">
                       <div>
                         <h2 className="toolbar-heading">
-                          Research Domains &amp; Doctoral Supervision
+                          Research Guidance &amp; Doctoral Supervision
                         </h2>
                         <p className="toolbar-subheading">
-                          Supervision of registered Ph.D. scholars and institutional research domains stored in database
+                          Track Ph.D. candidates, research titles, completion milestones, and dates stored in database
                         </p>
                       </div>
                       <button
@@ -3566,9 +3701,44 @@ export default function FacultyDashboard({
                         onClick={() => setShowAddResearchForm((prev) => !prev)}
                       >
                         {showAddResearchForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddResearchForm ? "Close Form" : "Log Research Record"}</span>
+                        <span>{showAddResearchForm ? "Close Form" : "Add Research"}</span>
                       </button>
                     </div>
+
+                    {!showAddResearchForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="resAcademicYearFilter"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="resAcademicYearFilter"
+                            className="pub-filter-select"
+                            value={researchFilterYear}
+                            onChange={(e) => setResearchFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
+                        {researchFilterYear !== "All" && (
+                          <button
+                            type="button"
+                            className="pub-reset-filter-btn"
+                            onClick={() => setResearchFilterYear("All")}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {showAddResearchForm && (
                       <div className="pub-form-card">
@@ -3576,55 +3746,143 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter Research Guidance / Domain Record</h3>
-                              <p className="pub-form-desc">Log registered doctoral scholars or research competencies directly into database</p>
+                              <h3 className="pub-form-title">Enter Research Details</h3>
+                              <p className="pub-form-desc">Provide academic year, candidate details, research title, completion status, and date</p>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            className="pub-form-close-btn"
+                            onClick={() => setShowAddResearchForm(false)}
+                            aria-label="Close form"
+                          >
+                            <X size={16} />
+                          </button>
                         </div>
                         <form onSubmit={handleResearchFormSubmit} className="pub-form-body">
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Record Category <span className="req-star">*</span></label>
-                              <select name="category" value={researchFormData.category} onChange={handleResearchFormChange} className="pub-form-input pub-form-select">
-                                <option value="PhD Scholar">PhD Scholar Under Guidance</option>
-                                <option value="Research Domain">Active Research Domain</option>
+                              <label className="pub-field-label" htmlFor="resAcademicYear">
+                                Academic Year <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="resAcademicYear"
+                                name="academicYear"
+                                value={researchFormData.academicYear}
+                                onChange={handleResearchFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2025-26">2025-26</option>
+                                <option value="2024-25">2024-25</option>
+                                <option value="2023-24">2023-24</option>
+                                <option value="2022-23">2022-23</option>
                               </select>
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">{researchFormData.category === "PhD Scholar" ? "Scholar Name" : "Domain Title"} <span className="req-star">*</span></label>
-                              <input type="text" name="scholarName" value={researchFormData.scholarName} onChange={handleResearchFormChange} placeholder={researchFormData.category === "PhD Scholar" ? "e.g., Mrs. Priya Shenoy" : "e.g., Edge AI & TinyML"} className="pub-form-input" required />
+                              <label className="pub-field-label" htmlFor="resCandidateName">
+                                Candidate Name <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="resCandidateName"
+                                type="text"
+                                name="candidateName"
+                                value={researchFormData.candidateName}
+                                onChange={handleResearchFormChange}
+                                placeholder="e.g., Mrs. Priya Shenoy"
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
-                            {researchFormData.category === "PhD Scholar" && (
-                              <div className="pub-form-field">
-                                <label className="pub-field-label">University USN / Reg No</label>
-                                <input type="text" name="usn" value={researchFormData.usn} onChange={handleResearchFormChange} placeholder="e.g., 4JK22PE001" className="pub-form-input" />
-                              </div>
-                            )}
-                            <div className="pub-form-field" style={{ gridColumn: researchFormData.category === "PhD Scholar" ? "span 1" : "span 2" }}>
-                              <label className="pub-field-label">Research Area / Description <span className="req-star">*</span></label>
-                              <input type="text" name="researchArea" value={researchFormData.researchArea} onChange={handleResearchFormChange} placeholder="e.g., Deep Learning Architectures for Edge UAV Detection" className="pub-form-input" required />
-                            </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Registration Year</label>
-                              <input type="text" name="year" value={researchFormData.year} onChange={handleResearchFormChange} placeholder="e.g., 2024" className="pub-form-input" />
+                              <label className="pub-field-label" htmlFor="resUsn">
+                                USN of Candidate <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="resUsn"
+                                type="text"
+                                name="usn"
+                                value={researchFormData.usn}
+                                onChange={handleResearchFormChange}
+                                placeholder="e.g., 4JK22PE001"
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Progress Status</label>
-                              <select name="status" value={researchFormData.status} onChange={handleResearchFormChange} className="pub-form-input pub-form-select">
-                                <option value="Active">Active</option>
-                                <option value="Coursework Completed">Coursework Completed</option>
-                                <option value="Comprehensive Viva Completed">Comprehensive Viva Completed</option>
-                                <option value="Thesis Submitted">Thesis Submitted</option>
-                                <option value="Degree Awarded">Degree Awarded</option>
+                              <label className="pub-field-label" htmlFor="resTitle">
+                                Research Title <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="resTitle"
+                                type="text"
+                                name="researchTitle"
+                                value={researchFormData.researchTitle}
+                                onChange={handleResearchFormChange}
+                                placeholder="e.g., Deep Learning Architectures for Edge UAV Detection"
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="resCompletionStatus">
+                                Completion Status <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="resCompletionStatus"
+                                name="status"
+                                value={researchFormData.status}
+                                onChange={handleResearchFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="Course File Completion">Course File Completion</option>
+                                <option value="Progress 1 Completion">Progress 1 Completion</option>
+                                <option value="Progress 2 Completion">Progress 2 Completion</option>
+                                <option value="Colloquium">Colloquium</option>
+                                <option value="Pre Synopsis">Pre Synopsis</option>
+                                <option value="Thesis Submission">Thesis Submission</option>
                               </select>
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="resDate">
+                                Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="resDate"
+                                type="date"
+                                name="researchDate"
+                                value={researchFormData.researchDate}
+                                onChange={handleResearchFormChange}
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
                           </div>
+
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <CheckCircle2 size={15} />
-                              <span>Save to Database</span>
+                              <Check size={14} />
+                              <span>Save Research Record</span>
                             </button>
-                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddResearchForm(false)}>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setResearchFormData(initialResearchFormState)}
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setShowAddResearchForm(false)}
+                            >
                               Cancel
                             </button>
                           </div>
@@ -3633,114 +3891,101 @@ export default function FacultyDashboard({
                     )}
 
                     <div className="p-20">
-                      <h4 style={{ margin: "0 0 10px 0", fontSize: "0.9rem", color: "var(--faculty-navy)", fontWeight: 800 }}>
-                        Active Research Domains
-                      </h4>
-                      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "1.25rem" }}>
-                        {researchList.filter((r) => r.category === "Research Domain").length > 0 ? (
-                          researchList
-                            .filter((r) => r.category === "Research Domain")
-                            .map((domain) => (
-                              <span
-                                key={domain.id}
-                                className="hero-pill"
-                                style={{
-                                  background: "#e0f2fe",
-                                  color: "#0369a1",
-                                  borderColor: "#bae6fd",
-                                  padding: "6px 12px",
-                                  fontSize: "0.8rem",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "8px",
-                                }}
-                              >
-                                <strong>{domain.scholarName}:</strong> {domain.researchArea}
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteResearch(domain.id)}
-                                  style={{
-                                    background: "none",
-                                    border: "none",
-                                    color: "#ef4444",
-                                    cursor: "pointer",
-                                    padding: "0 2px",
-                                    fontSize: "14px",
-                                    fontWeight: "bold",
-                                  }}
-                                  title="Delete domain from DB"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))
-                        ) : (
-                          <p style={{ color: "#64748b", fontSize: "0.85rem", fontStyle: "italic" }}>
-                            No research domains recorded yet. Add one via "Log Research Record".
+                      {filteredResearch.length === 0 ? (
+                        <div className="empty-state-box">
+                          <Sparkles size={32} className="text-muted" />
+                          <p className="empty-state-text">
+                            No research records found for the selected Academic Year.
                           </p>
-                        )}
-                      </div>
-
-                      <h4 style={{ margin: "0 0 10px 0", fontSize: "0.9rem", color: "var(--faculty-navy)", fontWeight: 800 }}>
-                        VTU Registered Ph.D. Scholars Under Guidance
-                      </h4>
-                      <div className="erp-table-responsive">
-                        <table className="erp-data-table">
-                          <thead>
-                            <tr>
-                              <th>Scholar Name</th>
-                              <th>USN</th>
-                              <th>Research Area</th>
-                              <th>Year</th>
-                              <th>Status</th>
-                              <th style={{ width: "80px" }}>Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {researchList.filter((r) => r.category !== "Research Domain").length === 0 ? (
+                          {researchFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setResearchFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="erp-table-responsive achievements-table-wrap">
+                          <table className="erp-data-table achievements-data-table">
+                            <thead>
                               <tr>
-                                <td colSpan="6" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
-                                  No registered research scholars found in database. Use "Log Research Record" above to add one.
-                                </td>
+                                <th style={{ width: "50px" }}>#</th>
+                                <th>Academic Year</th>
+                                <th>Candidate Name</th>
+                                <th>USN of Candidate</th>
+                                <th>Research Title</th>
+                                <th>Completion Status</th>
+                                <th>Date</th>
+                                <th style={{ width: "140px" }}>Actions</th>
                               </tr>
-                            ) : (
-                              researchList
-                                .filter((r) => r.category !== "Research Domain")
-                                .map((scholar) => (
-                                  <tr key={scholar.id}>
-                                    <td><strong>{scholar.scholarName}</strong></td>
-                                    <td><span className="erp-code-pill">{scholar.usn || "N/A"}</span></td>
-                                    <td>{scholar.researchArea}</td>
-                                    <td>{scholar.year}</td>
-                                    <td>
-                                      <span
-                                        className={`status-badge ${
-                                          scholar.status.toLowerCase().includes("completed")
-                                            ? "completed"
-                                            : "upcoming"
-                                        }`}
+                            </thead>
+                            <tbody>
+                              {filteredResearch.map((resItem, idx) => (
+                                <tr key={resItem.id}>
+                                  <td className="cell-idx">{idx + 1}</td>
+                                  <td>
+                                    <strong>{resItem.academicYear}</strong>
+                                  </td>
+                                  <td>
+                                    <strong>{resItem.candidateName || resItem.scholarName}</strong>
+                                  </td>
+                                  <td>
+                                    <span className="erp-code-pill">
+                                      {resItem.usn || "N/A"}
+                                    </span>
+                                  </td>
+                                  <td>{resItem.researchTitle || resItem.researchArea}</td>
+                                  <td>
+                                    <span
+                                      className={`status-badge ${
+                                        resItem.status.toLowerCase().includes("completion") ||
+                                        resItem.status.toLowerCase().includes("submission") ||
+                                        resItem.status.toLowerCase().includes("completed")
+                                          ? "completed"
+                                          : "upcoming"
+                                      }`}
+                                    >
+                                      {resItem.status}
+                                    </span>
+                                  </td>
+                                  <td>{resItem.researchDate || resItem.year || "-"}</td>
+                                  <td>
+                                    <div className="achievement-row-actions">
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn achievement-view-btn"
+                                        title="View research details"
+                                        aria-label="View research details"
+                                        onClick={() =>
+                                          setAchievementViewRecord({
+                                            type: "Research",
+                                            data: resItem,
+                                          })
+                                        }
                                       >
-                                        {scholar.status}
-                                      </span>
-                                    </td>
-                                    <td>
+                                        View
+                                      </button>
                                       <button
                                         type="button"
                                         className="achievement-action-btn"
                                         title="Delete research record from DB"
                                         aria-label="Delete research record"
                                         style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeleteResearch(scholar.id)}
+                                        onClick={() => handleDeleteResearch(resItem.id)}
                                       >
                                         <Trash2 size={13} />
                                       </button>
-                                    </td>
-                                  </tr>
-                                ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3756,7 +4001,7 @@ export default function FacultyDashboard({
                           Academic Honors, Medals &amp; Recognitions
                         </h2>
                         <p className="toolbar-subheading">
-                          Distinctions awarded by professional societies, universities, and institutions stored in database
+                          Awards and recognitions received from agencies, universities, and institutions stored in database
                         </p>
                       </div>
                       <button
@@ -3769,51 +4014,171 @@ export default function FacultyDashboard({
                       </button>
                     </div>
 
+                    {!showAddAwardForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="awdAcademicYearFilter"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="awdAcademicYearFilter"
+                            className="pub-filter-select"
+                            value={awardFilterYear}
+                            onChange={(e) => setAwardFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
+                        {awardFilterYear !== "All" && (
+                          <button
+                            type="button"
+                            className="pub-reset-filter-btn"
+                            onClick={() => setAwardFilterYear("All")}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {showAddAwardForm && (
                       <div className="pub-form-card">
                         <div className="pub-form-header">
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter Award / Honor Details</h3>
-                              <p className="pub-form-desc">Save recognition or distinction directly to database</p>
+                              <h3 className="pub-form-title">Enter Award Details</h3>
+                              <p className="pub-form-desc">Provide academic year, award name, agency, date, and upload certificate file</p>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            className="pub-form-close-btn"
+                            onClick={() => setShowAddAwardForm(false)}
+                            aria-label="Close form"
+                          >
+                            <X size={16} />
+                          </button>
                         </div>
                         <form onSubmit={handleAwardFormSubmit} className="pub-form-body">
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Award Title <span className="req-star">*</span></label>
-                              <input type="text" name="awardTitle" value={awardFormData.awardTitle} onChange={handleAwardFormChange} placeholder="e.g., Best Faculty Researcher of the Year" className="pub-form-input" required />
-                            </div>
-                            <div className="pub-form-field">
-                              <label className="pub-field-label">Conferring Body / Organization <span className="req-star">*</span></label>
-                              <input type="text" name="conferringBody" value={awardFormData.conferringBody} onChange={handleAwardFormChange} placeholder="e.g., IEEE Bangalore Section or AJIET" className="pub-form-input" required />
-                            </div>
-                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
-                              <label className="pub-field-label">Description / Citation</label>
-                              <input type="text" name="description" value={awardFormData.description} onChange={handleAwardFormChange} placeholder="e.g., Awarded for highest number of Q1/Q2 Scopus indexed articles" className="pub-form-input" />
-                            </div>
-                            <div className="pub-form-field">
-                              <label className="pub-field-label">Conferral Date / Year</label>
-                              <input type="text" name="awardDate" value={awardFormData.awardDate} onChange={handleAwardFormChange} placeholder="e.g., Nov 2024" className="pub-form-input" />
-                            </div>
-                            <div className="pub-form-field">
-                              <label className="pub-field-label">Recognition Level</label>
-                              <select name="recognitionLevel" value={awardFormData.recognitionLevel} onChange={handleAwardFormChange} className="pub-form-input pub-form-select">
-                                <option value="International">International</option>
-                                <option value="National">National</option>
-                                <option value="State">State / University</option>
-                                <option value="Institutional">Institutional</option>
+                              <label className="pub-field-label" htmlFor="awdAcademicYear">
+                                Academic Year <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="awdAcademicYear"
+                                name="academicYear"
+                                value={awardFormData.academicYear}
+                                onChange={handleAwardFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2025-26">2025-26</option>
+                                <option value="2024-25">2024-25</option>
+                                <option value="2023-24">2023-24</option>
+                                <option value="2022-23">2022-23</option>
                               </select>
                             </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="awdName">
+                                Name of the Award <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="awdName"
+                                type="text"
+                                name="awardName"
+                                value={awardFormData.awardName}
+                                onChange={handleAwardFormChange}
+                                placeholder="e.g., Best Faculty Researcher of the Year"
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="awdAgency">
+                                Award Agency <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="awdAgency"
+                                type="text"
+                                name="awardAgency"
+                                value={awardFormData.awardAgency}
+                                onChange={handleAwardFormChange}
+                                placeholder="e.g., IEEE Bangalore Section / AJIET"
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="awdDate">
+                                Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="awdDate"
+                                type="date"
+                                name="awardDate"
+                                value={awardFormData.awardDate}
+                                onChange={handleAwardFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label">
+                                Upload File
+                              </label>
+                              <label
+                                htmlFor="awardFileInput"
+                                className="pat-upload-box"
+                              >
+                                <Upload size={14} className="text-primary" />
+                                <span className="pat-upload-text">
+                                  {awardFormData.certificateName
+                                    ? awardFormData.certificateName
+                                    : "Choose File (PDF / Image)"}
+                                </span>
+                                <input
+                                  id="awardFileInput"
+                                  type="file"
+                                  onChange={handleAwardFileUpload}
+                                  accept=".pdf,.png,.jpg,.jpeg"
+                                  style={{ display: "none" }}
+                                />
+                              </label>
+                            </div>
                           </div>
+
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <CheckCircle2 size={15} />
-                              <span>Save Award to Database</span>
+                              <Check size={14} />
+                              <span>Save Award</span>
                             </button>
-                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddAwardForm(false)}>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setAwardFormData(initialAwardFormState)}
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setShowAddAwardForm(false)}
+                            >
                               Cancel
                             </button>
                           </div>
@@ -3822,39 +4187,86 @@ export default function FacultyDashboard({
                     )}
 
                     <div className="p-20">
-                      {awardsList.length === 0 ? (
+                      {filteredAwards.length === 0 ? (
                         <div className="empty-state-box">
                           <Award size={32} className="text-muted" />
-                          <p className="empty-state-text">No honors or awards found in database. Click "Add Award" above to enter one.</p>
+                          <p className="empty-state-text">
+                            No awards found for the selected Academic Year.
+                          </p>
+                          {awardFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setAwardFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
+                          )}
                         </div>
                       ) : (
-                        <div className="awards-grid-container">
-                          {awardsList.map((awd) => (
-                            <div key={awd.id} className="award-item-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                              <div style={{ display: "flex", gap: "14px", flex: 1 }}>
-                                <div className="award-icon-badge">
-                                  <Award size={22} />
-                                </div>
-                                <div className="award-details">
-                                  <h4>{awd.awardTitle}</h4>
-                                  <p>{awd.description || "Recognized by " + awd.conferringBody}</p>
-                                  <div className="award-meta">
-                                    {awd.conferringBody} • {awd.awardDate || awd.academicYear} • Level: {awd.recognitionLevel || "National"}
-                                  </div>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                className="achievement-action-btn"
-                                title="Delete award from DB"
-                                aria-label="Delete award"
-                                style={{ color: "#ef4444", borderColor: "#fca5a5", marginLeft: "12px" }}
-                                onClick={() => handleDeleteAward(awd.id)}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          ))}
+                        <div className="erp-table-responsive achievements-table-wrap">
+                          <table className="erp-data-table achievements-data-table">
+                            <thead>
+                              <tr>
+                                <th style={{ width: "50px" }}>#</th>
+                                <th>Academic Year</th>
+                                <th>Name of the Award</th>
+                                <th>Award Agency</th>
+                                <th>Date</th>
+                                <th>Uploaded File</th>
+                                <th style={{ width: "140px" }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredAwards.map((awd, idx) => (
+                                <tr key={awd.id}>
+                                  <td className="cell-idx">{idx + 1}</td>
+                                  <td><strong>{awd.academicYear}</strong></td>
+                                  <td><strong>{awd.awardName || awd.awardTitle}</strong></td>
+                                  <td>{awd.awardAgency || awd.conferringBody}</td>
+                                  <td>{awd.awardDate || "-"}</td>
+                                  <td>
+                                    {awd.certificateName ? (
+                                      <span className="pat-cert-pill">
+                                        <FileText size={12} />
+                                        <span>{awd.certificateName}</span>
+                                      </span>
+                                    ) : (
+                                      "-"
+                                    )}
+                                  </td>
+                                  <td>
+                                    <div className="achievement-row-actions">
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn achievement-view-btn"
+                                        title="View award details"
+                                        aria-label="View award details"
+                                        onClick={() =>
+                                          setAchievementViewRecord({
+                                            type: "Award",
+                                            data: awd,
+                                          })
+                                        }
+                                      >
+                                        View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete award from DB"
+                                        aria-label="Delete award"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeleteAward(awd.id)}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
                     </div>
@@ -3872,7 +4284,7 @@ export default function FacultyDashboard({
                           Technical Workshops Record
                         </h2>
                         <p className="toolbar-subheading">
-                          Record of hands-on workshops conducted as resource person and skill enhancement workshops attended
+                          Workshops attended or conducted, date duration, total days, and conducting organization
                         </p>
                       </div>
                       <button
@@ -3881,9 +4293,44 @@ export default function FacultyDashboard({
                         onClick={() => setShowAddWorkshopForm((prev) => !prev)}
                       >
                         {showAddWorkshopForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddWorkshopForm ? "Close Form" : "Log Workshop"}</span>
+                        <span>{showAddWorkshopForm ? "Close Form" : "Add Workshop"}</span>
                       </button>
                     </div>
+
+                    {!showAddWorkshopForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="wsAcademicYearFilter"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="wsAcademicYearFilter"
+                            className="pub-filter-select"
+                            value={workshopFilterYear}
+                            onChange={(e) => setWorkshopFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
+                        {workshopFilterYear !== "All" && (
+                          <button
+                            type="button"
+                            className="pub-reset-filter-btn"
+                            onClick={() => setWorkshopFilterYear("All")}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {showAddWorkshopForm && (
                       <div className="pub-form-card">
@@ -3892,44 +4339,141 @@ export default function FacultyDashboard({
                             <Plus size={16} className="text-primary" />
                             <div>
                               <h3 className="pub-form-title">Enter Workshop Details</h3>
-                              <p className="pub-form-desc">Save conducted or attended workshop record to database</p>
+                              <p className="pub-form-desc">Select dates to auto-calculate total days and record the conducting organization</p>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            className="pub-form-close-btn"
+                            onClick={() => setShowAddWorkshopForm(false)}
+                            aria-label="Close form"
+                          >
+                            <X size={16} />
+                          </button>
                         </div>
                         <form onSubmit={handleWorkshopFormSubmit} className="pub-form-body">
                           <div className="pub-form-grid">
-                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
-                              <label className="pub-field-label">Workshop Theme &amp; Title <span className="req-star">*</span></label>
-                              <input type="text" name="workshopTitle" value={workshopFormData.workshopTitle} onChange={handleWorkshopFormChange} placeholder="e.g., Hands-on Workshop on ARM Cortex Microcontrollers & RTOS for IoT" className="pub-form-input" required />
-                            </div>
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Role <span className="req-star">*</span></label>
-                              <select name="role" value={workshopFormData.role} onChange={handleWorkshopFormChange} className="pub-form-input pub-form-select">
-                                <option value="Participant">Participant</option>
-                                <option value="Resource Person">Resource Person</option>
-                                <option value="Coordinator">Coordinator / Convenor</option>
-                                <option value="Keynote Speaker">Keynote Speaker</option>
+                              <label className="pub-field-label" htmlFor="wsAcademicYear">
+                                Academic Year <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="wsAcademicYear"
+                                name="academicYear"
+                                value={workshopFormData.academicYear}
+                                onChange={handleWorkshopFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2025-26">2025-26</option>
+                                <option value="2024-25">2024-25</option>
+                                <option value="2023-24">2023-24</option>
+                                <option value="2022-23">2022-23</option>
                               </select>
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Organizing Institute <span className="req-star">*</span></label>
-                              <input type="text" name="organizingInstitute" value={workshopFormData.organizingInstitute} onChange={handleWorkshopFormChange} placeholder="e.g., NITK Surathkal or AJIET" className="pub-form-input" required />
+                              <label className="pub-field-label" htmlFor="wsTitle">
+                                Title of the Workshop <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="wsTitle"
+                                type="text"
+                                name="workshopTitle"
+                                value={workshopFormData.workshopTitle}
+                                onChange={handleWorkshopFormChange}
+                                placeholder="e.g., Hands-on Workshop on ARM Cortex & RTOS"
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Duration &amp; Dates</label>
-                              <input type="text" name="durationDates" value={workshopFormData.durationDates} onChange={handleWorkshopFormChange} placeholder="e.g., 18-20 Jan 2026 (3 Days)" className="pub-form-input" />
+                              <label className="pub-field-label" htmlFor="wsFromDate">
+                                From Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="wsFromDate"
+                                type="date"
+                                name="fromDate"
+                                value={workshopFormData.fromDate}
+                                onChange={handleWorkshopFormChange}
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Audience / Attendees</label>
-                              <input type="text" name="audience" value={workshopFormData.audience} onChange={handleWorkshopFormChange} placeholder="e.g., 90 UG Students or Faculty & Scholars" className="pub-form-input" />
+                              <label className="pub-field-label" htmlFor="wsToDate">
+                                To Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="wsToDate"
+                                type="date"
+                                name="toDate"
+                                min={workshopFormData.fromDate || undefined}
+                                value={workshopFormData.toDate}
+                                onChange={handleWorkshopFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="wsTotalDays">
+                                Total Days (Auto-calculated)
+                              </label>
+                              <input
+                                id="wsTotalDays"
+                                type="text"
+                                name="totalDays"
+                                value={
+                                  workshopFormData.totalDays !== ""
+                                    ? `${workshopFormData.totalDays} ${Number(workshopFormData.totalDays) === 1 ? "Day" : "Days"}`
+                                    : ""
+                                }
+                                placeholder="Auto-calculated from dates"
+                                className="pub-form-input"
+                                readOnly
+                                style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#1e3a8a" }}
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="wsConductedBy">
+                                Workshop Conducted By <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="wsConductedBy"
+                                type="text"
+                                name="conductedBy"
+                                value={workshopFormData.conductedBy}
+                                onChange={handleWorkshopFormChange}
+                                placeholder="e.g., NITK Surathkal / AJIET"
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
                           </div>
+
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <CheckCircle2 size={15} />
-                              <span>Save Workshop to Database</span>
+                              <Check size={14} />
+                              <span>Save Workshop</span>
                             </button>
-                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddWorkshopForm(false)}>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setWorkshopFormData(initialWorkshopFormState)}
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setShowAddWorkshopForm(false)}
+                            >
                               Cancel
                             </button>
                           </div>
@@ -3937,56 +4481,86 @@ export default function FacultyDashboard({
                       </div>
                     )}
 
-                    <div className="erp-table-responsive">
-                      <table className="erp-data-table">
-                        <thead>
-                          <tr>
-                            <th>#</th>
-                            <th>Workshop Theme &amp; Title</th>
-                            <th>Role</th>
-                            <th>Organizing Institute</th>
-                            <th>Duration / Dates</th>
-                            <th>Audience</th>
-                            <th style={{ width: "80px" }}>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {workshopsList.length === 0 ? (
-                            <tr>
-                              <td colSpan="7" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
-                                No workshops recorded in database. Click "Log Workshop" above to add one.
-                              </td>
-                            </tr>
-                          ) : (
-                            workshopsList.map((ws, idx) => (
-                              <tr key={ws.id}>
-                                <td>{idx + 1}</td>
-                                <td><strong>{ws.workshopTitle}</strong></td>
-                                <td>
-                                  <span className={ws.role === "Resource Person" || ws.role === "Keynote Speaker" ? "erp-credit-badge" : "erp-code-pill"}>
-                                    {ws.role}
-                                  </span>
-                                </td>
-                                <td>{ws.organizingInstitute}</td>
-                                <td>{ws.durationDates}</td>
-                                <td>{ws.audience || "Faculty & Students"}</td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    className="achievement-action-btn"
-                                    title="Delete workshop from DB"
-                                    aria-label="Delete workshop"
-                                    style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                    onClick={() => handleDeleteWorkshop(ws.id)}
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
+                    <div className="p-20">
+                      {filteredWorkshops.length === 0 ? (
+                        <div className="empty-state-box">
+                          <Users size={32} className="text-muted" />
+                          <p className="empty-state-text">
+                            No workshops found for the selected Academic Year.
+                          </p>
+                          {workshopFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setWorkshopFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
                           )}
-                        </tbody>
-                      </table>
+                        </div>
+                      ) : (
+                        <div className="erp-table-responsive achievements-table-wrap">
+                          <table className="erp-data-table achievements-data-table">
+                            <thead>
+                              <tr>
+                                <th style={{ width: "50px" }}>#</th>
+                                <th>Academic Year</th>
+                                <th>Title of the Workshop</th>
+                                <th>From Date</th>
+                                <th>To Date</th>
+                                <th>Total Days</th>
+                                <th>Workshop Conducted By</th>
+                                <th style={{ width: "140px" }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredWorkshops.map((ws, idx) => (
+                                <tr key={ws.id}>
+                                  <td className="cell-idx">{idx + 1}</td>
+                                  <td><strong>{ws.academicYear}</strong></td>
+                                  <td><strong>{ws.workshopTitle}</strong></td>
+                                  <td>{ws.fromDate || "-"}</td>
+                                  <td>{ws.toDate || "-"}</td>
+                                  <td>
+                                    <span className="erp-credit-badge">
+                                      {formatTotalDaysDisplay(ws.totalDays, ws.durationDates)}
+                                    </span>
+                                  </td>
+                                  <td>{ws.conductedBy || ws.organizingInstitute}</td>
+                                  <td>
+                                    <div className="achievement-row-actions">
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn achievement-view-btn"
+                                        title="View workshop details"
+                                        aria-label="View workshop details"
+                                        onClick={() =>
+                                          setAchievementViewRecord({
+                                            type: "Workshop",
+                                            data: ws,
+                                          })
+                                        }
+                                      >
+                                        View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete workshop from DB"
+                                        aria-label="Delete workshop"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeleteWorkshop(ws.id)}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -4002,7 +4576,7 @@ export default function FacultyDashboard({
                           Faculty Development Programs (FDPs)
                         </h2>
                         <p className="toolbar-subheading">
-                          AICTE ATAL, NPTEL, and University sponsored multi-day faculty enhancement programs
+                          FDPs attended or conducted, date duration, total days, and conducting organization
                         </p>
                       </div>
                       <button
@@ -4011,9 +4585,44 @@ export default function FacultyDashboard({
                         onClick={() => setShowAddFdpForm((prev) => !prev)}
                       >
                         {showAddFdpForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddFdpForm ? "Close Form" : "Log FDP Record"}</span>
+                        <span>{showAddFdpForm ? "Close Form" : "Add FDP"}</span>
                       </button>
                     </div>
+
+                    {!showAddFdpForm && (
+                      <div className="pub-filters-bar">
+                        <div className="pub-filter-group">
+                          <label
+                            className="pub-filter-label"
+                            htmlFor="fdpAcademicYearFilter"
+                          >
+                            Academic Year:
+                          </label>
+                          <select
+                            id="fdpAcademicYearFilter"
+                            className="pub-filter-select"
+                            value={fdpFilterYear}
+                            onChange={(e) => setFdpFilterYear(e.target.value)}
+                          >
+                            <option value="All">All Academic Years</option>
+                            <option value="2026-27">2026-27</option>
+                            <option value="2025-26">2025-26</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2022-23">2022-23</option>
+                          </select>
+                        </div>
+                        {fdpFilterYear !== "All" && (
+                          <button
+                            type="button"
+                            className="pub-reset-filter-btn"
+                            onClick={() => setFdpFilterYear("All")}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {showAddFdpForm && (
                       <div className="pub-form-card">
@@ -4021,46 +4630,142 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter FDP Program Record</h3>
-                              <p className="pub-form-desc">Save multi-day pedagogical training program directly to database</p>
+                              <h3 className="pub-form-title">Enter FDP Details</h3>
+                              <p className="pub-form-desc">Select dates to auto-calculate total days and record the conducting organization</p>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            className="pub-form-close-btn"
+                            onClick={() => setShowAddFdpForm(false)}
+                            aria-label="Close form"
+                          >
+                            <X size={16} />
+                          </button>
                         </div>
                         <form onSubmit={handleFdpFormSubmit} className="pub-form-body">
                           <div className="pub-form-grid">
-                            <div className="pub-form-field" style={{ gridColumn: "span 2" }}>
-                              <label className="pub-field-label">FDP Program Title <span className="req-star">*</span></label>
-                              <input type="text" name="fdpTitle" value={fdpFormData.fdpTitle} onChange={handleFdpFormChange} placeholder='e.g., 5-Day National FDP on "AI & ML in Signal Processing"' className="pub-form-input" required />
-                            </div>
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Category / Agency <span className="req-star">*</span></label>
-                              <select name="fdpType" value={fdpFormData.fdpType} onChange={handleFdpFormChange} className="pub-form-input pub-form-select">
-                                <option value="AICTE ATAL">AICTE ATAL Academy</option>
-                                <option value="NPTEL-AICTE">NPTEL-AICTE (MHRD)</option>
-                                <option value="IEEE / Professional">IEEE / Professional Society</option>
-                                <option value="VTU">VTU Supported</option>
-                                <option value="Internal IQAC">Internal Quality (IQAC)</option>
+                              <label className="pub-field-label" htmlFor="fdpAcademicYear">
+                                Academic Year <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="fdpAcademicYear"
+                                name="academicYear"
+                                value={fdpFormData.academicYear}
+                                onChange={handleFdpFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2025-26">2025-26</option>
+                                <option value="2024-25">2024-25</option>
+                                <option value="2023-24">2023-24</option>
+                                <option value="2022-23">2022-23</option>
                               </select>
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Host / Organizing Institution <span className="req-star">*</span></label>
-                              <input type="text" name="organizingInstitute" value={fdpFormData.organizingInstitute} onChange={handleFdpFormChange} placeholder="e.g., IIT Madras or AJIET Campus" className="pub-form-input" required />
+                              <label className="pub-field-label" htmlFor="fdpTitleInput">
+                                Title of the FDP <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="fdpTitleInput"
+                                type="text"
+                                name="fdpTitle"
+                                value={fdpFormData.fdpTitle}
+                                onChange={handleFdpFormChange}
+                                placeholder='e.g., 5-Day National FDP on "AI & ML in Signal Processing"'
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Duration &amp; Dates</label>
-                              <input type="text" name="durationDates" value={fdpFormData.durationDates} onChange={handleFdpFormChange} placeholder="e.g., 22-26 Jul 2026 (5 Days)" className="pub-form-input" />
+                              <label className="pub-field-label" htmlFor="fdpFromDate">
+                                From Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="fdpFromDate"
+                                type="date"
+                                name="fromDate"
+                                value={fdpFormData.fromDate}
+                                onChange={handleFdpFormChange}
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
+
                             <div className="pub-form-field">
-                              <label className="pub-field-label">Status / Grade Awarded</label>
-                              <input type="text" name="status" value={fdpFormData.status} onChange={handleFdpFormChange} placeholder="e.g., Certified ✓ or Elite + Silver Medal" className="pub-form-input" />
+                              <label className="pub-field-label" htmlFor="fdpToDate">
+                                To Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="fdpToDate"
+                                type="date"
+                                name="toDate"
+                                min={fdpFormData.fromDate || undefined}
+                                value={fdpFormData.toDate}
+                                onChange={handleFdpFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="fdpTotalDays">
+                                Total Days (Auto-calculated)
+                              </label>
+                              <input
+                                id="fdpTotalDays"
+                                type="text"
+                                name="totalDays"
+                                value={
+                                  fdpFormData.totalDays !== ""
+                                    ? `${fdpFormData.totalDays} ${Number(fdpFormData.totalDays) === 1 ? "Day" : "Days"}`
+                                    : ""
+                                }
+                                placeholder="Auto-calculated from dates"
+                                className="pub-form-input"
+                                readOnly
+                                style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#1e3a8a" }}
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="fdpConductedBy">
+                                FDP Conducted By <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="fdpConductedBy"
+                                type="text"
+                                name="conductedBy"
+                                value={fdpFormData.conductedBy}
+                                onChange={handleFdpFormChange}
+                                placeholder="e.g., IIT Madras / AICTE ATAL / AJIET"
+                                className="pub-form-input"
+                                required
+                              />
                             </div>
                           </div>
+
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <CheckCircle2 size={15} />
-                              <span>Save FDP to Database</span>
+                              <Check size={14} />
+                              <span>Save FDP</span>
                             </button>
-                            <button type="button" className="btn-secondary-action" onClick={() => setShowAddFdpForm(false)}>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setFdpFormData(initialFdpFormState)}
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setShowAddFdpForm(false)}
+                            >
                               Cancel
                             </button>
                           </div>
@@ -4068,56 +4773,86 @@ export default function FacultyDashboard({
                       </div>
                     )}
 
-                    <div className="erp-table-responsive">
-                      <table className="erp-data-table">
-                        <thead>
-                          <tr>
-                            <th>#</th>
-                            <th>FDP Program Title</th>
-                            <th>Category / Agency</th>
-                            <th>Host Institution</th>
-                            <th>Duration &amp; Dates</th>
-                            <th>Certificate / Status</th>
-                            <th style={{ width: "80px" }}>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {fdpList.length === 0 ? (
-                            <tr>
-                              <td colSpan="7" style={{ textAlign: "center", color: "#64748b", padding: "20px" }}>
-                                No FDP programs recorded in database. Click "Log FDP Record" above to add one.
-                              </td>
-                            </tr>
-                          ) : (
-                            fdpList.map((fdp, idx) => (
-                              <tr key={fdp.id}>
-                                <td>{idx + 1}</td>
-                                <td><strong>{fdp.fdpTitle}</strong></td>
-                                <td><span className="grant-pill">{fdp.fdpType}</span></td>
-                                <td>{fdp.organizingInstitute}</td>
-                                <td>{fdp.durationDates}</td>
-                                <td>
-                                  <span className="status-badge completed">
-                                    {fdp.status || "Certified ✓"}
-                                  </span>
-                                </td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    className="achievement-action-btn"
-                                    title="Delete FDP record from DB"
-                                    aria-label="Delete FDP record"
-                                    style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                    onClick={() => handleDeleteFdp(fdp.id)}
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
+                    <div className="p-20">
+                      {filteredFdp.length === 0 ? (
+                        <div className="empty-state-box">
+                          <GraduationCap size={32} className="text-muted" />
+                          <p className="empty-state-text">
+                            No FDP records found for the selected Academic Year.
+                          </p>
+                          {fdpFilterYear !== "All" && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setFdpFilterYear("All")}
+                            >
+                              Clear Filter
+                            </button>
                           )}
-                        </tbody>
-                      </table>
+                        </div>
+                      ) : (
+                        <div className="erp-table-responsive achievements-table-wrap">
+                          <table className="erp-data-table achievements-data-table">
+                            <thead>
+                              <tr>
+                                <th style={{ width: "50px" }}>#</th>
+                                <th>Academic Year</th>
+                                <th>Title of the FDP</th>
+                                <th>From Date</th>
+                                <th>To Date</th>
+                                <th>Total Days</th>
+                                <th>FDP Conducted By</th>
+                                <th style={{ width: "140px" }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredFdp.map((fdp, idx) => (
+                                <tr key={fdp.id}>
+                                  <td className="cell-idx">{idx + 1}</td>
+                                  <td><strong>{fdp.academicYear}</strong></td>
+                                  <td><strong>{fdp.fdpTitle}</strong></td>
+                                  <td>{fdp.fromDate || "-"}</td>
+                                  <td>{fdp.toDate || "-"}</td>
+                                  <td>
+                                    <span className="erp-credit-badge">
+                                      {formatTotalDaysDisplay(fdp.totalDays, fdp.durationDates)}
+                                    </span>
+                                  </td>
+                                  <td>{fdp.conductedBy || fdp.organizingInstitute}</td>
+                                  <td>
+                                    <div className="achievement-row-actions">
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn achievement-view-btn"
+                                        title="View FDP details"
+                                        aria-label="View FDP details"
+                                        onClick={() =>
+                                          setAchievementViewRecord({
+                                            type: "FDP",
+                                            data: fdp,
+                                          })
+                                        }
+                                      >
+                                        View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="achievement-action-btn"
+                                        title="Delete FDP record from DB"
+                                        aria-label="Delete FDP record"
+                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        onClick={() => handleDeleteFdp(fdp.id)}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -4126,64 +4861,6 @@ export default function FacultyDashboard({
               {/* ---------------- 8. SCHOLAR CONSOLIDATED ACHIEVEMENTS VIEW ---------------- */}
               {(achievementsSubTab === "view" || achievementsSubTab === "reports") && (
                 <div className="scholar-profile-page">
-                  {/* Top Action & Navigation Bar */}
-                  <div className="scholar-top-action-bar">
-                    <div className="scholar-top-left">
-                      <button
-                        type="button"
-                        className="btn-secondary-action scholar-back-btn"
-                        onClick={() => setAchievementsSubTab("publication")}
-                      >
-                        <ChevronRight size={14} style={{ transform: "rotate(180deg)" }} />
-                        <span>Back to Tabs</span>
-                      </button>
-                      <span className="scholar-brand-tag">
-                        <Award size={14} /> Consolidated Academic Portfolio &amp; Scholar Profile
-                      </span>
-                    </div>
-
-                    <div className="scholar-top-right">
-                      <div className="scholar-top-year-filter">
-                        <Filter size={13} className="scholar-filter-icon" />
-                        <span className="scholar-filter-label">Academic Year:</span>
-                        <select
-                          className="scholar-year-select scholar-year-select-top"
-                          value={viewFilterYear}
-                          onChange={(e) => setViewFilterYear(e.target.value)}
-                          title="Filter all sections by Academic Year"
-                        >
-                          <option value="All">All Academic Years</option>
-                          {availableAcademicYears.map((yr) => (
-                            <option key={yr} value={yr}>
-                              {yr}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-primary-action scholar-print-btn"
-                        onClick={() => window.print()}
-                      >
-                        <Printer size={14} />
-                        <span>Print / Save PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary-action"
-                        onClick={() => {
-                          if (navigator.clipboard) {
-                            navigator.clipboard.writeText(window.location.href);
-                            showToast("Scholar profile link copied to clipboard");
-                          }
-                        }}
-                      >
-                        <Share2 size={13} />
-                        <span>Share Profile</span>
-                      </button>
-                    </div>
-                  </div>
-
                   {/* Faculty Profile Header Card matching Profile Tab */}
                   <div className="scholar-header-card" style={{ padding: 0, overflow: "hidden" }}>
                     <header className="faculty-resume-hero">
@@ -4289,8 +4966,14 @@ export default function FacultyDashboard({
                                   <td colSpan={2} className="scholar-empty-cell">
                                     <div className="scholar-empty-state">
                                       <p>
-                                        No research publications found for Academic Year{" "}
-                                        <strong>{viewFilterYear}</strong>.
+                                        {viewFilterYear === "All" ? (
+                                          "No research publications added yet."
+                                        ) : (
+                                          <>
+                                            No research publications found for Academic Year{" "}
+                                            <strong>{viewFilterYear}</strong>.
+                                          </>
+                                        )}
                                       </p>
                                       {viewFilterYear !== "All" && (
                                         <button
@@ -4594,14 +5277,25 @@ export default function FacultyDashboard({
                           ) : (
                             viewResearch.map((resItem) => (
                               <div key={resItem.id} className="scholar-research-box">
-                                <h5>
-                                  {resItem.category} — {resItem.scholarName} {resItem.usn ? `(${resItem.usn})` : ""}
+                                <h5
+                                  style={{ cursor: "pointer", color: "#1a0dab" }}
+                                  title="Click to view full research details"
+                                  onClick={() =>
+                                    setAchievementViewRecord({
+                                      type: "Research",
+                                      data: resItem,
+                                    })
+                                  }
+                                >
+                                  {resItem.researchTitle || resItem.researchArea}
                                 </h5>
                                 <p>
-                                  <strong>Research Area:</strong> {resItem.researchArea}
+                                  <strong>Candidate Name:</strong> {resItem.candidateName || resItem.scholarName}{" "}
+                                  {resItem.usn ? `(${resItem.usn})` : ""}
                                 </p>
-                                <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#64748b" }}>
-                                  <span>Year: {resItem.year || resItem.academicYear || "—"}</span> •{" "}
+                                <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#64748b", display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                                  <span>Academic Year: <strong>{resItem.academicYear || "—"}</strong></span>
+                                  <span>• Date: <strong>{resItem.researchDate || resItem.year || "—"}</strong></span>
                                   <span className="status-badge completed" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
                                     {resItem.status}
                                   </span>
@@ -4654,13 +5348,24 @@ export default function FacultyDashboard({
                                   <Award size={20} />
                                 </div>
                                 <div className="scholar-award-details">
-                                  <h4>{award.awardTitle}</h4>
+                                  <h4
+                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    title="Click to view full award details"
+                                    onClick={() =>
+                                      setAchievementViewRecord({
+                                        type: "Award",
+                                        data: award,
+                                      })
+                                    }
+                                  >
+                                    {award.awardName || award.awardTitle}
+                                  </h4>
                                   {award.description && <p>{award.description}</p>}
                                   <span className="scholar-award-date">
-                                    Conferred by <strong>{award.conferringBody}</strong>{" "}
+                                    Award Agency: <strong>{award.awardAgency || award.conferringBody}</strong>{" "}
                                     {award.academicYear ? `• [${award.academicYear}]` : ""}{" "}
-                                    {award.awardDate ? `• ${award.awardDate}` : ""}{" "}
-                                    {award.recognitionLevel ? `• [${award.recognitionLevel}]` : ""}
+                                    {award.awardDate ? `• Date: ${award.awardDate}` : ""}{" "}
+                                    {award.certificateName ? `• File: ${award.certificateName}` : ""}
                                   </span>
                                 </div>
                               </div>
@@ -4692,10 +5397,10 @@ export default function FacultyDashboard({
                           <table className="scholar-table">
                             <thead>
                               <tr>
-                                <th>PROGRAM TITLE &amp; THEME</th>
-                                <th>CATEGORY / AGENCY</th>
-                                <th>ROLE / STATUS</th>
-                                <th>DATES &amp; DURATION</th>
+                                <th>PROGRAM TITLE &amp; CONDUCTED BY</th>
+                                <th>TYPE / ACADEMIC YEAR</th>
+                                <th>DATES</th>
+                                <th>TOTAL DAYS</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -4723,31 +5428,73 @@ export default function FacultyDashboard({
                                   {viewFdp.map((fdp) => (
                                     <tr key={`fdp-${fdp.id}`}>
                                       <td>
-                                        <strong>{fdp.fdpTitle}</strong>
-                                        <div className="scholar-pub-journal">{fdp.organizingInstitute}</div>
+                                        <a
+                                          href="#view-fdp"
+                                          className="scholar-pub-title"
+                                          style={{ fontSize: "0.94rem" }}
+                                          title="Click to view full FDP details"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setAchievementViewRecord({
+                                              type: "FDP",
+                                              data: fdp,
+                                            });
+                                          }}
+                                        >
+                                          {fdp.fdpTitle}
+                                        </a>
+                                        <div className="scholar-pub-journal">{fdp.conductedBy || fdp.organizingInstitute}</div>
                                       </td>
                                       <td>
-                                        <span className="grant-pill">{fdp.fdpType}</span>
+                                        <span className="grant-pill">FDP</span>{" "}
+                                        <span className="pub-year-badge">{fdp.academicYear}</span>
                                       </td>
                                       <td>
-                                        <span className="status-badge completed">{fdp.status}</span>
+                                        {fdp.fromDate && fdp.toDate
+                                          ? `${fdp.fromDate} to ${fdp.toDate}`
+                                          : fdp.durationDates || "-"}
                                       </td>
-                                      <td>{fdp.durationDates}</td>
+                                      <td>
+                                        <span className="erp-credit-badge">
+                                          {formatTotalDaysDisplay(fdp.totalDays, fdp.durationDates)}
+                                        </span>
+                                      </td>
                                     </tr>
                                   ))}
                                   {viewWorkshops.map((ws) => (
                                     <tr key={`ws-${ws.id}`}>
                                       <td>
-                                        <strong>{ws.workshopTitle}</strong>
-                                        <div className="scholar-pub-journal">{ws.organizingInstitute}</div>
+                                        <a
+                                          href="#view-workshop"
+                                          className="scholar-pub-title"
+                                          style={{ fontSize: "0.94rem" }}
+                                          title="Click to view full workshop details"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setAchievementViewRecord({
+                                              type: "Workshop",
+                                              data: ws,
+                                            });
+                                          }}
+                                        >
+                                          {ws.workshopTitle}
+                                        </a>
+                                        <div className="scholar-pub-journal">{ws.conductedBy || ws.organizingInstitute}</div>
                                       </td>
                                       <td>
-                                        <span className="grant-pill">{ws.audience || "Technical"}</span>
+                                        <span className="grant-pill">Workshop</span>{" "}
+                                        <span className="pub-year-badge">{ws.academicYear}</span>
                                       </td>
                                       <td>
-                                        <span className="erp-credit-badge">{ws.role}</span>
+                                        {ws.fromDate && ws.toDate
+                                          ? `${ws.fromDate} to ${ws.toDate}`
+                                          : ws.durationDates || "-"}
                                       </td>
-                                      <td>{ws.durationDates}</td>
+                                      <td>
+                                        <span className="erp-credit-badge">
+                                          {formatTotalDaysDisplay(ws.totalDays, ws.durationDates)}
+                                        </span>
+                                      </td>
                                     </tr>
                                   ))}
                                 </>
@@ -5564,12 +6311,16 @@ export default function FacultyDashboard({
                                 }}
                               >
                                 {CLASS_SCHEDULE.map((period) => (
-                                  <option
-                                    key={period.classNo}
-                                    value={period.time}
-                                  >
-                                    {period.time}
-                                  </option>
+                                  <React.Fragment key={period.classNo}>
+                                    <option value={period.time}>
+                                      {period.time}
+                                    </option>
+                                    {period.classNo === 4 && (
+                                      <option disabled value="lunch-break">
+                                        1:00pm - 2:00pm (Lunch Break)
+                                      </option>
+                                    )}
+                                  </React.Fragment>
                                 ))}
                               </select>
                             </label>
@@ -6668,6 +7419,127 @@ export default function FacultyDashboard({
                       ) : (
                         <strong>{value || "-"}</strong>
                       )}
+                    </div>
+                  ))}
+                </>
+              )}
+              {achievementViewRecord.type === "Research" && (
+                <>
+                  {[
+                    ["Academic Year", achievementViewRecord.data.academicYear],
+                    [
+                      "Candidate Name",
+                      achievementViewRecord.data.candidateName ||
+                        achievementViewRecord.data.scholarName,
+                    ],
+                    ["USN of Candidate", achievementViewRecord.data.usn],
+                    [
+                      "Research Title",
+                      achievementViewRecord.data.researchTitle ||
+                        achievementViewRecord.data.researchArea,
+                    ],
+                    ["Completion Status", achievementViewRecord.data.status],
+                    [
+                      "Date",
+                      achievementViewRecord.data.researchDate ||
+                        achievementViewRecord.data.year,
+                    ],
+                  ].map(([label, value]) => (
+                    <div className="achievement-detail-item" key={label}>
+                      <span>{label}</span>
+                      <strong>{value || "-"}</strong>
+                    </div>
+                  ))}
+                </>
+              )}
+              {achievementViewRecord.type === "Workshop" && (
+                <>
+                  {[
+                    ["Academic Year", achievementViewRecord.data.academicYear],
+                    [
+                      "Title of the Workshop",
+                      achievementViewRecord.data.workshopTitle,
+                    ],
+                    [
+                      "From Date",
+                      achievementViewRecord.data.fromDate ||
+                        achievementViewRecord.data.durationDates,
+                    ],
+                    ["To Date", achievementViewRecord.data.toDate],
+                    [
+                      "Total Days",
+                      formatTotalDaysDisplay(
+                        achievementViewRecord.data.totalDays,
+                        achievementViewRecord.data.durationDates,
+                      ),
+                    ],
+                    [
+                      "Workshop Conducted By",
+                      achievementViewRecord.data.conductedBy ||
+                        achievementViewRecord.data.organizingInstitute,
+                    ],
+                  ].map(([label, value]) => (
+                    <div className="achievement-detail-item" key={label}>
+                      <span>{label}</span>
+                      <strong>{value || "-"}</strong>
+                    </div>
+                  ))}
+                </>
+              )}
+              {achievementViewRecord.type === "FDP" && (
+                <>
+                  {[
+                    ["Academic Year", achievementViewRecord.data.academicYear],
+                    ["Title of the FDP", achievementViewRecord.data.fdpTitle],
+                    [
+                      "From Date",
+                      achievementViewRecord.data.fromDate ||
+                        achievementViewRecord.data.durationDates,
+                    ],
+                    ["To Date", achievementViewRecord.data.toDate],
+                    [
+                      "Total Days",
+                      formatTotalDaysDisplay(
+                        achievementViewRecord.data.totalDays,
+                        achievementViewRecord.data.durationDates,
+                      ),
+                    ],
+                    [
+                      "FDP Conducted By",
+                      achievementViewRecord.data.conductedBy ||
+                        achievementViewRecord.data.organizingInstitute,
+                    ],
+                  ].map(([label, value]) => (
+                    <div className="achievement-detail-item" key={label}>
+                      <span>{label}</span>
+                      <strong>{value || "-"}</strong>
+                    </div>
+                  ))}
+                </>
+              )}
+              {achievementViewRecord.type === "Award" && (
+                <>
+                  {[
+                    ["Academic Year", achievementViewRecord.data.academicYear],
+                    [
+                      "Name of the Award",
+                      achievementViewRecord.data.awardName ||
+                        achievementViewRecord.data.awardTitle,
+                    ],
+                    [
+                      "Award Agency",
+                      achievementViewRecord.data.awardAgency ||
+                        achievementViewRecord.data.conferringBody,
+                    ],
+                    ["Date", achievementViewRecord.data.awardDate],
+                    [
+                      "Uploaded File",
+                      achievementViewRecord.data.certificateName,
+                    ],
+                  ].map(([label, value]) => (
+                    <div className="achievement-detail-item" key={label}>
+                      <span>{label}</span>
+                      <strong>{value || "-"}</strong>
                     </div>
                   ))}
                 </>
