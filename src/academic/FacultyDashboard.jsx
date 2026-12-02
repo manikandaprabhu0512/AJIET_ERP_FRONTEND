@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
-import * as XLSX from "xlsx";
+import React, { useState, useEffect } from "react";
 import "./FacultyDashboard.css";
 import "./FacultyWorkspace.css";
 import FacultyProfileDocument from "./FacultyProfileDocument";
@@ -44,249 +43,12 @@ import {
   Award,
   Calendar,
   BookOpen,
-  CheckCircle2,
-  Sparkles,
   GraduationCap,
   ShieldCheck,
-  FileSpreadsheet,
   ChevronRight,
-  Plus,
-  Download,
-  X,
-  Check,
   FileText,
-  TrendingUp,
-  Share2,
-  Printer,
   Mail,
-  Phone,
-  Upload,
-  Eye,
-  ExternalLink,
-  Search,
-  Trash2,
-  Filter,
 } from "lucide-react";
-
-const PROFILE_FIELD_LABELS = {
-  facultyId: "Faculty ID",
-  vtuId: "VTU ID",
-  vtuFacultyId: "VTU Faculty ID",
-  doj: "Date of Joining",
-  dob: "Date of Birth",
-  phdStream: "Ph.D. Stream",
-  phdCourse: "Ph.D. Course",
-  phdUniversity: "Ph.D. University",
-  phdSpecialization: "Ph.D. Specialization",
-  phdYearOfAward: "Ph.D. Year of Award",
-  pgStream: "Post-Graduate Stream",
-  pgCourse: "Post-Graduate Course",
-  pgUniversity: "Post-Graduate University",
-  pgYearOfPassing: "Post-Graduate Year of Passing",
-  ugStream: "Under-Graduate Stream",
-  ugCourse: "Under-Graduate Course",
-  ugUniversity: "Under-Graduate University",
-  ugYearOfPassing: "Under-Graduate Year of Passing",
-  teachingExpLecturerAsstProf: "Lecturer / Assistant Professor",
-  teachingExpAssocProf: "Associate Professor",
-  teachingExpProf: "Professor",
-  industryExpYears: "Industry Experience",
-  researchExpYears: "Research Experience",
-  otherExpYears: "Other Experience",
-  mobile: "Mobile Number",
-  email: "Email Address",
-  panNumber: "PAN Number",
-  pfNpsNumber: "PF / NPS Number",
-  aadhaarNumber: "Aadhaar Number",
-  bankAccountNumber: "Bank Account Number",
-  bankBranchName: "Bank Branch",
-  ifscCode: "IFSC Code",
-  licInstitutionName: "Institution Visited During Last LIC",
-  memberOfVtuExecutiveCouncil: "VTU Executive Council",
-  memberOfVtuAcademicSenate: "VTU Academic Senate",
-  memberOfVtuBoardOfStudies: "VTU Board of Studies",
-  memberOfVtuBoardOfExamination: "VTU Board of Examination",
-  firstYearTeacher: "First-Year Teacher",
-  biometricImpressionLht: "Biometric Impression (Left-Hand Thumb)",
-  lhtName: "Left-Hand Thumb Record Name",
-  linkedinProfile: "LinkedIn Profile",
-  academiaProfile: "Academia Profile",
-  researchGateProfile: "ResearchGate Profile",
-  photoName: "Photograph File Name",
-};
-
-const ACADEMIC_YEAR_OPTIONS = ["2026-27", "2025-26", "2024-25", "2023-24"];
-const IA_MARK_COLUMNS = [
-  { field: "ia1", label: "IA1", maximum: 25, editable: true },
-  { field: "ia2", label: "IA2", maximum: 25, editable: true },
-  { field: "finalIa", label: "Final IA", maximum: 25 },
-  { field: "task1", label: "Task 1", editable: true },
-  { field: "task2", label: "Task 2", editable: true },
-  { field: "finalTask", label: "Final Task", maximum: 25 },
-  { field: "finalCie", label: "Final CIE", maximum: 50 },
-  { field: "external", label: "External", maximum: 50, editable: true },
-  { field: "total", label: "Total", maximum: 100 },
-  { field: "gradePoints", label: "Grade Points" },
-  { field: "creditPoints", label: "Credit Points" },
-  { field: "gradeLetter", label: "Grade Letter" },
-];
-const IA_TABLE_COLUMN_COUNT = IA_MARK_COLUMNS.length + 3;
-
-const CLASS_SCHEDULE = [
-  { classNo: 1, time: "9:00am - 9:55am" },
-  { classNo: 2, time: "9:55am - 10:50am" },
-  { classNo: 3, time: "11:10am - 12:05pm" },
-  { classNo: 4, time: "12:05pm - 1:00pm" },
-  { classNo: 5, time: "2:00pm - 2:55pm" },
-  { classNo: 6, time: "3:05pm - 4:00pm" },
-  { classNo: 7, time: "4:00pm - 4:55pm" },
-];
-const EVENT_TYPE_OPTIONS = [
-  "Workshop",
-  "Tech Talk",
-  "Conference",
-  "FDP",
-  "Technical Activity",
-  "Cultural Activity",
-  "Sports",
-  "NSS",
-  "Club Activity",
-  "Others",
-];
-
-const SAMPLE_STUDENT_USNS = [
-  "4JK26CS001",
-  "4JK26CS002",
-  "4JK26CS003",
-  "4JK26CS004",
-  "4JK26CS005",
-  "4JK26CS006",
-  "4JK26CS007",
-  "4JK26CS008",
-];
-
-const PROFILE_FIELD_GROUPS = [
-  {
-    title: "Personal & Appointment Details",
-    keys: [
-      "vtuId",
-      "vtuFacultyId",
-      "doj",
-      "dob",
-      "gender",
-      "religion",
-      "caste",
-      "category",
-      "firstYearTeacher",
-    ],
-  },
-  {
-    title: "Contact & Professional Links",
-    keys: [
-      "address",
-      "linkedinProfile",
-      "academiaProfile",
-      "researchGateProfile",
-    ],
-  },
-  {
-    title: "Professional Experience",
-    keys: [
-      "teachingExpLecturerAsstProf",
-      "teachingExpAssocProf",
-      "teachingExpProf",
-      "industryExpYears",
-      "researchExpYears",
-      "otherExpYears",
-    ],
-  },
-  {
-    title: "Institutional Service & Recognition",
-    keys: [
-      "awards",
-      "licInstitutionName",
-      "memberOfVtuExecutiveCouncil",
-      "memberOfVtuAcademicSenate",
-      "memberOfVtuBoardOfStudies",
-      "memberOfVtuBoardOfExamination",
-    ],
-  },
-  {
-    title: "Identification & Bank Details",
-    keys: [
-      "panNumber",
-      "pfNpsNumber",
-      "aadhaarNumber",
-      "bankAccountNumber",
-      "bankName",
-      "bankBranchName",
-      "ifscCode",
-      "biometricImpressionLht",
-      "lhtName",
-    ],
-  },
-];
-
-const PROFILE_EDUCATION_LEVELS = [
-  { title: "Doctoral Qualification", prefix: "phd" },
-  { title: "Post-Graduate Qualification", prefix: "pg" },
-  { title: "Under-Graduate Qualification", prefix: "ug" },
-];
-
-const getProfileFieldLabel = (key) =>
-  PROFILE_FIELD_LABELS[key] ||
-  key
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[_-]/g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/^./, (character) => character.toUpperCase());
-
-const getProfileFieldValue = (value, key) => {
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.map((item) => String(item)).join(", ");
-  if (value && typeof value === "object") {
-    if (value.name) return value.name;
-    return "Uploaded";
-  }
-  if (typeof value === "string" && value.startsWith("data:")) return "Uploaded";
-  if (/Exp/i.test(key) && value !== "" && !Number.isNaN(Number(value)))
-    return `${value} years`;
-  return String(value);
-};
-
-const getProfileImageSource = (value) => {
-  if (typeof value === "string" && value.startsWith("data:image/"))
-    return value;
-  if (
-    value &&
-    typeof value === "object" &&
-    typeof value.data === "string" &&
-    value.data.startsWith("data:image/")
-  ) {
-    return value.data;
-  }
-  return "";
-};
-
-const calculateInclusiveDays = (fromDate, toDate) => {
-  if (!fromDate || !toDate) return "";
-  const [fy, fm, fd] = String(fromDate).split("-").map(Number);
-  const [ty, tm, td] = String(toDate).split("-").map(Number);
-  if (!fy || !fm || !fd || !ty || !tm || !td) return "";
-  const diffMs = Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd);
-  if (diffMs < 0) return "";
-  return Math.floor(diffMs / 86400000) + 1;
-};
-
-const formatTotalDaysDisplay = (totalDays, fallbackDuration = "") => {
-  if (totalDays !== "" && totalDays !== null && totalDays !== undefined) {
-    const n = Number(totalDays);
-    if (Number.isFinite(n) && n > 0) {
-      return `${n} ${n === 1 ? "Day" : "Days"}`;
-    }
-  }
-  return fallbackDuration || "-";
-};
 
 export default function FacultyDashboard({
   onLogout = () => {},
@@ -1004,30 +766,6 @@ export default function FacultyDashboard({
   };
   const facultyDisplayName =
     `${profileData.title} ${profileData.fullName}`.trim();
-
-  // Event Organization State
-  const [eventAcademicYearFilter, setEventAcademicYearFilter] = useState("All");
-  const [eventFilter, setEventFilter] = useState("All");
-  const [showAddEventForm, setShowAddEventForm] = useState(false);
-  const [eventViewRecord, setEventViewRecord] = useState(null);
-  const [newEvent, setNewEvent] = useState({
-    academicYear: "2026-27",
-    title: "",
-    category: "Others",
-    programDate: "",
-    resourcePersonDetails: "",
-    organizingDepartment: "",
-    associatedDepartment: "",
-    studentCount: "",
-    facultyCount: "",
-    externalParticipantCount: "",
-    poMapping: "",
-    coordinators: "",
-    expenditure: "",
-    socialMediaLink: "",
-    reportFile: null,
-    status: "Completed",
-  });
 
   const [eventsList, setEventsList] = useState([
     {
@@ -2303,7 +2041,12 @@ export default function FacultyDashboard({
         </aside>
 
         {/* 3. Main Fullscreen Content Panel */}
-        <main className="erp-portal-main-panel">
+        <main
+          className="erp-portal-main-panel"
+          style={{
+            padding: activeTab === "profile" ? "1.25rem 1.5rem" : "1.5rem",
+          }}
+        >
           {/* Top Banner — only rendered on non-profile tabs to keep Faculty Profile clean and single-card focused */}
           {/* {activeTab !== "profile" && (
             <section className="erp-institutional-banner">
@@ -2330,12 +2073,6 @@ export default function FacultyDashboard({
                 </div>
               </div>
 
-              <div className="banner-meta-pills">
-                <div className="meta-pill-item highlight">
-                  <ShieldCheck size={14} />
-                  <span>Verified Faculty Member</span>
-                </div>
-              </div>
             </section>
           )} */}
 
@@ -2355,14 +2092,147 @@ export default function FacultyDashboard({
                   {profileError}
                 </p>
               ) : profileFields.length ? (
-                <FacultyProfileDocument
-                  name={facultyDisplayName}
-                  profile={profileData}
-                  registration={registeredData || {}}
-                  educationGroups={profileEducationGroups}
-                  fieldGroups={profileFieldGroups}
-                  additionalFields={additionalProfileFields}
-                />
+                <div className="faculty-resume">
+                  <div className="faculty-resume-toolbar">
+                    <div>
+                      <p className="faculty-resume-eyebrow">
+                        Faculty Operations
+                      </p>
+                    </div>
+                  </div>
+
+                  <article className="faculty-resume-paper">
+                    <header className="faculty-resume-hero">
+                      <div className="faculty-resume-avatar">
+                        {profileImage ? (
+                          <img
+                            src={profileImage}
+                            alt={facultyDisplayName || "Faculty"}
+                          />
+                        ) : (
+                          <span>{teacherInitials}</span>
+                        )}
+                      </div>
+                      <div className="faculty-resume-identity">
+                        <p className="faculty-resume-eyebrow">
+                          Academic Professional
+                        </p>
+                        <h2>{facultyDisplayName || "Faculty Member"}</h2>
+                        <p className="faculty-resume-role">
+                          {[profileData.designation, profileData.department]
+                            .filter(Boolean)
+                            .join(" · ") || "Faculty"}
+                        </p>
+                        {profileData.facultyId && (
+                          <span className="faculty-resume-id">
+                            Faculty ID: {profileData.facultyId}
+                          </span>
+                        )}
+                        <div className="faculty-resume-contact">
+                          {registeredData.email && (
+                            <a href={`mailto:${registeredData.email}`}>
+                              <Mail size={15} />
+                              <span>{registeredData.email}</span>
+                            </a>
+                          )}
+                          {registeredData.mobile && (
+                            <a
+                              href={`tel:${registeredData.mobile.replace(/[^\d+]/g, "")}`}
+                            >
+                              <Phone size={15} />
+                              <span>{registeredData.mobile}</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </header>
+
+                    <div className="faculty-resume-content">
+                      {profileEducationGroups.length > 0 && (
+                        <section className="faculty-resume-section">
+                          <h3>Education &amp; Qualifications</h3>
+                          <div className="faculty-resume-education-list">
+                            {profileEducationGroups.map((group) => (
+                              <article
+                                className="faculty-resume-education"
+                                key={group.prefix}
+                              >
+                                <span className="faculty-resume-timeline-dot" />
+                                <h4>{group.title}</h4>
+                                <dl className="faculty-resume-details">
+                                  {group.fields.map((field) => (
+                                    <div
+                                      className="faculty-resume-detail"
+                                      key={field.key}
+                                    >
+                                      <dt>{field.label}</dt>
+                                      <dd>{field.value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              </article>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {profileFieldGroups.map((group) => (
+                        <section
+                          className="faculty-resume-section"
+                          key={group.title}
+                        >
+                          <h3>{group.title}</h3>
+                          <dl className="faculty-resume-details">
+                            {group.fields.map((field) => (
+                              <div
+                                className="faculty-resume-detail"
+                                key={field.key}
+                              >
+                                <dt>{field.label}</dt>
+                                <dd>
+                                  {field.image ? (
+                                    <img
+                                      className="faculty-resume-field-image"
+                                      src={field.image}
+                                      alt={field.label}
+                                    />
+                                  ) : /^https?:\/\//i.test(field.value) ? (
+                                    <a
+                                      href={field.value}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {field.value}
+                                    </a>
+                                  ) : (
+                                    field.value
+                                  )}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      ))}
+
+                      {additionalProfileFields.length > 0 && (
+                        <section className="faculty-resume-section">
+                          <h3>Additional Information</h3>
+                          <dl className="faculty-resume-details">
+                            {additionalProfileFields.map((field) => (
+                              <div
+                                className="faculty-resume-detail"
+                                key={field.key}
+                              >
+                                <dt>{field.label}</dt>
+                                <dd>{field.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      )}
+                    </div>
+                  </article>
+                </div>
               ) : (
                 <p className="faculty-profile-message">
                   No registration details are available for this account.
@@ -6045,499 +5915,14 @@ export default function FacultyDashboard({
           )}
 
           {/* ============================================================ */}
-          {/* VIEW 3: EVENT ORGANIZATIONS */}
+          {/* VIEW 3: OTHER RESPONSIBILITIES (EVENTS) */}
           {/* ============================================================ */}
           {activeTab === "events" && (
-            <div className="erp-tab-content">
-              {/* Events Table Container */}
-              <div className="erp-card-container">
-                <div className="erp-card-toolbar">
-                  <div>
-                    <h2 className="toolbar-heading">Other Responsibilities</h2>
-                    <p className="toolbar-subheading">
-                      Academic, technical, cultural and extracurricular
-                      activities
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-primary-action"
-                    onClick={() => setShowAddEventForm((previous) => !previous)}
-                  >
-                    {showAddEventForm ? <X size={15} /> : <Plus size={15} />}
-                    <span>
-                      {showAddEventForm ? "Close Form" : "Register New Event"}
-                    </span>
-                  </button>
-                </div>
-
-                {showAddEventForm && (
-                  <div className="pub-form-card">
-                    <div className="pub-form-header">
-                      <div className="pub-form-title-group">
-                        <Plus size={16} className="text-primary" />
-                        <div>
-                          <h3 className="pub-form-title">Register New Event</h3>
-                          <p className="pub-form-desc">
-                            Add program, department, attendance and reporting
-                            details.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="pub-form-close-btn"
-                        onClick={() => setShowAddEventForm(false)}
-                        aria-label="Close form"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-
-                    <form
-                      onSubmit={handleCreateEvent}
-                      className="pub-form-body"
-                    >
-                      <section className="event-form-section">
-                        <h4 className="event-form-section-title">
-                          Program Details
-                        </h4>
-                        <div className="event-form-grid">
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Name of Program{" "}
-                              <span className="req-star">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              className="pub-form-input"
-                              placeholder="Enter program name"
-                              value={newEvent.title}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  title: e.target.value,
-                                })
-                              }
-                              required
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Date <span className="req-star">*</span>
-                            </label>
-                            <input
-                              type="date"
-                              className="pub-form-input"
-                              value={newEvent.programDate}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  programDate: e.target.value,
-                                })
-                              }
-                              required
-                            />
-                          </div>
-
-                          <div className="event-form-field event-form-span-2">
-                            <label className="pub-field-label">
-                              Details of the Resource Person
-                            </label>
-                            <textarea
-                              className="pub-form-input"
-                              rows={3}
-                              placeholder="Name, designation, organization and contact details"
-                              value={newEvent.resourcePersonDetails}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  resourcePersonDetails: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                      </section>
-
-                      <section className="event-form-section">
-                        <h4 className="event-form-section-title">
-                          Departments
-                        </h4>
-                        <div className="event-form-grid">
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Organizing Department{" "}
-                              <span className="req-star">*</span>
-                            </label>
-                            <select
-                              className="pub-form-input pub-form-select"
-                              value={newEvent.organizingDepartment}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  organizingDepartment: e.target.value,
-                                })
-                              }
-                              required
-                            >
-                              <option value="">Select department</option>
-                              {DEPARTMENTS.map((department) => (
-                                <option key={department} value={department}>
-                                  {department}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Associated Department{" "}
-                              <span className="req-star">*</span>
-                            </label>
-                            <select
-                              className="pub-form-input pub-form-select"
-                              value={newEvent.associatedDepartment}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  associatedDepartment: e.target.value,
-                                })
-                              }
-                              required
-                            >
-                              <option value="">Select department</option>
-                              {DEPARTMENTS.map((department) => (
-                                <option key={department} value={department}>
-                                  {department}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      </section>
-
-                      <section className="event-form-section">
-                        <h4 className="event-form-section-title">
-                          Number of Participants
-                        </h4>
-                        <div className="event-participants-grid">
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Student Count
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              className="pub-form-input"
-                              value={newEvent.studentCount}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  studentCount: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Faculty Count
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              className="pub-form-input"
-                              value={newEvent.facultyCount}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  facultyCount: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              External Participant Count
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              className="pub-form-input"
-                              value={newEvent.externalParticipantCount}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  externalParticipantCount: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                      </section>
-
-                      <section className="event-form-section">
-                        <h4 className="event-form-section-title">
-                          Program Outcomes &amp; Follow-up
-                        </h4>
-                        <div className="event-form-grid">
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              PO Mapping
-                            </label>
-                            <input
-                              type="text"
-                              className="pub-form-input"
-                              placeholder="e.g. PO1, PO3, PO5"
-                              value={newEvent.poMapping}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  poMapping: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Coordinators
-                            </label>
-                            <input
-                              type="text"
-                              className="pub-form-input"
-                              placeholder="Coordinator names"
-                              value={newEvent.coordinators}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  coordinators: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Expenditure
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              className="pub-form-input"
-                              value={newEvent.expenditure}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  expenditure: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field">
-                            <label className="pub-field-label">
-                              Social Media Link
-                            </label>
-                            <input
-                              type="url"
-                              className="pub-form-input"
-                              placeholder="https://..."
-                              value={newEvent.socialMediaLink}
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  socialMediaLink: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="event-form-field event-form-span-2">
-                            <label className="pub-field-label">
-                              Upload Report
-                            </label>
-                            <input
-                              type="file"
-                              className="pub-form-input"
-                              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                              onChange={(e) =>
-                                setNewEvent({
-                                  ...newEvent,
-                                  reportFile: e.target.files?.[0] || null,
-                                })
-                              }
-                            />
-                            {newEvent.reportFile && (
-                              <span>{newEvent.reportFile.name}</span>
-                            )}
-                          </div>
-                        </div>
-                      </section>
-
-                      <div className="pub-form-actions">
-                        <button
-                          type="button"
-                          className="btn-secondary-action"
-                          onClick={() => setShowAddEventForm(false)}
-                        >
-                          Cancel
-                        </button>
-                        <button type="submit" className="btn-primary-action">
-                          Save Event Record
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                )}
-
-                {/* Filters */}
-                <div className="filter-search-toolbar">
-                  <div className="toolbar-filter-group">
-                    <label className="event-filter-field">
-                      Academic Year
-                      <select
-                        className="event-filter-select"
-                        aria-label="Filter by academic year"
-                        value={eventAcademicYearFilter}
-                        onChange={(e) =>
-                          setEventAcademicYearFilter(e.target.value)
-                        }
-                      >
-                        <option value="All">All Academic Years</option>
-                        {ACADEMIC_YEAR_OPTIONS.map((year) => (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="event-filter-field">
-                      Type of Event
-                      <select
-                        className="event-filter-select"
-                        aria-label="Filter by event type"
-                        value={eventFilter}
-                        onChange={(e) => setEventFilter(e.target.value)}
-                      >
-                        <option value="All">All Event Types</option>
-                        {EVENT_TYPE_OPTIONS.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Responsive Events Table */}
-                <div className="erp-table-responsive">
-                  <table className="erp-data-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: "50px" }}>#</th>
-                        <th>Program Name</th>
-                        <th style={{ width: "150px" }}>Type of Event</th>
-                        <th style={{ width: "110px" }}>Academic Year</th>
-                        <th style={{ width: "120px" }}>Program Date</th>
-                        <th style={{ width: "120px" }}>Participants</th>
-                        <th style={{ width: "90px" }}>Details</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredEvents.length ? (
-                        filteredEvents.map((ev, idx) => (
-                          <tr key={ev.id}>
-                            <td className="cell-idx">{idx + 1}</td>
-                            <td>
-                              <strong
-                                style={{
-                                  color: "var(--faculty-text-main)",
-                                  fontSize: "0.88rem",
-                                }}
-                              >
-                                {ev.title}
-                              </strong>
-                            </td>
-                            <td>
-                              <span className="erp-code-pill">
-                                {ev.category}
-                              </span>
-                            </td>
-                            <td>
-                              <span
-                                style={{ fontWeight: 600, color: "#334155" }}
-                              >
-                                {ev.academicYear}
-                              </span>
-                            </td>
-                            <td>
-                              <span
-                                style={{
-                                  fontSize: "0.8rem",
-                                  color: "#475569",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {ev.dates}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="erp-credit-badge">
-                                {ev.participants}
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className="btn-secondary-action"
-                                aria-label={`View ${ev.title} details`}
-                                onClick={() => setEventViewRecord(ev)}
-                              >
-                                <Eye size={14} />
-                                <span>View</span>
-                              </button>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td
-                            colSpan="7"
-                            style={{
-                              textAlign: "center",
-                              color: "#64748b",
-                              padding: "1.25rem",
-                            }}
-                          >
-                            No events match the selected filters.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="erp-card-footer">
-                  <div className="footer-info-strip">
-                    <ShieldCheck size={16} />
-                    <span>
-                      Program records support institutional reporting and
-                      accreditation documentation.
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <FacultyEventsTab
+              eventsList={eventsList}
+              setEventsList={setEventsList}
+              showToast={showToast}
+            />
           )}
 
           {/* ============================================================ */}
@@ -7324,346 +6709,21 @@ export default function FacultyDashboard({
           )}
 
           {activeTab === "timetable" && (
-            <section className="erp-card-container timetable-card">
-              <div className="erp-card-toolbar">
-                <div>
-                  <h2 className="toolbar-heading">Time Table</h2>
-                  <p className="toolbar-subheading">
-                    Select an academic year and semester to upload or view its
-                    timetable.
-                  </p>
-                </div>
-              </div>
-
-              <div className="timetable-form">
-                <div className="timetable-controls">
-                  <div className="pub-form-field">
-                    <label
-                      className="pub-field-label"
-                      htmlFor="timetable-academic-year"
-                    >
-                      Academic Year
-                    </label>
-                    <select
-                      id="timetable-academic-year"
-                      className="pub-form-input pub-form-select"
-                      value={timetableAcademicYear}
-                      onChange={(event) =>
-                        setTimetableAcademicYear(event.target.value)
-                      }
-                    >
-                      <option value="2026-27">2026-27</option>
-                      <option value="2025-26">2025-26</option>
-                      <option value="2024-25">2024-25</option>
-                      <option value="2023-24">2023-24</option>
-                    </select>
-                  </div>
-
-                  <div className="pub-form-field">
-                    <label
-                      className="pub-field-label"
-                      htmlFor="timetable-semester"
-                    >
-                      Semester
-                    </label>
-                    <select
-                      id="timetable-semester"
-                      className="pub-form-input pub-form-select"
-                      value={timetableSemester}
-                      onChange={(event) =>
-                        setTimetableSemester(event.target.value)
-                      }
-                    >
-                      <option value="Odd">Odd</option>
-                      <option value="Even">Even</option>
-                    </select>
-                  </div>
-
-                  <div className="pub-form-field timetable-upload-field">
-                    <label className="pub-field-label" htmlFor="timetable-file">
-                      Upload Time Table
-                    </label>
-                    <input
-                      id="timetable-file"
-                      className="pub-form-input"
-                      type="file"
-                      accept=".pdf,.png,.jpg,.jpeg"
-                      onChange={handleTimetableUpload}
-                    />
-                  </div>
-                </div>
-
-                <div className="timetable-actions">
-                  <p className="timetable-file-status" aria-live="polite">
-                    {selectedTimetableFile
-                      ? `Uploaded: ${selectedTimetableFile.name}`
-                      : "No timetable uploaded for this academic year and semester."}
-                    {isTimetableSubmitted && (
-                      <span className="timetable-submitted-status">
-                        Submitted
-                      </span>
-                    )}
-                  </p>
-                  <div className="timetable-action-buttons">
-                    <button
-                      type="button"
-                      className="btn-secondary-action"
-                      onClick={handleViewTimetable}
-                      disabled={!selectedTimetableFile}
-                    >
-                      <Eye size={14} />
-                      <span>View</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary-action"
-                      onClick={handleSubmitTimetable}
-                      disabled={!selectedTimetableFile || isTimetableSubmitted}
-                    >
-                      <Check size={14} />
-                      <span>
-                        {isTimetableSubmitted ? "Submitted" : "Submit"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <FacultyTimetableTab
+              timetableUploads={timetableUploads}
+              setTimetableUploads={setTimetableUploads}
+              timetableSubmissions={timetableSubmissions}
+              setTimetableSubmissions={setTimetableSubmissions}
+              showToast={showToast}
+            />
           )}
 
           {activeTab === "message" && (
-            <section className="erp-card-container faculty-message-page">
-              <div className="erp-card-toolbar">
-                <div>
-                  <h2 className="toolbar-heading">Message Students</h2>
-                  <p className="toolbar-subheading">
-                    Compose a message for all students or selected USNs.
-                  </p>
-                </div>
-              </div>
-
-              <div className="message-page-content">
-                <form className="message-composer" onSubmit={handleSendMessage}>
-                  <div className="message-section-heading">
-                    <h3>Recipients</h3>
-                    <span>Choose who should receive this message.</span>
-                  </div>
-
-                  <div className="message-recipient-modes">
-                    <label
-                      className={`message-recipient-mode ${messageRecipientMode === "all" ? "active" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="message-recipient-mode"
-                        value="all"
-                        checked={messageRecipientMode === "all"}
-                        onChange={() => setMessageRecipientMode("all")}
-                      />
-                      <span>
-                        <strong>All Students</strong>
-                        <small>Send to the entire student body</small>
-                      </span>
-                    </label>
-
-                    <label
-                      className={`message-recipient-mode ${messageRecipientMode === "selected" ? "active" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="message-recipient-mode"
-                        value="selected"
-                        checked={messageRecipientMode === "selected"}
-                        onChange={() => setMessageRecipientMode("selected")}
-                      />
-                      <span>
-                        <strong>Select by USN</strong>
-                        <small>Choose specific student recipients</small>
-                      </span>
-                    </label>
-                  </div>
-
-                  {messageRecipientMode === "selected" && (
-                    <div className="message-usn-picker">
-                      <div className="message-section-heading">
-                        <h3>Student USNs</h3>
-                        <span>{selectedMessageUsns.length} selected</span>
-                      </div>
-                      {selectedMessageUsns.length > 0 && (
-                        <div className="message-selected-usns">
-                          {selectedMessageUsns.map((usn) => (
-                            <span className="message-selected-usn" key={usn}>
-                              {usn}
-                              <button
-                                type="button"
-                                aria-label={`Remove ${usn}`}
-                                onClick={() =>
-                                  setSelectedMessageUsns((previous) =>
-                                    previous.filter(
-                                      (selectedUsn) => selectedUsn !== usn,
-                                    ),
-                                  )
-                                }
-                              >
-                                <span aria-hidden="true">×</span>
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <div className="message-usn-dropdown">
-                        <input
-                          type="search"
-                          className="pub-form-input"
-                          role="combobox"
-                          aria-label="Search student USN"
-                          aria-autocomplete="list"
-                          aria-expanded={isMessageUsnDropdownOpen}
-                          aria-controls="faculty-message-usn-options"
-                          placeholder="Search or select a student USN"
-                          value={messageUsnQuery}
-                          onFocus={() => setIsMessageUsnDropdownOpen(true)}
-                          onBlur={() => setIsMessageUsnDropdownOpen(false)}
-                          onChange={(event) =>
-                            setMessageUsnQuery(event.target.value)
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === "Escape")
-                              setIsMessageUsnDropdownOpen(false);
-                          }}
-                        />
-                        {isMessageUsnDropdownOpen && (
-                          <div
-                            className="message-usn-options"
-                            id="faculty-message-usn-options"
-                            role="listbox"
-                            aria-label="Available student USNs"
-                          >
-                            {filteredMessageUsns.length > 0 ? (
-                              filteredMessageUsns.map((usn) => (
-                                <button
-                                  type="button"
-                                  className="message-usn-option"
-                                  role="option"
-                                  aria-selected="false"
-                                  key={usn}
-                                  onMouseDown={(event) =>
-                                    event.preventDefault()
-                                  }
-                                  onClick={() => {
-                                    setSelectedMessageUsns((previous) => [
-                                      ...previous,
-                                      usn,
-                                    ]);
-                                    setMessageUsnQuery("");
-                                  }}
-                                >
-                                  {usn}
-                                </button>
-                              ))
-                            ) : (
-                              <p className="message-usn-no-results">
-                                No matching USNs found.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <p className="message-sample-note">
-                        Sample USNs are shown for now; student recipients will
-                        be loaded from the roster later.
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="message-composer-fields">
-                    <div className="pub-form-field">
-                      <label
-                        className="pub-field-label"
-                        htmlFor="faculty-message-subject"
-                      >
-                        Subject (optional)
-                      </label>
-                      <input
-                        id="faculty-message-subject"
-                        type="text"
-                        className="pub-form-input"
-                        value={messageSubject}
-                        onChange={(event) =>
-                          setMessageSubject(event.target.value)
-                        }
-                        placeholder="Enter a subject"
-                      />
-                    </div>
-
-                    <div className="pub-form-field">
-                      <label
-                        className="pub-field-label"
-                        htmlFor="faculty-message-body"
-                      >
-                        Message
-                      </label>
-                      <textarea
-                        id="faculty-message-body"
-                        className="pub-form-input"
-                        rows={6}
-                        required
-                        value={messageBody}
-                        onChange={(event) => setMessageBody(event.target.value)}
-                        placeholder="Type your message to students..."
-                      />
-                    </div>
-                  </div>
-
-                  <div className="message-composer-actions">
-                    <span>
-                      Messages are sent through the AJIET ERP database.
-                    </span>
-                    <button type="submit" className="btn-primary-action">
-                      <Mail size={15} />
-                      <span>Send Message</span>
-                    </button>
-                  </div>
-                </form>
-
-                <section className="message-history">
-                  <div className="message-section-heading">
-                    <h3>Sent Messages</h3>
-                    <span>{sentMessages.length}</span>
-                  </div>
-                  {sentMessages.length ? (
-                    <div className="message-history-list">
-                      {sentMessages.map((message) => (
-                        <article
-                          className="message-history-item"
-                          key={message.id}
-                        >
-                          <div className="message-history-meta">
-                            <strong>
-                              {message.recipientMode === "all"
-                                ? "All Students"
-                                : `${message.recipients.length} selected USN${message.recipients.length === 1 ? "" : "s"}`}
-                            </strong>
-                            <time>{message.sentAt}</time>
-                          </div>
-                          {message.subject && <h4>{message.subject}</h4>}
-                          <p>{message.body}</p>
-                          {message.recipientMode === "selected" && (
-                            <div className="message-history-usns">
-                              {message.recipients.join(", ")}
-                            </div>
-                          )}
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="message-history-empty">
-                      No messages have been composed yet.
-                    </p>
-                  )}
-                </section>
-              </div>
-            </section>
+            <FacultyMessageTab
+              profileData={profileData}
+              facultyDisplayName={facultyDisplayName}
+              showToast={showToast}
+            />
           )}
 
           {activeTab === "leave" && (
