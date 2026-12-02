@@ -855,6 +855,44 @@
   font-weight: 600;
 }
 
+.student-summary-program-short {
+  display: none;
+}
+
+@media (min-width: 601px) {
+  .student-record-summary {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-profile-document .student-record-summary {
+    flex-wrap: nowrap;
+    gap: 8px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+
+  .student-record-summary .student-summary-program-full {
+    display: none;
+  }
+
+  .student-record-summary .student-summary-program-short {
+    display: inline;
+  }
+
+  .student-profile-document .student-record-summary span + span::before {
+    content: "\2022";
+    margin-right: 8px;
+  }
+
+  .student-profile-document .student-summary-program-short::before {
+    content: none;
+    margin: 0;
+  }
+}
+
 .student-record-summary span + span::before {
   content: "•";
   margin-right: 20px;
@@ -892,7 +930,6 @@
 .student-record-field {
   min-width: 0;
   padding: 8px 0;
-  border-bottom: 1px solid #eef2f6;
 }
 
 .student-record-field dt {
@@ -1219,6 +1256,23 @@
   border: 1px solid #bbf7d0;
 }
 
+.portal-alert-inline > svg { flex-shrink: 0; }
+.activity-alert-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.activity-alert-close:hover { background: rgba(0, 0, 0, 0.06); }
+.activity-alert-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .portal-alert-inline.alert-error {
   background: #fee2e2;
   color: #dc2626;
@@ -1236,6 +1290,25 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 18px 24px;
+}
+
+.extra-form-section .form-field-group {
+  gap: 6px;
+  min-width: 0;
+}
+
+.extra-form-section .field-label {
+  min-height: 0;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.extra-form-section .extra-text-input,
+.extra-form-section .extra-select-input {
+  height: 48px;
+  min-height: 48px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-field-group {

@@ -1,0 +1,37 @@
+#erp-toast-stack {
+  position: fixed;
+  top: calc(76px + env(safe-area-inset-top, 0px));
+  right: 20px;
+  z-index: 100000;
+  width: min(420px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+}
+.erp-floating-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  box-shadow: 0 8px 24px rgba(4, 45, 87, 0.18);
+  font: 500 14px/1.5 system-ui, sans-serif;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+.erp-floating-toast-success { background: #dcfce7; border-color: #bbf7d0; color: #15803d; }
+.erp-floating-toast-error { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.erp-floating-toast-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.erp-floating-toast > svg { flex-shrink: 0; margin-top: 3px; }
+.erp-floating-toast > div { flex: 1; min-width: 0; }
+.erp-floating-toast p { margin: 0; }
+.erp-floating-toast button { display: flex; flex-shrink: 0; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.erp-floating-toast button:hover { background: rgba(0, 0, 0, 0.06); }
+.erp-floating-toast button:focus-visible { outline: 2px solid currentColor; }
+@media (max-width: 600px) { #erp-toast-stack { right: 12px; } }

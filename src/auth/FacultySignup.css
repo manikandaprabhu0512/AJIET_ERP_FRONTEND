@@ -33,81 +33,6 @@
   box-sizing: border-box;
 }
 
-/* Masthead */
-.faculty-masthead {
-  background: #ffffff;
-  border-bottom: 2px solid #e2e8f0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-.faculty-masthead .masthead-main-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 28px;
-  max-width: 1360px;
-  margin: 0 auto;
-  gap: 20px;
-}
-
-.faculty-masthead .masthead-logo-col {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.faculty-masthead .masthead-logo-img {
-  width: 58px;
-  height: auto;
-  object-fit: contain;
-}
-
-.faculty-masthead .masthead-mobile-name {
-  display: none;
-  font-weight: 800;
-  font-size: 1.25rem;
-  color: var(--erp-navy);
-}
-
-.faculty-masthead .masthead-text-col {
-  flex: 1;
-}
-
-.faculty-masthead .masthead-college-name {
-  font-size: 1.22rem;
-  font-weight: 800;
-  color: var(--erp-navy);
-  margin: 0 0 3px 0;
-  letter-spacing: -0.2px;
-}
-
-.faculty-masthead .masthead-affiliations {
-  font-size: 0.76rem;
-  color: var(--erp-text-muted);
-  margin: 0 0 2px 0;
-  line-height: 1.35;
-}
-
-.faculty-masthead .masthead-campus-address {
-  font-size: 0.72rem;
-  color: var(--erp-text-sub);
-  margin: 0;
-}
-
-.faculty-masthead .system-live-clock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--erp-navy);
-  background: #f1f5f9;
-  padding: 6px 12px;
-  border-radius: 4px;
-  border: 1px solid #e2e8f0;
-  white-space: nowrap;
-}
-
 /* Subbar */
 .faculty-subbar {
   background: var(--erp-navy);
@@ -1264,12 +1189,6 @@
   .span-2,
   .span-3 {
     grid-column: span 1;
-  }
-  .faculty-masthead .masthead-text-col {
-    display: none;
-  }
-  .faculty-masthead .masthead-mobile-name {
-    display: block;
   }
   .success-actions-row {
     flex-direction: column;

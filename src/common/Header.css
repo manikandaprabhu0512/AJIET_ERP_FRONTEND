@@ -252,7 +252,65 @@
 }
 
 /* User Profile with In-Place Hover Morphing */
+.header-profile-container {
+  position: relative;
+}
+
+.header-account-options {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 170px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(4, 45, 87, 0.16);
+}
+
+.header-account-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 5px;
+  background: white;
+  color: #b91c1c;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.header-account-options button:hover,
+.header-account-options button:focus-visible { background: #fef2f2; }
+.header-user-profile:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; }
+
+.header-logout-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  color: #0f172a;
+  background: #ffffff;
+  box-shadow: 0 16px 48px rgba(4, 45, 87, 0.25);
+}
+
+.header-logout-dialog::backdrop { background: rgba(2, 18, 38, 0.55); }
+.header-logout-content h2 { margin: 0; padding: 18px 24px; background: #042d57; color: white; font-size: 1.15rem; }
+.header-logout-content p { margin: 0; padding: 24px; font-size: 1rem; line-height: 1.5; }
+.header-logout-actions { display: flex; justify-content: flex-end; gap: 12px; padding: 0 24px 24px; }
+.header-logout-actions button { min-width: 90px; padding: 11px 18px; border: 1px solid #042d57; border-radius: 6px; background: #042d57; color: white; font: inherit; cursor: pointer; }
+.header-logout-actions button:last-child { background: white; color: #042d57; }
+.header-logout-actions button:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; }
+
 .header-user-profile {
+  border: none;
+  background: transparent;
+  font: inherit;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -292,8 +350,7 @@
 }
 
 .header-user-profile:hover .user-avatar-circle {
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+  box-shadow: 0 0 0 3px #dbeafe;
 }
 
 /* Icon Switching */
@@ -310,7 +367,7 @@
 }
 
 .header-user-profile:hover .icon-user {
-  display: none;
+  display: flex;
 }
 
 .header-user-profile:hover .icon-logout {
@@ -366,7 +423,7 @@
 }
 
 .header-user-profile:hover .text-default {
-  display: none;
+  display: block;
 }
 
 .header-user-profile:hover .text-hover {
@@ -374,7 +431,7 @@
 }
 
 .header-user-profile:hover .role-default {
-  display: none;
+  display: block;
 }
 
 .header-user-profile:hover .role-hover {

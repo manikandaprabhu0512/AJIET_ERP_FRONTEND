@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { CalendarDays, Clock } from "lucide-react";
+import ajietLogo from "../assets/ajiet-logo.png";
+import "./InstitutionalHeader.css";
+
+export default function InstitutionalHeader({ className = "" }) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const date = now.toLocaleDateString("en-GB");
+  const time = now.toLocaleTimeString("en-US", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true,
+  });
+
+  return (
+    <header className={`erp-masthead ${className}`.trim()}>
+      <div className="masthead-main-row">
+        <div className="masthead-logo-col">
+          <img src={ajietLogo} alt="AJIET Emblem" className="masthead-logo-img" />
+          <span className="masthead-mobile-name">AJIET</span>
+        </div>
+        <div className="masthead-text-col">
+          <h1 className="masthead-college-name">A. J. INSTITUTE OF ENGINEERING &amp; TECHNOLOGY</h1>
+          <p className="masthead-affiliations">
+            Affiliated to Visvesvaraya Technological University, Belagavi &bull; Approved by AICTE, New Delhi &bull; Recognized by Govt. of Karnataka
+          </p>
+          <p className="masthead-campus-address">
+            NH-66, Kottara Chowki, Mangaluru - 575006, Dakshina Kannada, Karnataka, India
+          </p>
+        </div>
+        <div className="masthead-status-col">
+          <div className="institutional-datetime">
+            <div className="institutional-datetime-badge" aria-label={`Date: ${date}`}>
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>{date}</span>
+            </div>
+            <div className="institutional-datetime-badge" aria-label={`Time: ${time}`}>
+              <Clock size={14} aria-hidden="true" />
+              <span>{time}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

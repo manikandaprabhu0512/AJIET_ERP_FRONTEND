@@ -1,3 +1,4 @@
+import Toast from "../common/Toast";
 import React, { useState, useEffect } from "react";
 import "./HodDashboard.css";
 import Header from "../common/Header";
@@ -1008,16 +1009,7 @@ export default function HodDashboard({
                   </div>
 
                   {curriculumStatus && (
-                    <div
-                      className={`erp-toast-banner ${curriculumStatus.type}`}
-                    >
-                      {curriculumStatus.type === "success" ? (
-                        <CheckCircle2 size={18} />
-                      ) : (
-                        <Clock size={18} />
-                      )}
-                      <span>{curriculumStatus.text}</span>
-                    </div>
+                    <Toast message={curriculumStatus.text} type={curriculumStatus.type} onClose={() => setCurriculumStatus(null)} />
                   )}
 
                   <form
@@ -1194,14 +1186,7 @@ export default function HodDashboard({
               )}
 
               {!isAddingSchema && curriculumStatus && (
-                <div className={`erp-toast-banner ${curriculumStatus.type}`}>
-                  {curriculumStatus.type === "success" ? (
-                    <CheckCircle2 size={18} />
-                  ) : (
-                    <Clock size={18} />
-                  )}
-                  <span>{curriculumStatus.text}</span>
-                </div>
+                <Toast message={curriculumStatus.text} type={curriculumStatus.type} onClose={() => setCurriculumStatus(null)} />
               )}
 
               <div className="erp-card-container curriculum-subjects-card">
@@ -1415,14 +1400,7 @@ export default function HodDashboard({
                 </div>
 
                 {saveStatus && (
-                  <div className={`erp-toast-banner ${saveStatus.type}`}>
-                    {saveStatus.type === "success" ? (
-                      <CheckCircle2 size={18} />
-                    ) : (
-                      <Clock size={18} />
-                    )}
-                    <span>{saveStatus.text}</span>
-                  </div>
+                  <Toast message={saveStatus.text} type={saveStatus.type} onClose={() => setSaveStatus(null)} />
                 )}
 
                 <form className="allotment-form" onSubmit={handleAddAllotment}>

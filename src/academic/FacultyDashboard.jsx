@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import "./FacultyDashboard.css";
 import Header from "../common/Header";
+import Toast from "../common/Toast";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import {
@@ -1166,7 +1167,7 @@ export default function FacultyDashboard({
 
   const showToast = (msg) => {
     setNotification(msg);
-    setTimeout(() => setNotification(""), 3500);
+
   };
 
   const handleSendMessage = async (event) => {
@@ -1902,27 +1903,7 @@ export default function FacultyDashboard({
 
       {/* Toast Notification */}
       {notification && (
-        <div
-          style={{
-            position: "fixed",
-            top: "70px",
-            right: "24px",
-            background: "var(--faculty-navy)",
-            color: "#ffffff",
-            padding: "10px 18px",
-            borderRadius: "6px",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            fontSize: "0.86rem",
-            fontWeight: "600",
-          }}
-        >
-          <Check size={16} style={{ color: "#4ade80" }} />
-          <span>{notification}</span>
-        </div>
+        <Toast message={notification} type="success" onClose={() => setNotification("")} />
       )}
 
       {/* 2. Fullscreen Docked Workspace */}
@@ -6565,13 +6546,7 @@ export default function FacultyDashboard({
                         </section>
 
                         {subjectFormStatus && (
-                          <div
-                            className={`subject-submit-status${subjectFormStatus.isError ? " is-error" : ""}`}
-                            role={subjectFormStatus.isError ? "alert" : "status"}
-                          >
-                            {!subjectFormStatus.isError && <CheckCircle2 size={16} />}
-                            {subjectFormStatus.message}
-                          </div>
+                          <Toast message={subjectFormStatus.message} type={subjectFormStatus.isError ? "error" : "success"} onClose={() => setSubjectFormStatus("")} />
                         )}
                         <div className="subject-form-actions">
                           <button
@@ -6739,13 +6714,7 @@ export default function FacultyDashboard({
                           </div>
                         </section>
                         {subjectFormStatus && (
-                          <div
-                            className={`subject-submit-status${subjectFormStatus.isError ? " is-error" : ""}`}
-                            role={subjectFormStatus.isError ? "alert" : "status"}
-                          >
-                            {!subjectFormStatus.isError && <CheckCircle2 size={16} />}
-                            {subjectFormStatus.message}
-                          </div>
+                          <Toast message={subjectFormStatus.message} type={subjectFormStatus.isError ? "error" : "success"} onClose={() => setSubjectFormStatus("")} />
                         )}
                         <div className="subject-form-actions">
                           <button

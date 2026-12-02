@@ -51,6 +51,34 @@
   align-items: left;
 }
 
+.footer-credits {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto;
+  text-align: center;
+  font-size: clamp(0.78rem, 0.85vw, 1.02rem);
+  line-height: 1.4;
+}
+
+.footer-copyright-text {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.footer-developer-text {
+  color: #a2a7af;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .footer-credits {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+}
+
 .footer-org {
   font-size: clamp(0.78rem, 0.85vw, 1.02rem);
   font-weight: 700;

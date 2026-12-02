@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import InstitutionalHeader from "../common/InstitutionalHeader";
+import Toast from "../common/Toast";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import "./StudentSignup.css";
-import ajietLogo from "../assets/ajiet-logo.png";
 import Footer from "../common/Footer";
 import RegistrationImageInput from "./RegistrationImageInput";
 import {
@@ -14,7 +15,6 @@ import {
   GraduationCap,
   ArrowLeft,
   ArrowRight,
-  Clock,
   User,
   Mail,
   Phone,
@@ -309,32 +309,6 @@ export default function StudentSignup({ onBackToLogin }) {
   const navigate = useNavigate();
   const goBack = onBackToLogin ?? (() => navigate("/login"));
 
-  // Live real-time clock
-  const [currentTime, setCurrentTime] = useState("");
-  const [currentDate, setCurrentDate] = useState("");
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const day = String(now.getDate()).padStart(2, "0");
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const year = now.getFullYear();
-      setCurrentDate(`${day}/${month}/${year}`);
-
-      let hours = now.getHours();
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      const seconds = String(now.getSeconds()).padStart(2, "0");
-      const ampm = hours >= 12 ? "PM" : "AM";
-      hours = hours % 12;
-      hours = hours ? hours : 12;
-      setCurrentTime(
-        `${String(hours).padStart(2, "0")}:${minutes}:${seconds} ${ampm}`,
-      );
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Form State
   const initialFormState = {
@@ -631,42 +605,9 @@ export default function StudentSignup({ onBackToLogin }) {
 
   return (
     <div className="signup-page-container">
+      {submitError && <Toast message={submitError} type="error" onClose={() => setSubmitError("")} />}
       {/* 1. Official Institutional Masthead Banner */}
-      <header className="erp-masthead">
-        <div className="masthead-main-row">
-          <div className="masthead-logo-col">
-            <img
-              src={ajietLogo}
-              alt="AJIET Emblem"
-              className="masthead-logo-img"
-            />
-            <span className="masthead-mobile-name">AJIET</span>
-          </div>
-
-          <div className="masthead-text-col">
-            <h1 className="masthead-college-name">
-              A. J. INSTITUTE OF ENGINEERING & TECHNOLOGY
-            </h1>
-            <p className="masthead-affiliations">
-              Affiliated to Visvesvaraya Technological University, Belagavi •
-              Approved by AICTE, New Delhi • Recognized by Govt. of Karnataka
-            </p>
-            <p className="masthead-campus-address">
-              NH-66, Kottara Chowki, Mangaluru - 575006, Dakshina Kannada,
-              Karnataka, India
-            </p>
-          </div>
-
-          <div className="masthead-status-col">
-            <div className="system-live-clock">
-              <Clock size={13} />
-              <span>
-                {currentDate} • {currentTime}
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
+      <InstitutionalHeader />
 
       {/* 2. Main Body Container */}
       <main className="signup-main-content">
@@ -1850,7 +1791,7 @@ export default function StudentSignup({ onBackToLogin }) {
 
               <section className="form-card-section" aria-labelledby="student-images-heading">
                 <h3 className="section-title" id="student-images-heading">Photo and signature</h3>
-                {submitError && <p className="field-err-msg" role="alert">{submitError}</p>}
+                
                 <div className="form-grid-3col">
                   <RegistrationImageInput id="student-profile-photo" label="Passport size profile photo" file={profilePhoto} onChange={setProfilePhoto} />
                   <RegistrationImageInput id="student-signature" label="Signature" file={signature} onChange={setSignature} />
@@ -2323,22 +2264,7 @@ export default function StudentSignup({ onBackToLogin }) {
                 </button>
               </div>
 
-              {submitError && (
-                <div
-                  style={{
-                    padding: "12px 18px",
-                    background: "#fef2f2",
-                    border: "1px solid #f87171",
-                    borderRadius: "8px",
-                    color: "#b91c1c",
-                    fontSize: "0.9rem",
-                    fontWeight: 600,
-                    marginBottom: "16px",
-                  }}
-                >
-                  ⚠️ {submitError}
-                </div>
-              )}
+              
 
               <div className="toolbar-right">
                 <button
