@@ -164,7 +164,7 @@
   gap: 10px;
   flex-shrink: 0;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* DateTime pill — shown when date/time props are passed (Student Portal) */
@@ -260,31 +260,47 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  min-width: 170px;
-  padding: 6px;
+  width: 264px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
   background: #ffffff;
   border: 1px solid #dbe4ef;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(4, 45, 87, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(20, 40, 75, 0.16);
+  overflow: hidden;
 }
+
+.header-account-chevron { flex-shrink: 0; color: #8292a9; transition: transform 180ms ease; }
+.header-account-chevron.is-open { transform: rotate(180deg); }
+.header-account-summary { display: flex; align-items: center; gap: 12px; padding: 18px; background: #f8faff; border-bottom: 1px solid #e8edf5; }
+.header-account-avatar { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: #e8efff; color: #315df5; }
+.header-account-identity { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.header-account-identity > span { font-size: 11px; color: #8493a9; }
+.header-account-identity strong { color: #172239; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.header-account-identity small { font-size: 12px; color: #74839a; overflow-wrap: anywhere; }
+.header-account-actions { padding: 7px; }
+.header-account-logout-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fff0f1; color: #dc3545; }
 
 .header-account-options button {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 12px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   background: white;
   color: #b91c1c;
   font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
   cursor: pointer;
   text-align: left;
 }
 
-.header-account-options button:hover,
-.header-account-options button:focus-visible { background: #fef2f2; }
+.header-account-options button:hover { background: #fff6f6; }
+.header-account-options button:focus-visible { outline: 2px solid #315df5; outline-offset: -2px; }
 .header-user-profile:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; }
 
 .header-logout-dialog {

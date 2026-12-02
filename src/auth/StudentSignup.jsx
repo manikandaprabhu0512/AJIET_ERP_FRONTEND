@@ -1,3 +1,5 @@
+import { phoneNumberError } from "../utils/phoneNumbers";
+import CountryCodeSelect from "../common/CountryCodeSelect";
 import InstitutionalHeader from "../common/InstitutionalHeader";
 import Toast from "../common/Toast";
 import React, { useState } from "react";
@@ -6,6 +8,7 @@ import { z } from "zod";
 import "./StudentSignup.css";
 import Footer from "../common/Footer";
 import RegistrationImageInput from "./RegistrationImageInput";
+import RegistrationImagePreview from "../common/RegistrationImagePreview";
 import {
   INDIAN_STATES_AND_DISTRICTS,
   ALL_INDIAN_STATES,
@@ -75,21 +78,6 @@ const ACADEMIC_YEARS = [
   "2028-29",
   "2029-30",
   "2030-31",
-];
-
-const COUNTRY_CODES = [
-  { code: "+91", label: "+91 (India)" },
-  { code: "+971", label: "+971 (UAE)" },
-  { code: "+966", label: "+966 (Saudi Arabia)" },
-  { code: "+968", label: "+968 (Oman)" },
-  { code: "+974", label: "+974 (Qatar)" },
-  { code: "+965", label: "+965 (Kuwait)" },
-  { code: "+1", label: "+1 (USA / Canada)" },
-  { code: "+44", label: "+44 (UK)" },
-  { code: "+65", label: "+65 (Singapore)" },
-  { code: "+60", label: "+60 (Malaysia)" },
-  { code: "+61", label: "+61 (Australia)" },
-  { code: "+977", label: "+977 (Nepal)" },
 ];
 
 const CATEGORIES = [
@@ -165,10 +153,7 @@ const studentSignupZodSchema = z.object({
     .string()
     .trim()
     .min(1, "Notice: Mandatory field. SSLC percentage is required.")
-    .refine(
-      (val) => PERCENTAGE_FORMAT.test(val),
-      PERCENTAGE_FORMAT_MESSAGE,
-    )
+    .refine((val) => PERCENTAGE_FORMAT.test(val), PERCENTAGE_FORMAT_MESSAGE)
     .refine((val) => {
       const num = parseFloat(val);
       return !isNaN(num) && num >= 0 && num <= 100;
@@ -263,7 +248,7 @@ const studentSignupZodSchema = z.object({
     .string()
     .trim()
     .min(1, "Notice: Mandatory field. Student mobile number is required.")
-    .regex(/^\d{10}$/, "Student mobile number must be strictly 10 digits."),
+    .regex(/^\d{6,15}$/, "Enter a phone number containing 6 to 15 digits."),
   state: z.string().min(1, "Notice: Mandatory field. State is required."),
   district: z.string().min(1, "Notice: Mandatory field. District is required."),
   city: z
@@ -289,13 +274,13 @@ const studentSignupZodSchema = z.object({
     .string()
     .trim()
     .min(1, "Notice: Mandatory field. Father's contact number is required.")
-    .regex(/^\d{10}$/, "Father's contact number must be strictly 10 digits."),
+    .regex(/^\d{6,15}$/, "Enter a phone number containing 6 to 15 digits."),
   motherMobile: z
     .string()
     .trim()
     .refine(
-      (val) => !val || /^\d{10}$/.test(val),
-      "Mother's contact number must be strictly 10 digits.",
+      (val) => !val || /^\d{6,15}$/.test(val),
+      "Enter a phone number containing 6 to 15 digits.",
     )
     .optional(),
 
@@ -308,7 +293,6 @@ const studentSignupZodSchema = z.object({
 export default function StudentSignup({ onBackToLogin }) {
   const navigate = useNavigate();
   const goBack = onBackToLogin ?? (() => navigate("/login"));
-
 
   // Form State
   const initialFormState = {
@@ -430,13 +414,23 @@ export default function StudentSignup({ onBackToLogin }) {
         errors.pgAddress =
           "Notice: Mandatory field. Accommodation address is required.";
       }
-      if (
-        !dataToValidate.pgContactNumber?.trim() ||
-        dataToValidate.pgContactNumber.length < 10
-      ) {
+      if (!dataToValidate.pgContactNumber?.trim()) {
         errors.pgContactNumber =
-          "Notice: Mandatory field. 10-digit owner contact number is required.";
+          "Notice: Mandatory field. Owner contact number is required.";
       }
+    }
+
+    for (const [field, countryField] of [
+      ["mobile", "mobileCountryCode"],
+      ["fatherMobile", "fatherMobileCountryCode"],
+      ["motherMobile", "motherMobileCountryCode"],
+      ["pgContactNumber", "pgContactCountryCode"],
+    ]) {
+      const error = phoneNumberError(
+        dataToValidate[field],
+        dataToValidate[countryField],
+      );
+      if (error) errors[field] = error;
     }
 
     return errors;
@@ -455,11 +449,13 @@ export default function StudentSignup({ onBackToLogin }) {
     let val = type === "checkbox" ? checked : value;
 
     if (name === "usn") {
-      // USN: Caps only, remove special chars, max 10 chars
+      // Store the complete USN while the field edits only its suffix.
       val = val
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, "")
-        .slice(0, 10);
+        .replace(/^4JK/, "")
+        .slice(0, 7);
+      val = val ? `4JK${val}` : "";
     } else if (name === "fullName") {
       // Full Name: Caps only
       val = val.toUpperCase();
@@ -475,8 +471,8 @@ export default function StudentSignup({ onBackToLogin }) {
       name === "motherMobile" ||
       name === "pgContactNumber"
     ) {
-      // Mobile contacts: Digits only, max 10 digits
-      val = val.replace(/\D/g, "").slice(0, 10);
+      // Phone lengths are checked against the selected calling code.
+      val = val.replace(/\D/g, "").slice(0, 15);
     } else if (name === "pincode") {
       // PIN Code: Digits only, max 6 digits
       val = val.replace(/\D/g, "").slice(0, 6);
@@ -488,9 +484,7 @@ export default function StudentSignup({ onBackToLogin }) {
       name === "pucTotalPercentage"
     ) {
       // Academic scores: numeric + decimal point only
-      val = val
-        .replace(/[^0-9.]/g, "")
-        .slice(0, name === "ugCgpa" ? 4 : 6);
+      val = val.replace(/[^0-9.]/g, "").slice(0, name === "ugCgpa" ? 4 : 6);
     }
 
     const updatedData = { ...formData, [name]: val };
@@ -567,8 +561,14 @@ export default function StudentSignup({ onBackToLogin }) {
     setSubmitError("");
 
     if (!profilePhoto || !signature) {
-      setSubmitError("Upload both your passport size profile photo and signature to continue.");
-      document.getElementById(!profilePhoto ? "student-profile-photo" : "student-signature")?.focus();
+      setSubmitError(
+        "Upload both your passport size profile photo and signature to continue.",
+      );
+      document
+        .getElementById(
+          !profilePhoto ? "student-profile-photo" : "student-signature",
+        )
+        ?.focus();
       return;
     }
 
@@ -605,7 +605,13 @@ export default function StudentSignup({ onBackToLogin }) {
 
   return (
     <div className="signup-page-container">
-      {submitError && <Toast message={submitError} type="error" onClose={() => setSubmitError("")} />}
+      {submitError && (
+        <Toast
+          message={submitError}
+          type="error"
+          onClose={() => setSubmitError("")}
+        />
+      )}
       {/* 1. Official Institutional Masthead Banner */}
       <InstitutionalHeader />
 
@@ -616,49 +622,48 @@ export default function StudentSignup({ onBackToLogin }) {
             {/* Page Title & Instructions Banner */}
             <div className="signup-intro-banner">
               <div className="signup-intro-titlebar">
-                <GraduationCap size={18} aria-hidden="true" />
-                <span>ONLINE STUDENT ADMISSIONS &amp; ENROLLMENT PORTAL</span>
+                <span>STUDENT ADMISSIONS &amp; ENROLLMENT PORTAL</span>
               </div>
               <div className="signup-intro-body">
-              <h2 className="intro-title">
-                New Student Enrollment & Account Registration
-              </h2>
-              <p className="intro-description">
-                Please provide accurate academic, personal, and communication
-                credentials. The details entered here will be verified against
-                your official VTU / KEA / Institute admission documents before
-                activating your permanent ERP profile.
-              </p>
-              <div className="intro-instructions-box">
-                <div className="instruction-item">
-                  <span className="step-num">1</span>
-                  <span>
-                    Fill all mandatory fields marked with an asterisk (
-                    <strong className="text-danger">*</strong>).
-                  </span>
+                <h2 className="intro-title">
+                  New Student Enrollment & Account Registration
+                </h2>
+                <p className="intro-description">
+                  Please provide accurate academic, personal, and communication
+                  credentials. The details entered here will be verified against
+                  your official VTU / KEA / Institute admission documents before
+                  activating your permanent ERP profile.
+                </p>
+                <div className="intro-instructions-box">
+                  <div className="instruction-item">
+                    <span className="step-num">1</span>
+                    <span>
+                      Fill all mandatory fields marked with an asterisk (
+                      <strong className="text-danger">*</strong>).
+                    </span>
+                  </div>
+                  <div className="instruction-item">
+                    <span className="step-num">2</span>
+                    <span>
+                      Ensure your student name strictly matches your 10th / SSLC
+                      Marks Card (capital letters only).
+                    </span>
+                  </div>
+                  <div className="instruction-item">
+                    <span className="step-num">3</span>
+                    <span>
+                      Already enrolled with active credentials?{" "}
+                      <button
+                        type="button"
+                        className="text-link-inline"
+                        onClick={goBack}
+                      >
+                        Click here to sign in
+                      </button>
+                      .
+                    </span>
+                  </div>
                 </div>
-                <div className="instruction-item">
-                  <span className="step-num">2</span>
-                  <span>
-                    Ensure your student name strictly matches your 10th / SSLC
-                    Marks Card (capital letters only).
-                  </span>
-                </div>
-                <div className="instruction-item">
-                  <span className="step-num">3</span>
-                  <span>
-                    Already enrolled with active credentials?{" "}
-                    <button
-                      type="button"
-                      className="text-link-inline"
-                      onClick={goBack}
-                    >
-                      Click here to sign in
-                    </button>
-                    .
-                  </span>
-                </div>
-              </div>
               </div>
             </div>
 
@@ -676,10 +681,6 @@ export default function StudentSignup({ onBackToLogin }) {
                     <h3 className="section-title">
                       Academic & Admission Details
                     </h3>
-                    <p className="section-subtitle">
-                      Program level, admission quota, university registration,
-                      and branch section
-                    </p>
                   </div>
                 </div>
 
@@ -727,27 +728,44 @@ export default function StudentSignup({ onBackToLogin }) {
 
                   {/* University Seat Number (USN) - REQUIRED & STRICT 4JK FORMAT */}
                   <div className="form-control-group">
-                    <label className="form-label">
+                    <label className="form-label" htmlFor="student-usn">
                       University Seat No. (USN){" "}
                       <span className="text-danger">*</span>
                     </label>
-                    <input
-                      type="text"
-                      name="usn"
-                      className={`form-input ${touched.usn && formErrors.usn ? "has-error" : ""}`}
-                      placeholder="e.g. 4JK26CS001"
-                      maxLength={10}
-                      value={formData.usn}
-                      onChange={handleInputChange}
-                      onBlur={() => handleBlur("usn")}
-                      required
-                    />
+                    <div className="student-usn-input-group">
+                      <span className="student-usn-prefix" aria-hidden="true">
+                        4JK
+                      </span>
+                      <input
+                        id="student-usn"
+                        type="text"
+                        name="usn"
+                        className={`form-input ${touched.usn && formErrors.usn ? "has-error" : ""}`}
+                        placeholder="e.g. 26CS001"
+                        maxLength={7}
+                        value={formData.usn.replace(/^4JK/, "")}
+                        aria-label="USN after fixed prefix 4JK"
+                        onChange={handleInputChange}
+                        onPaste={(event) => {
+                          const pasted = event.clipboardData
+                            .getData("text")
+                            .trim();
+                          if (/^4JK/i.test(pasted)) {
+                            event.preventDefault();
+                            handleInputChange({
+                              target: { name: "usn", value: pasted },
+                            });
+                          }
+                        }}
+                        onBlur={() => handleBlur("usn")}
+                        required
+                      />
+                    </div>
                     {touched.usn && formErrors.usn ? (
                       <span className="error-text">⚠️ {formErrors.usn}</span>
                     ) : (
                       <span className="form-hint">
-                        Strict format: 4JK + Year(2d) + Branch(2l) + Roll(3d) —
-                        CAPS ONLY
+                        Enter Year(2D) + Branch(2L) + Roll(3D).
                       </span>
                     )}
                   </div>
@@ -859,10 +877,6 @@ export default function StudentSignup({ onBackToLogin }) {
                     <h3 className="section-title">
                       Personal & Identity Details
                     </h3>
-                    <p className="section-subtitle">
-                      Candidate legal identity, medium of instruction,
-                      accommodation, and reservation
-                    </p>
                   </div>
                 </div>
 
@@ -1127,24 +1141,18 @@ export default function StudentSignup({ onBackToLogin }) {
                             <span className="text-danger">*</span>
                           </label>
                           <div className="phone-input-combo">
-                            <select
+                            <CountryCodeSelect
                               name="pgContactCountryCode"
-                              className="country-code-select"
                               value={formData.pgContactCountryCode}
                               onChange={handleInputChange}
-                            >
-                              {COUNTRY_CODES.map((c) => (
-                                <option key={c.code} value={c.code}>
-                                  {c.label}
-                                </option>
-                              ))}
-                            </select>
+                              label="pgContact country calling code"
+                            />
                             <input
                               type="tel"
                               name="pgContactNumber"
                               className={`form-input ${touched.pgContactNumber && formErrors.pgContactNumber ? "has-error" : ""}`}
-                              placeholder="10-digit number"
-                              maxLength={10}
+                              placeholder="Phone number"
+                              maxLength={15}
                               value={formData.pgContactNumber}
                               onChange={handleInputChange}
                               onBlur={() => handleBlur("pgContactNumber")}
@@ -1170,10 +1178,6 @@ export default function StudentSignup({ onBackToLogin }) {
                   <div className="section-badge-num">03</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Education Details</h3>
-                    <p className="section-subtitle">
-                      Prior secondary & higher secondary academic performance
-                      and scholarship registry
-                    </p>
                   </div>
                 </div>
 
@@ -1351,10 +1355,6 @@ export default function StudentSignup({ onBackToLogin }) {
                     <h3 className="section-title">
                       Contact & Residential Details
                     </h3>
-                    <p className="section-subtitle">
-                      Direct candidate contacts, geographic location, and
-                      domicile
-                    </p>
                   </div>
                 </div>
 
@@ -1392,18 +1392,12 @@ export default function StudentSignup({ onBackToLogin }) {
                       <span className="text-danger">*</span>
                     </label>
                     <div className="phone-input-combo">
-                      <select
+                      <CountryCodeSelect
                         name="mobileCountryCode"
-                        className="country-code-select"
                         value={formData.mobileCountryCode}
                         onChange={handleInputChange}
-                      >
-                        {COUNTRY_CODES.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
+                        label="mobile country calling code"
+                      />
                       <div className="input-with-icon">
                         <span className="field-icon">
                           <Phone size={16} />
@@ -1412,8 +1406,8 @@ export default function StudentSignup({ onBackToLogin }) {
                           type="tel"
                           name="mobile"
                           className={`form-input has-icon ${touched.mobile && formErrors.mobile ? "has-error" : ""}`}
-                          placeholder="10-digit number"
-                          maxLength={10}
+                          placeholder="Phone number"
+                          maxLength={15}
                           value={formData.mobile}
                           onChange={handleInputChange}
                           onBlur={() => handleBlur("mobile")}
@@ -1425,7 +1419,8 @@ export default function StudentSignup({ onBackToLogin }) {
                       <span className="error-text">⚠️ {formErrors.mobile}</span>
                     ) : (
                       <span className="form-hint">
-                        Numbers only (strictly 10 digits)
+                        Digits only; India: 10 digits. International lengths
+                        vary.
                       </span>
                     )}
                   </div>
@@ -1563,10 +1558,6 @@ export default function StudentSignup({ onBackToLogin }) {
                     <h3 className="section-title">
                       Parent & Guardian Information
                     </h3>
-                    <p className="section-subtitle">
-                      Father/Guardian details and Mother details for
-                      institutional communication
-                    </p>
                   </div>
                 </div>
 
@@ -1614,24 +1605,18 @@ export default function StudentSignup({ onBackToLogin }) {
                       <span className="text-danger">*</span>
                     </label>
                     <div className="phone-input-combo">
-                      <select
+                      <CountryCodeSelect
                         name="fatherMobileCountryCode"
-                        className="country-code-select"
                         value={formData.fatherMobileCountryCode}
                         onChange={handleInputChange}
-                      >
-                        {COUNTRY_CODES.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
+                        label="fatherMobile country calling code"
+                      />
                       <input
                         type="tel"
                         name="fatherMobile"
                         className={`form-input ${touched.fatherMobile && formErrors.fatherMobile ? "has-error" : ""}`}
-                        placeholder="10-digit number"
-                        maxLength={10}
+                        placeholder="Phone number"
+                        maxLength={15}
                         value={formData.fatherMobile}
                         onChange={handleInputChange}
                         onBlur={() => handleBlur("fatherMobile")}
@@ -1644,7 +1629,7 @@ export default function StudentSignup({ onBackToLogin }) {
                       </span>
                     ) : (
                       <span className="form-hint">
-                        Mandatory 10-digit phone number
+                        Required. India: 10 digits. International lengths vary.
                       </span>
                     )}
                   </div>
@@ -1681,24 +1666,18 @@ export default function StudentSignup({ onBackToLogin }) {
                       Mother's Contact Number
                     </label>
                     <div className="phone-input-combo">
-                      <select
+                      <CountryCodeSelect
                         name="motherMobileCountryCode"
-                        className="country-code-select"
                         value={formData.motherMobileCountryCode}
                         onChange={handleInputChange}
-                      >
-                        {COUNTRY_CODES.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
+                        label="motherMobile country calling code"
+                      />
                       <input
                         type="tel"
                         name="motherMobile"
                         className={`form-input ${touched.motherMobile && formErrors.motherMobile ? "has-error" : ""}`}
-                        placeholder="10-digit number"
-                        maxLength={10}
+                        placeholder="Phone number"
+                        maxLength={15}
                         value={formData.motherMobile}
                         onChange={handleInputChange}
                         onBlur={() => handleBlur("motherMobile")}
@@ -1721,9 +1700,6 @@ export default function StudentSignup({ onBackToLogin }) {
                     <h3 className="section-title">
                       Institutional Declaration & Undertaking
                     </h3>
-                    <p className="section-subtitle">
-                      Code of conduct and authenticity verification statement
-                    </p>
                   </div>
                 </div>
 
@@ -1789,40 +1765,64 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
               </section>
 
-              <section className="form-card-section" aria-labelledby="student-images-heading">
-                <h3 className="section-title" id="student-images-heading">Photo and signature</h3>
-                
-                <div className="form-grid-3col">
-                  <RegistrationImageInput id="student-profile-photo" label="Passport size profile photo" file={profilePhoto} onChange={setProfilePhoto} />
-                  <RegistrationImageInput id="student-signature" label="Signature" file={signature} onChange={setSignature} />
+              <section
+                className="form-card-section"
+                aria-labelledby="student-images-heading"
+              >
+                <div className="section-header-row">
+                  <div className="section-badge-num">07</div>
+                  <div className="section-header-text">
+                    <h3 className="section-title" id="student-images-heading">
+                      Photo and signature
+                    </h3>
+                  </div>
                 </div>
+
+                  <div className={`student-registration-images-layout${profilePhoto ? " has-photo-preview" : ""}${signature ? " has-signature-preview" : ""}`}>
+                    <div className="student-photo-upload">
+                      <RegistrationImageInput
+                        id="student-profile-photo"
+                        label="Passport size profile photo"
+                        file={profilePhoto}
+                        onChange={setProfilePhoto}
+                      />
+                    </div>
+                    <RegistrationImagePreview file={profilePhoto} label="Photo preview" className="student-photo-preview" />
+                    <RegistrationImagePreview file={signature} label="Signature preview" className="student-signature-preview" />
+                    <div className="student-signature-upload">
+                      <RegistrationImageInput
+                        id="student-signature"
+                        label="Signature"
+                        file={signature}
+                        onChange={setSignature}
+                      />
+                    </div>
+                  </div>
               </section>
 
               {/* Action Buttons Toolbar */}
               <div className="form-action-toolbar">
                 <div className="toolbar-left">
+                  <button type="submit" className="btn-primary-submit">
+                    <span>Review Registration Details</span>
+                  </button>
+                </div>
+
+                <div className="toolbar-right">
                   <button
                     type="button"
                     className="btn-secondary"
                     onClick={goBack}
                   >
-                    <ArrowLeft size={16} />
                     <span>Back to Login</span>
                   </button>
                   <button
                     type="button"
-                    className="btn-tertiary"
+                    className="btn-secondary"
                     onClick={handleReset}
                   >
                     <RotateCcw size={15} />
                     <span>Reset Form</span>
-                  </button>
-                </div>
-
-                <div className="toolbar-right">
-                  <button type="submit" className="btn-primary-submit">
-                    <BookOpen size={16} />
-                    <span>Review Registration Details</span>
                   </button>
                 </div>
               </div>
@@ -2236,14 +2236,22 @@ export default function StudentSignup({ onBackToLogin }) {
               <section className="form-card-section preview-card-section">
                 <h3 className="section-title">Photo and signature</h3>
                 <div className="preview-grid-2col">
-                  {profilePhoto && <div className="preview-field-cell">
-                    <span className="preview-field-label">Profile photo</span>
-                    <strong className="preview-field-val">{profilePhoto.name}</strong>
-                  </div>}
-                  {signature && <div className="preview-field-cell">
-                    <span className="preview-field-label">Signature</span>
-                    <strong className="preview-field-val">{signature.name}</strong>
-                  </div>}
+                  {profilePhoto && (
+                    <div className="preview-field-cell">
+                      <span className="preview-field-label">Profile photo</span>
+                      <strong className="preview-field-val">
+                        {profilePhoto.name}
+                      </strong>
+                    </div>
+                  )}
+                  {signature && (
+                    <div className="preview-field-cell">
+                      <span className="preview-field-label">Signature</span>
+                      <strong className="preview-field-val">
+                        {signature.name}
+                      </strong>
+                    </div>
+                  )}
                 </div>
               </section>
             )}
@@ -2264,8 +2272,6 @@ export default function StudentSignup({ onBackToLogin }) {
                 </button>
               </div>
 
-              
-
               <div className="toolbar-right">
                 <button
                   type="button"
@@ -2276,7 +2282,10 @@ export default function StudentSignup({ onBackToLogin }) {
                     setSubmitError("");
                     try {
                       // 1. Submit to MySQL Backend
-                      await registerStudentApi(formData, { profilePhoto, signature });
+                      await registerStudentApi(formData, {
+                        profilePhoto,
+                        signature,
+                      });
 
                       // 2. Keep local session for immediate seamless preview
                       sessionStorage.setItem(

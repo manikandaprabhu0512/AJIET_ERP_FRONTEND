@@ -1,11 +1,11 @@
+@import "./SignupShared.css";
+
 /* ====================================================
    AJIET ERP — OFFICIAL FACULTY REGISTRATION PORTAL
    Institutional Academic Onboarding Layout & Styles
    ==================================================== */
 
-@import "./RoleSelectionGateway.css";
-
-:root {
+.faculty-signup-container {
   --erp-navy: #042d57;
   --erp-navy-dark: #021a35;
   --erp-navy-light: #0d4b8a;
@@ -28,19 +28,21 @@
   display: flex;
   flex-direction: column;
   background-color: #f4f6fa;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
   color: var(--erp-text-main);
   box-sizing: border-box;
 }
 
 /* Subbar */
-.faculty-subbar {
+.faculty-signup-container .faculty-subbar {
   background: var(--erp-navy);
   color: #ffffff;
   padding: 8px 24px;
 }
 
-.subbar-content-row {
+.faculty-signup-container .subbar-content-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -48,7 +50,7 @@
   margin: 0 auto;
 }
 
-.subbar-title-wrap {
+.faculty-signup-container .subbar-title-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -58,7 +60,7 @@
   text-transform: uppercase;
 }
 
-.subbar-return-btn {
+.faculty-signup-container .subbar-return-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -73,13 +75,13 @@
   transition: all 0.15s ease;
 }
 
-.subbar-return-btn:hover {
+.faculty-signup-container .subbar-return-btn:hover {
   background: rgba(255, 255, 255, 0.25);
   border-color: #ffffff;
 }
 
 /* Main Content */
-.faculty-main-content {
+.faculty-signup-container .faculty-main-content {
   flex: 1;
   width: 100%;
   max-width: 1220px;
@@ -89,7 +91,7 @@
 }
 
 /* Progress Step Bar */
-.flow-step-bar {
+.faculty-signup-container .flow-step-bar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -101,14 +103,14 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
 }
 
-.step-bubble {
+.faculty-signup-container .step-bubble {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--erp-text-sub);
 }
 
-.bubble-num {
+.faculty-signup-container .bubble-num {
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -121,30 +123,30 @@
   color: var(--erp-text-muted);
 }
 
-.bubble-label {
+.faculty-signup-container .bubble-label {
   font-size: 0.85rem;
   font-weight: 600;
 }
 
-.step-bubble.active {
+.faculty-signup-container .step-bubble.active {
   color: var(--erp-navy);
 }
 
-.step-bubble.active .bubble-num {
+.faculty-signup-container .step-bubble.active .bubble-num {
   background: var(--erp-navy);
   color: #ffffff;
 }
 
-.step-bubble.completed {
+.faculty-signup-container .step-bubble.completed {
   color: var(--erp-navy-light);
 }
 
-.step-bubble.completed .bubble-num {
+.faculty-signup-container .step-bubble.completed .bubble-num {
   background: #e0effe;
   color: var(--erp-navy);
 }
 
-.step-connector {
+.faculty-signup-container .step-connector {
   flex: 1;
   max-width: 90px;
   height: 2px;
@@ -153,14 +155,14 @@
 }
 
 /* Form Wrapper */
-.signup-form-wrapper {
+.faculty-signup-container .signup-form-wrapper {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
 /* Intro Banner */
-.signup-intro-banner {
+.faculty-signup-container .signup-intro-banner {
   background: #ffffff;
   border: 1px solid var(--erp-border);
   border-left: 5px solid var(--erp-navy);
@@ -169,7 +171,7 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
 }
 
-.intro-badge {
+.faculty-signup-container .intro-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -183,21 +185,21 @@
   margin-bottom: 8px;
 }
 
-.intro-title {
+.faculty-signup-container .intro-title {
   font-size: 1.45rem;
-  font-weight: 800;
-  color: var(--erp-navy);
+  font-weight: 600;
+  color: #0369a1;
   margin: 0 0 6px 0;
 }
 
-.intro-description {
+.faculty-signup-container .intro-description {
   font-size: 0.9rem;
   color: var(--erp-text-muted);
   line-height: 1.5;
   margin: 0 0 14px 0;
 }
 
-.intro-instructions-box {
+.faculty-signup-container .intro-instructions-box {
   background: #f8fafc;
   border: 1px dashed var(--erp-border-dark);
   border-radius: 4px;
@@ -207,7 +209,7 @@
   gap: 8px;
 }
 
-.instruction-item {
+.faculty-signup-container .instruction-item {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -216,10 +218,10 @@
   line-height: 1.4;
 }
 
-.step-num {
+.faculty-signup-container .step-num {
   width: 18px;
   height: 18px;
-  background: var(--erp-navy);
+  background: #0369a1;
   color: #ffffff;
   border-radius: 50%;
   display: flex;
@@ -232,13 +234,13 @@
 }
 
 /* Actual Form & Sections */
-.faculty-actual-form {
+.faculty-signup-container .faculty-actual-form {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.form-card-section {
+.faculty-signup-container .form-card-section {
   background: #ffffff;
   border: 1px solid var(--erp-border);
   border-radius: 6px;
@@ -246,7 +248,7 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
 }
 
-.section-header-row {
+.faculty-signup-container .section-header-row {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -255,10 +257,10 @@
   border-bottom: 1px solid #f1f5f9;
 }
 
-.section-badge-num {
+.faculty-signup-container .section-badge-num {
   width: 32px;
   height: 32px;
-  background: var(--erp-navy);
+  background: #0369a1;
   color: #ffffff;
   border-radius: 4px;
   display: flex;
@@ -269,42 +271,42 @@
   flex-shrink: 0;
 }
 
-.section-title {
+.faculty-signup-container .section-title {
   font-size: 1.08rem;
-  font-weight: 700;
-  color: var(--erp-navy);
+  font-weight: 600;
+  color: #0369a1;
   margin: 0;
 }
 
-.section-subtitle {
+.faculty-signup-container .section-subtitle {
   font-size: 0.8rem;
   color: var(--erp-text-sub);
   margin: 2px 0 0 0;
 }
 
 /* Grid Layouts */
-.fields-grid-3,
-.form-grid-3col {
+.faculty-signup-container .fields-grid-3,
+.faculty-signup-container .form-grid-3col {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px 20px;
   align-items: start;
 }
 
-.span-2 {
+.faculty-signup-container .span-2 {
   grid-column: span 2;
 }
 
-.span-3 {
+.faculty-signup-container .span-3 {
   grid-column: span 3;
 }
 
-.title-col {
+.faculty-signup-container .title-col {
   max-width: 130px;
 }
 
 /* Educational Subheadings */
-.edu-subheading-divider {
+.faculty-signup-container .edu-subheading-divider {
   grid-column: span 3;
   display: flex;
   align-items: center;
@@ -317,11 +319,11 @@
   border-bottom: 1px solid #e2e8f0;
 }
 
-.edu-subheading-divider:first-of-type {
+.faculty-signup-container .edu-subheading-divider:first-of-type {
   margin-top: 0;
 }
 
-.edu-subheading-divider .sub-tag {
+.faculty-signup-container .edu-subheading-divider .sub-tag {
   font-size: 0.72rem;
   font-weight: 600;
   background: #e0effe;
@@ -330,12 +332,12 @@
   border-radius: 4px;
 }
 
-.edu-subheading-divider .sub-tag.req-tag {
+.faculty-signup-container .edu-subheading-divider .sub-tag.req-tag {
   background: #fef2f2;
   color: #b91c1c;
 }
 
-.form-field-group {
+.faculty-signup-container .form-field-group {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -345,13 +347,12 @@
 
 .faculty-signup-container .form-label,
 .faculty-signup-container .field-label,
-.form-label,
-.field-label {
+.faculty-signup-container .form-label,
+.faculty-signup-container .field-label {
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #334155;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  text-transform: capitalize;
   line-height: 1.35;
   min-height: 38px;
   display: block;
@@ -359,12 +360,12 @@
   box-sizing: border-box;
 }
 
-.form-label > span,
-.field-label > span {
+.faculty-signup-container .form-label > span,
+.faculty-signup-container .field-label > span {
   display: inline;
 }
 
-.text-danger {
+.faculty-signup-container .text-danger {
   color: var(--erp-error);
   font-weight: 700;
   margin-left: 3px;
@@ -372,22 +373,22 @@
   white-space: nowrap !important;
 }
 
-.field-label .req {
+.faculty-signup-container .field-label .req {
   color: var(--erp-error);
   font-weight: 700;
   margin-left: 2px;
 }
 
-.field-label .opt {
+.faculty-signup-container .field-label .opt {
   color: var(--erp-text-sub);
   font-size: 0.74rem;
   font-weight: 400;
   margin-left: 4px;
 }
 
-.form-input,
-.form-select,
-.form-textarea {
+.faculty-signup-container .form-input,
+.faculty-signup-container .form-select,
+.faculty-signup-container .form-textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 8px 12px;
@@ -397,49 +398,51 @@
   border: 1px solid var(--erp-border-dark);
   border-radius: 4px;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
   font-family: inherit;
 }
 
-.form-input,
-.form-select {
+.faculty-signup-container .form-input,
+.faculty-signup-container .form-select {
   height: 38px;
 }
 
-.form-input:focus,
-.form-select:focus,
-.form-textarea:focus {
+.faculty-signup-container .form-input:focus,
+.faculty-signup-container .form-select:focus,
+.faculty-signup-container .form-textarea:focus {
   border-color: var(--erp-navy-light);
   box-shadow: 0 0 0 3px rgba(13, 75, 138, 0.12);
 }
 
-.form-input.error,
-.form-select.error,
-.form-textarea.error {
+.faculty-signup-container .form-input.error,
+.faculty-signup-container .form-select.error,
+.faculty-signup-container .form-textarea.error {
   border-color: var(--erp-error);
   background: #fef2f2;
 }
 
-.field-subtext {
+.faculty-signup-container .field-subtext {
   font-size: 0.72rem;
   color: var(--erp-text-sub);
 }
 
-.field-err-msg {
+.faculty-signup-container .field-err-msg {
   font-size: 0.74rem;
   color: var(--erp-error);
   font-weight: 600;
   margin-top: 2px;
 }
 
-.phone-input-split {
+.faculty-signup-container .phone-input-split {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
 }
 
-.country-code-select {
+.faculty-signup-container .country-code-select {
   width: 130px;
   height: 38px;
   flex-shrink: 0;
@@ -453,7 +456,7 @@
 }
 
 /* Currency & Banking Inputs */
-.currency-input-wrap {
+.faculty-signup-container .currency-input-wrap {
   position: relative;
   display: flex;
   align-items: center;
@@ -462,7 +465,7 @@
   box-sizing: border-box;
 }
 
-.currency-prefix {
+.faculty-signup-container .currency-prefix {
   position: absolute;
   left: 11px;
   font-weight: 700;
@@ -472,15 +475,15 @@
   z-index: 1;
 }
 
-.currency-input-wrap .form-input {
-  height: 38px;
+.faculty-signup-container .currency-input-wrap .form-input {
+  height: 48px;
   padding-left: 28px;
   width: 100%;
   box-sizing: border-box;
 }
 
 /* Compact 38px File Upload Bar */
-.file-upload-bar {
+.faculty-signup-container .file-upload-bar {
   position: relative;
   display: flex;
   align-items: center;
@@ -497,12 +500,12 @@
   transition: all 0.15s ease;
 }
 
-.file-upload-bar:hover {
+.faculty-signup-container .file-upload-bar:hover {
   border-color: var(--erp-navy);
   background: #f0f7ff;
 }
 
-.file-upload-bar .upload-bar-left {
+.faculty-signup-container .file-upload-bar .upload-bar-left {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -514,7 +517,7 @@
   pointer-events: none;
 }
 
-.file-upload-bar .upload-bar-badge {
+.faculty-signup-container .file-upload-bar .upload-bar-badge {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--erp-navy);
@@ -526,20 +529,20 @@
   pointer-events: none;
 }
 
-.file-upload-bar .upload-bar-badge.attached {
+.faculty-signup-container .file-upload-bar .upload-bar-badge.attached {
   color: #15803d;
   background: #dcfce7;
 }
 
 /* Membership Checkbox Cards */
-.membership-checkboxes-grid {
+.faculty-signup-container .membership-checkboxes-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 14px 18px;
   margin-top: 4px;
 }
 
-.membership-check-card {
+.faculty-signup-container .membership-check-card {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -552,18 +555,18 @@
   box-sizing: border-box;
 }
 
-.membership-check-card:hover {
+.faculty-signup-container .membership-check-card:hover {
   border-color: var(--erp-navy-light);
   background: #f8fafc;
 }
 
-.membership-check-card.checked {
+.faculty-signup-container .membership-check-card.checked {
   border-color: var(--erp-navy-light);
   background: #eff6ff;
   box-shadow: 0 1px 4px rgba(13, 75, 138, 0.08);
 }
 
-.membership-checkbox {
+.faculty-signup-container .membership-checkbox {
   margin-top: 2px;
   width: 17px;
   height: 17px;
@@ -572,34 +575,34 @@
   flex-shrink: 0;
 }
 
-.membership-text-wrap {
+.faculty-signup-container .membership-text-wrap {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.membership-card-title {
+.faculty-signup-container .membership-card-title {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--erp-navy);
 }
 
-.membership-card-sub {
+.faculty-signup-container .membership-card-sub {
   font-size: 0.74rem;
   color: var(--erp-text-sub);
   line-height: 1.35;
 }
 
 /* Declaration Box */
-.declaration-box {
-  margin-top: 18px;
+.faculty-signup-container .declaration-box {
+  margin-top: 0;
   padding: 14px 18px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 4px;
 }
 
-.declaration-checkbox-label {
+.faculty-signup-container .declaration-checkbox-label {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -609,7 +612,7 @@
   line-height: 1.45;
 }
 
-.declaration-checkbox-label input {
+.faculty-signup-container .declaration-checkbox-label input {
   margin-top: 3px;
   width: 16px;
   height: 16px;
@@ -618,22 +621,22 @@
 }
 
 /* Actions Bottom */
-.form-actions-bottom {
+.faculty-signup-container .form-actions-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 14px 0;
 }
 
-.actions-right {
+.faculty-signup-container .actions-right {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.btn-primary,
-.btn-secondary,
-.btn-outline {
+.faculty-signup-container .btn-primary,
+.faculty-signup-container .btn-secondary,
+.faculty-signup-container .btn-outline {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -646,44 +649,44 @@
   border: 1px solid transparent;
 }
 
-.btn-primary {
+.faculty-signup-container .btn-primary {
   background: var(--erp-navy);
   color: #ffffff;
   border-color: var(--erp-navy-dark);
 }
 
-.btn-primary:hover:not(:disabled) {
+.faculty-signup-container .btn-primary:hover:not(:disabled) {
   background: var(--erp-navy-light);
 }
 
-.btn-primary:disabled {
+.faculty-signup-container .btn-primary:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }
 
-.btn-secondary {
+.faculty-signup-container .btn-secondary {
   background: #ffffff;
   color: var(--erp-text-main);
   border-color: var(--erp-border-dark);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.faculty-signup-container .btn-secondary:hover:not(:disabled) {
   background: #f8fafc;
   border-color: var(--erp-navy);
 }
 
-.btn-outline {
+.faculty-signup-container .btn-outline {
   background: transparent;
   color: var(--erp-text-muted);
   border-color: transparent;
 }
 
-.btn-outline:hover {
+.faculty-signup-container .btn-outline:hover {
   color: var(--erp-error);
 }
 
 /* Alert Box */
-.portal-alert-box.error {
+.faculty-signup-container .portal-alert-box.error {
   background: #fee2e2;
   color: #991b1b;
   border: 1px solid #f87171;
@@ -694,7 +697,7 @@
 }
 
 /* Step 2: Preview Sheet */
-.preview-sheet-card {
+.faculty-signup-container .preview-sheet-card {
   background: #ffffff;
   border: 1px solid var(--erp-border);
   border-radius: 6px;
@@ -702,7 +705,7 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-.preview-sheet-top {
+.faculty-signup-container .preview-sheet-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -711,31 +714,31 @@
   margin-bottom: 22px;
 }
 
-.sheet-logo-group {
+.faculty-signup-container .sheet-logo-group {
   display: flex;
   align-items: center;
   gap: 14px;
 }
 
-.sheet-logo-img {
+.faculty-signup-container .sheet-logo-img {
   width: 50px;
   height: auto;
 }
 
-.sheet-title {
+.faculty-signup-container .sheet-title {
   font-size: 1.15rem;
   font-weight: 800;
   color: var(--erp-navy);
   margin: 0;
 }
 
-.sheet-subtitle {
+.faculty-signup-container .sheet-subtitle {
   font-size: 0.82rem;
   color: var(--erp-text-muted);
   margin: 2px 0 0 0;
 }
 
-.sheet-meta-badge {
+.faculty-signup-container .sheet-meta-badge {
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
   padding: 5px 12px;
@@ -745,21 +748,21 @@
   color: var(--erp-navy);
 }
 
-.preview-sections-grid {
+.faculty-signup-container .preview-sections-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 20px;
   margin-bottom: 26px;
 }
 
-.preview-panel {
+.faculty-signup-container .preview-panel {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 16px 18px;
 }
 
-.preview-panel-header {
+.faculty-signup-container .preview-panel-header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -769,19 +772,19 @@
   margin-bottom: 12px;
 }
 
-.preview-panel-header h4 {
+.faculty-signup-container .preview-panel-header h4 {
   font-size: 0.94rem;
   font-weight: 700;
   margin: 0;
 }
 
-.preview-panel-content {
+.faculty-signup-container .preview-panel-content {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.preview-row {
+.faculty-signup-container .preview-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -789,25 +792,25 @@
   font-size: 0.83rem;
 }
 
-.p-label {
+.faculty-signup-container .p-label {
   color: var(--erp-text-muted);
   font-weight: 500;
   min-width: 120px;
 }
 
-.p-val {
+.faculty-signup-container .p-val {
   color: var(--erp-text-main);
   font-weight: 600;
   text-align: right;
   word-break: break-word;
 }
 
-.p-val.highlight {
+.faculty-signup-container .p-val.highlight {
   color: var(--erp-navy-light);
   font-weight: 800;
 }
 
-.preview-actions-row {
+.faculty-signup-container .preview-actions-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -816,7 +819,7 @@
 }
 
 /* Step 3: Success Screen */
-.success-dossier-card {
+.faculty-signup-container .success-dossier-card {
   background: #ffffff;
   border: 1px solid var(--erp-border);
   border-radius: 8px;
@@ -827,7 +830,7 @@
   margin: 20px auto;
 }
 
-.success-icon-wrap {
+.faculty-signup-container .success-icon-wrap {
   width: 80px;
   height: 80px;
   border-radius: 50%;
@@ -838,25 +841,25 @@
   margin: 0 auto 18px auto;
 }
 
-.success-check-icon {
+.faculty-signup-container .success-check-icon {
   color: var(--erp-success);
 }
 
-.success-title {
+.faculty-signup-container .success-title {
   font-size: 1.55rem;
   font-weight: 800;
   color: var(--erp-navy);
   margin: 0 0 8px 0;
 }
 
-.success-desc {
+.faculty-signup-container .success-desc {
   font-size: 0.92rem;
   color: var(--erp-text-muted);
   line-height: 1.5;
   margin: 0 0 24px 0;
 }
 
-.success-badge-card {
+.faculty-signup-container .success-badge-card {
   background: #f8fafc;
   border: 1px solid #cbd5e1;
   border-left: 5px solid var(--erp-navy);
@@ -866,7 +869,7 @@
   margin-bottom: 28px;
 }
 
-.badge-header {
+.faculty-signup-container .badge-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -875,14 +878,14 @@
   margin-bottom: 14px;
 }
 
-.badge-inst-title {
+.faculty-signup-container .badge-inst-title {
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.4px;
   color: var(--erp-navy);
 }
 
-.badge-status-pill {
+.faculty-signup-container .badge-status-pill {
   background: #dcfce7;
   color: #166534;
   font-size: 0.72rem;
@@ -891,35 +894,35 @@
   border-radius: 12px;
 }
 
-.badge-body {
+.faculty-signup-container .badge-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.badge-field {
+.faculty-signup-container .badge-field {
   display: flex;
   justify-content: space-between;
   font-size: 0.85rem;
   gap: 12px;
 }
 
-.b-label {
+.faculty-signup-container .b-label {
   color: var(--erp-text-muted);
 }
 
-.b-id {
+.faculty-signup-container .b-id {
   color: var(--erp-navy);
   font-size: 1.05rem;
   letter-spacing: 0.5px;
 }
 
-.b-val {
+.faculty-signup-container .b-val {
   color: var(--erp-text-main);
   font-weight: 600;
 }
 
-.success-actions-row {
+.faculty-signup-container .success-actions-row {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -927,7 +930,7 @@
 }
 
 /* File Upload & Attachment Elements */
-.file-upload-card {
+.faculty-signup-container .file-upload-card {
   position: relative;
   border: 2px dashed var(--erp-border);
   border-radius: 6px;
@@ -944,12 +947,12 @@
   transition: all 0.2s ease-in-out;
 }
 
-.file-upload-card:hover {
+.faculty-signup-container .file-upload-card:hover {
   border-color: var(--erp-navy-light);
   background: #f0f7ff;
 }
 
-.file-hidden-input {
+.faculty-signup-container .file-hidden-input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -959,7 +962,7 @@
   z-index: 2;
 }
 
-.upload-icon-circle {
+.faculty-signup-container .upload-icon-circle {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -970,18 +973,18 @@
   color: var(--erp-navy);
 }
 
-.upload-text-prompt {
+.faculty-signup-container .upload-text-prompt {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--erp-navy);
 }
 
-.upload-format-hint {
+.faculty-signup-container .upload-format-hint {
   font-size: 0.72rem;
   color: var(--erp-text-sub);
 }
 
-.upload-preview-row {
+.faculty-signup-container .upload-preview-row {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -990,7 +993,7 @@
   z-index: 1;
 }
 
-.upload-preview-thumb {
+.faculty-signup-container .upload-preview-thumb {
   width: 60px;
   height: 60px;
   object-fit: cover;
@@ -999,13 +1002,13 @@
   background: #ffffff;
 }
 
-.upload-preview-meta {
+.faculty-signup-container .upload-preview-meta {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.file-selected-badge {
+.faculty-signup-container .file-selected-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1017,13 +1020,13 @@
   border-radius: 4px;
 }
 
-.upload-change-text {
+.faculty-signup-container .upload-change-text {
   font-size: 0.75rem;
   color: var(--erp-blue-action);
   text-decoration: underline;
 }
 
-.preview-attachments-row {
+.faculty-signup-container .preview-attachments-row {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
@@ -1032,19 +1035,19 @@
   border-top: 1px dashed #cbd5e1;
 }
 
-.preview-media-item {
+.faculty-signup-container .preview-media-item {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.media-label {
+.faculty-signup-container .media-label {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--erp-text-muted);
 }
 
-.media-thumb-preview {
+.faculty-signup-container .media-thumb-preview {
   width: 72px;
   height: 72px;
   object-fit: cover;
@@ -1055,17 +1058,18 @@
 
 /* Responsive */
 .faculty-signup-container > .faculty-registration-masthead {
-  position: sticky;
+  position: fixed;
   top: 0;
   z-index: 20;
 }
 
 .faculty-signup-container .faculty-main-content {
-  max-width: 1240px;
-  padding: 24px 24px 60px;
+  width: var(--institutional-content-width, 95%);
+  max-width: none;
+  padding: 24px 0 60px;
 }
 
-.faculty-registration-actions {
+.faculty-signup-container .faculty-registration-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1078,17 +1082,27 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.faculty-registration-secondary-actions {
+.faculty-signup-container .faculty-registration-secondary-actions {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
 @media (max-width: 720px) {
-  .faculty-registration-actions { flex-direction: column-reverse; align-items: stretch; padding: 14px 20px; }
-  .faculty-registration-secondary-actions { width: 100%; }
-  .faculty-registration-secondary-actions button { flex: 1; }
-  .faculty-registration-actions button { justify-content: center; }
+  .faculty-signup-container .faculty-registration-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    padding: 14px 20px;
+  }
+  .faculty-signup-container .faculty-registration-secondary-actions {
+    width: 100%;
+  }
+  .faculty-signup-container .faculty-registration-secondary-actions button {
+    flex: 1;
+  }
+  .faculty-signup-container .faculty-registration-actions button {
+    justify-content: center;
+  }
 }
 
 .faculty-signup-container .signup-intro-banner {
@@ -1098,9 +1112,11 @@
   overflow: hidden;
 }
 
-.faculty-signup-container .faculty-enrollment-intro { padding: 0; }
+.faculty-signup-container .faculty-enrollment-intro {
+  padding: 0;
+}
 
-.faculty-intro-titlebar {
+.faculty-signup-container .faculty-intro-titlebar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1114,11 +1130,23 @@
   text-align: center;
 }
 
-.faculty-intro-titlebar svg { flex-shrink: 0; }
-.faculty-intro-body { padding: 24px clamp(16px, 3vw, 28px); }
-.faculty-intro-body > button { margin-top: 16px; }
-.faculty-signup-container .signup-form-wrapper { gap: 22px; }
-.faculty-signup-container .faculty-actual-form { display: flex; flex-direction: column; gap: 28px; }
+.faculty-signup-container .faculty-intro-titlebar svg {
+  flex-shrink: 0;
+}
+.faculty-signup-container .faculty-intro-body {
+  padding: 24px clamp(16px, 3vw, 28px);
+}
+.faculty-signup-container .faculty-intro-body > button {
+  margin-top: 16px;
+}
+.faculty-signup-container .signup-form-wrapper {
+  gap: 22px;
+}
+.faculty-signup-container .faculty-actual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
 .faculty-signup-container .form-card-section {
   padding: 24px 28px;
   border: 1px solid var(--erp-border);
@@ -1145,53 +1173,80 @@
   max-width: 100%;
 }
 .faculty-signup-container .file-upload-bar,
-.faculty-signup-container .registration-image-upload-bar { min-height: 48px; }
+.faculty-signup-container .registration-image-upload-bar {
+  min-height: 48px;
+}
 .faculty-signup-container .fields-grid-3,
 .faculty-signup-container .form-grid-3col {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px 20px;
 }
-.faculty-signup-container .span-2 { grid-column: span 2; }
+.faculty-signup-container .span-2 {
+  grid-column: span 2;
+}
 .faculty-signup-container .span-3,
-.faculty-signup-container .edu-subheading-divider { grid-column: 1 / -1; }
+.faculty-signup-container .edu-subheading-divider {
+  grid-column: 1 / -1;
+}
 .faculty-signup-container .form-field-group,
-.faculty-signup-container .section-header-text { min-width: 0; }
-.faculty-signup-container .title-col { max-width: none; }
-.faculty-signup-container .phone-input-split > .form-input { flex: 1; min-width: 0; }
-.faculty-signup-container .intro-title { font-size: 1.55rem; }
-.faculty-signup-container .intro-description { font-size: 0.92rem; line-height: 1.5; }
+.faculty-signup-container .section-header-text {
+  min-width: 0;
+}
+.faculty-signup-container .title-col {
+  max-width: none;
+}
+.faculty-signup-container .phone-input-split > .form-input {
+  flex: 1;
+  min-width: 0;
+}
+.faculty-signup-container .intro-title {
+  font-size: 1.55rem;
+}
+.faculty-signup-container .intro-description {
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
 
 @media (max-width: 960px) {
   .faculty-signup-container .fields-grid-3,
-  .faculty-signup-container .form-grid-3col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .faculty-signup-container .form-grid-3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
   .faculty-signup-container .faculty-main-content {
+    width: 100%;
     padding: 24px 12px calc(112px + env(safe-area-inset-bottom, 0px));
   }
   .faculty-signup-container .fields-grid-3,
-  .faculty-signup-container .form-grid-3col { grid-template-columns: minmax(0, 1fr); }
+  .faculty-signup-container .form-grid-3col {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .faculty-signup-container .span-2,
-  .faculty-signup-container .span-3 { grid-column: 1 / -1; }
-  .faculty-signup-container .form-card-section { padding: 18px 16px; }
-  .faculty-signup-container .intro-title { font-size: 1.3rem; }
-  .faculty-signup-container .form-action-toolbar { flex-direction: column; align-items: stretch; gap: 12px; }
+  .faculty-signup-container .span-3 {
+    grid-column: 1 / -1;
+  }
+  .faculty-signup-container .form-card-section {
+    padding: 18px 16px;
+  }
+  .faculty-signup-container .intro-title {
+    font-size: 1.3rem;
+  }
+  .faculty-signup-container .form-action-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
 }
 
 @media (max-width: 900px) {
-  .fields-grid-3,
-  .preview-sections-grid,
-  .membership-checkboxes-grid {
+  .faculty-signup-container .preview-sections-grid,
+  .faculty-signup-container .membership-checkboxes-grid {
     grid-template-columns: 1fr;
   }
-  .span-2,
-  .span-3 {
-    grid-column: span 1;
-  }
-  .success-actions-row {
+  .faculty-signup-container .success-actions-row {
     flex-direction: column;
   }
 }
-

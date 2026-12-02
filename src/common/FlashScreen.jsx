@@ -1,33 +1,74 @@
-import React, { useEffect, useState } from 'react';
-import './FlashScreen.css';
-import ajietLogo from '../assets/ajiet-logo.png';
+import React, { useEffect, useRef, useState } from "react";
+import "./FlashScreen.css";
+import ajietLogo from "../assets/ajiet-logo.png";
 
 /**
  * FlashScreen - Animated loading screen before entering Dashboard
  * @param {function} onComplete - Callback invoked when animation finishes
  */
-export default function FlashScreen({ onComplete = () => {} }) {
+export default function FlashScreen({
+  currentUser = null,
+  onComplete = () => {},
+}) {
   const [progress, setProgress] = useState(15);
-  const [statusText, setStatusText] = useState('Verifying administrator credentials...');
+  const completionRef = useRef(onComplete);
+  useEffect(() => {
+    completionRef.current = onComplete;
+  }, [onComplete]);
+
+  const roleLabels = {
+    student: "student",
+    faculty: "faculty",
+    hod: "HOD",
+    mentor: "mentor",
+    class_advisor: "class advisor",
+    class_adviser: "class advisor",
+    admin: "administrator",
+    administrator: "administrator",
+  };
+  const roleKey = String(currentUser?.role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  const role =
+    roleLabels[roleKey] ||
+    String(currentUser?.subRole || currentUser?.role || "user")
+      .replace(/_/g, " ")
+      .toLowerCase();
+  const name = String(
+    currentUser?.name || currentUser?.fullName || currentUser?.username || "",
+  ).trim();
+  const title = String(currentUser?.title || "").trim();
+  const displayName =
+    title && name && !/^(?:prof|dr|mr|mrs|ms)\.?\s/i.test(name)
+      ? `${title} ${name}`
+      : name;
+  const statusText =
+    progress === 15
+      ? `Verifying ${role} credentials...`
+      : progress === 45
+        ? "Loading institute modules and security policies..."
+        : progress === 85
+          ? "Initializing AJIET ERP Workspace..."
+          : displayName
+            ? `Welcome, ${displayName}!`
+            : "Welcome!";
 
   useEffect(() => {
     const timer1 = setTimeout(() => {
       setProgress(45);
-      setStatusText('Loading institute modules and security policies...');
     }, 500);
 
     const timer2 = setTimeout(() => {
       setProgress(85);
-      setStatusText('Initializing AJIET ERP Workspace...');
     }, 1100);
 
     const timer3 = setTimeout(() => {
       setProgress(100);
-      setStatusText('Welcome, Administrator!');
     }, 1700);
 
     const timer4 = setTimeout(() => {
-      onComplete();
+      completionRef.current();
     }, 2200);
 
     return () => {
@@ -36,7 +77,7 @@ export default function FlashScreen({ onComplete = () => {} }) {
       clearTimeout(timer3);
       clearTimeout(timer4);
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <div className="flash-screen-container">

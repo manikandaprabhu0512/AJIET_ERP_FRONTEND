@@ -125,7 +125,7 @@ export default function LoginPortal({
   // Quick autofill helper for the current role
   const handleFillDemo = () => {
     const example =
-      selectedRole.exampleId || (isStudent ? "4JK26AB123" : "ABCDE12345");
+      selectedRole.exampleId || (isStudent ? "4JK26AB123" : isFaculty ? "EC0001" : "ABCDE12345");
     setUsername(example);
     setPassword(example);
     setErrorMessage("");
@@ -395,7 +395,7 @@ export default function LoginPortal({
                   placeholder={
                     isStudent
                       ? "e.g. 4JK26AB123"
-                      : `e.g. ${selectedRole.exampleId || "ABCDE12345"}`
+                      : `e.g. ${selectedRole.exampleId || (isFaculty ? "EC0001" : "ABCDE12345")}`
                   }
                   maxLength={10}
                   value={username}
@@ -407,7 +407,9 @@ export default function LoginPortal({
               <span className="field-hint">
                 {isStudent
                   ? "Strictly 10-characters (4JK + Year + Branch + Roll)"
-                  : "10-character institutional Staff Identifier"}
+                  : isFaculty
+                    ? "2 department letters + 4 digits (e.g. EC0001)"
+                    : "10-character institutional Staff Identifier"}
               </span>
             </div>
 

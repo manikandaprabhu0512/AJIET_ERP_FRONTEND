@@ -11,8 +11,6 @@ import {
 } from "lucide-react";
 
 export default function RoleSelectionGateway({ onSelectRole }) {
-
-
   // Direct Handlers to Navigate to Respective Login Portals
   const handleStudentSelect = () => {
     onSelectRole({
@@ -30,7 +28,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
       subRole: "Faculty",
       title: "Faculty Login",
       identifierType: "Staff ID",
-      exampleId: "ABCDE12345",
+      exampleId: "EC0001",
     });
   };
 
@@ -77,9 +75,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
             </div>
             <div className="btn-text-content">
               <span className="btn-primary-title">Student</span>
-              <span className="btn-action-line">
-                Portal <ArrowRight size={18} className="btn-arrow" />
-              </span>
+              <span className="btn-action-line">Portal</span>
             </div>
           </button>
 
@@ -94,9 +90,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
             </div>
             <div className="btn-text-content">
               <span className="btn-primary-title">Faculty</span>
-              <span className="btn-action-line">
-                Portal <ArrowRight size={18} className="btn-arrow" />
-              </span>
+              <span className="btn-action-line">Portal</span>
             </div>
           </button>
 
@@ -111,9 +105,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
             </div>
             <div className="btn-text-content">
               <span className="btn-primary-title">Department</span>
-              <span className="btn-action-line">
-                Portal <ArrowRight size={18} className="btn-arrow" />
-              </span>
+              <span className="btn-action-line">Portal</span>
             </div>
           </button>
 
@@ -128,9 +120,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
             </div>
             <div className="btn-text-content">
               <span className="btn-primary-title">Institutional</span>
-              <span className="btn-action-line">
-                Portal <ArrowRight size={18} className="btn-arrow" />
-              </span>
+              <span className="btn-action-line">Portal</span>
             </div>
           </button>
         </div>

@@ -1,0 +1,8 @@
+Country calling codes data source: https://github.com/mledoze/countries
+Original dataset: https://raw.githubusercontent.com/mledoze/countries/master/countries.json
+Retrieved: 2026-12-02
+License: Open Database License (ODbL) 1.0; see countryCallingCodes.LICENSE.txt.
+This derived list retains country name, ISO alpha-2 code and calling code.
+For countries with multiple regional dialing suffixes, the shared root is used.
+Flag image URLs point to https://flagcdn.com and are not part of the source dataset.
+Entries without calling codes are shown but cannot be selected for telephone numbers.
