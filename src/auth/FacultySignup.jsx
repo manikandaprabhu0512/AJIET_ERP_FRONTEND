@@ -1,3 +1,5 @@
+import { phoneNumberError } from "../utils/phoneNumbers";
+import CountryCodeSelect from "../common/CountryCodeSelect";
 import InstitutionalHeader from "../common/InstitutionalHeader";
 import Toast from "../common/Toast";
 import React, { useState, useEffect } from "react";
@@ -167,15 +169,6 @@ const RELIGIONS = [
   "Other",
 ];
 
-const COUNTRY_CODES = [
-  { code: "+91", label: "+91 (India)" },
-  { code: "+1", label: "+1 (USA / Canada)" },
-  { code: "+44", label: "+44 (UK)" },
-  { code: "+971", label: "+971 (UAE)" },
-  { code: "+966", label: "+966 (Saudi Arabia)" },
-  { code: "+65", label: "+65 (Singapore)" },
-  { code: "+61", label: "+61 (Australia)" },
-];
 
 const POPULAR_BANKS = [
   "Canara Bank",
@@ -213,8 +206,8 @@ const facultySignupZodSchema = z
       .trim()
       .min(1, "Faculty Institution ID is required.")
       .regex(
-        /^[A-Z0-9]{10}$/,
-        "Faculty Institution ID must be exactly 10 alphanumeric characters (e.g. ABCDE12345).",
+        /^[A-Z]{2}\d{4}$/,
+        "Faculty ID must contain 2 department letters followed by 4 digits (e.g. EC0001 or CS0001).",
       ),
     vtuId: z
       .string()
@@ -319,7 +312,7 @@ const facultySignupZodSchema = z
       .string()
       .trim()
       .min(1, "Mobile number is required.")
-      .regex(/^\d{10}$/, "Mobile number must be strictly 10 digits."),
+      .regex(/^\d{6,15}$/, "Enter a phone number containing 6 to 15 digits."),
     email: z
       .string()
       .trim()
@@ -394,7 +387,7 @@ export default function FacultySignup({ onBackToLogin }) {
             subRole: "Faculty",
             title: "Faculty Portal Login",
             identifierType: "Staff ID",
-            exampleId: "ABCDE12345",
+            exampleId: "EC0001",
           },
         },
       });
@@ -515,8 +508,8 @@ export default function FacultySignup({ onBackToLogin }) {
   const handleBlur = (field) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
     const result = facultySignupZodSchema.safeParse(formData);
+    const errMap = {};
     if (!result.success) {
-      const errMap = {};
       result.error.issues.forEach((issue) => {
         const fieldName = issue.path[0];
         if (fieldName) {
@@ -548,17 +541,18 @@ export default function FacultySignup({ onBackToLogin }) {
 
   const validateAll = () => {
     const result = facultySignupZodSchema.safeParse(formData);
+    const errMap = {};
     if (!result.success) {
-      const errMap = {};
       result.error.issues.forEach((issue) => {
         const fieldName = issue.path[0];
         if (fieldName) {
           errMap[fieldName] = issue.message;
         }
       });
-      return errMap;
     }
-    return {};
+    const phoneError = phoneNumberError(formData.mobile, formData.mobileCountryCode);
+    if (phoneError) errMap.mobile = phoneError;
+    return errMap;
   };
 
   const handleFormSubmit = (e) => {
@@ -898,8 +892,8 @@ export default function FacultySignup({ onBackToLogin }) {
                       className={`form-input ${
                         touched.facultyId && formErrors.facultyId ? "error" : ""
                       }`}
-                      placeholder="e.g. ABCDE12345"
-                      maxLength={10}
+                      placeholder="e.g. EC0001 or CS0001"
+                      maxLength={6}
                       value={formData.facultyId}
                       onChange={(e) =>
                         handleFieldChange("facultyId", e.target.value.toUpperCase())
@@ -907,7 +901,7 @@ export default function FacultySignup({ onBackToLogin }) {
                       onBlur={() => handleBlur("facultyId")}
                     />
                     <span className="field-subtext">
-                      10-character Institutional ID (Used for Login)
+                      2 department letters + 4 digits (Used for Login)
                     </span>
                     {touched.facultyId && formErrors.facultyId && (
                       <span className="field-err-msg">{formErrors.facultyId}</span>
@@ -1602,26 +1596,14 @@ export default function FacultySignup({ onBackToLogin }) {
                       Mobile Number <span className="text-danger">*</span>
                     </label>
                     <div className="phone-input-split">
-                      <select
-                        className="country-code-select"
-                        value={formData.mobileCountryCode}
-                        onChange={(e) =>
-                          handleFieldChange("mobileCountryCode", e.target.value)
-                        }
-                      >
-                        {COUNTRY_CODES.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
+                      <CountryCodeSelect name="mobileCountryCode" value={formData.mobileCountryCode} onChange={(event) => handleFieldChange("mobileCountryCode", event.target.value)} label="Faculty mobile country calling code" />
                       <input
                         type="text"
                         className={`form-input ${
                           touched.mobile && formErrors.mobile ? "error" : ""
                         }`}
-                        placeholder="9876543210"
-                        maxLength={10}
+                        placeholder="Phone number"
+                        maxLength={15}
                         value={formData.mobile}
                         onChange={(e) =>
                           handleFieldChange(

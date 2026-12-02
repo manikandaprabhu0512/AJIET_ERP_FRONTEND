@@ -1,0 +1,39 @@
+.faculty-profile-document {
+  width: 100%;
+  padding: 28px 34px 18px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e0e7f1;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(25, 47, 89, 0.05);
+  color: #0f172a;
+}
+.faculty-profile-document .faculty-record-header { padding-bottom: 20px; text-align: center; border-bottom: 1px solid #e0e7f1; }
+.faculty-profile-document .faculty-record-header h2 { margin: 6px 0 3px; color: #042d57; font-size: 1.65rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.faculty-profile-document .faculty-record-header p { margin: 0; color: #475569; font-size: 0.92rem; }
+.faculty-profile-document .faculty-record-header .faculty-record-number { margin: 7px 0; color: #315df5; font: 700 0.92rem/1.4 Consolas, monospace; }
+.faculty-profile-document .faculty-record-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; padding: 12px 0; border-bottom: 1px solid #e0e7f1; color: #475569; font-size: 0.8rem; font-weight: 600; }
+.faculty-profile-document .faculty-record-summary > span { min-width: 0; overflow-wrap: anywhere; }
+.faculty-profile-document .faculty-record-summary > span + span::before { content: "\2022"; margin-right: 20px; color: #315df5; }
+.faculty-profile-document .faculty-record-section { padding: 17px 0 14px; border-bottom: 1px solid #e0e7f1; }
+.faculty-profile-document .faculty-record-section:last-child { border-bottom: 0; }
+.faculty-profile-document .faculty-record-section h3 { margin: 0 0 8px; color: #042d57; font-size: 0.96rem; font-weight: 800; }
+.faculty-profile-document .faculty-record-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 22px; margin: 0; }
+.faculty-profile-document .faculty-record-field { min-width: 0; padding: 8px 0; }
+.faculty-profile-document .faculty-record-field dt { margin-bottom: 3px; color: #64748b; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.45px; text-transform: uppercase; }
+.faculty-profile-document .faculty-record-field dd { margin: 0; font-size: 0.86rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
+.faculty-profile-document a { color: #315df5; text-decoration: none; }
+.faculty-profile-document a:hover { text-decoration: underline; }
+.faculty-profile-document .faculty-record-field img { max-width: 100%; max-height: 160px; object-fit: contain; border-radius: 6px; }
+.faculty-profile-document .faculty-record-education + .faculty-record-education { margin-top: 14px; }
+.faculty-profile-document .faculty-record-education h4 { margin: 12px 0 4px; color: #475569; font-size: 0.85rem; font-weight: 700; }
+@media (max-width: 1024px) {
+  .faculty-profile-document .faculty-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .faculty-profile-document { padding: 22px 18px 14px; }
+  .faculty-profile-document .faculty-record-header h2 { font-size: 1.4rem; }
+  .faculty-profile-document .faculty-record-fields { grid-template-columns: minmax(0, 1fr); }
+  .faculty-profile-document .faculty-record-summary { gap: 6px 12px; }
+  .faculty-profile-document .faculty-record-summary > span + span::before { margin-right: 12px; }
+}

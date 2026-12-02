@@ -41,6 +41,7 @@ function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showFlash, setShowFlash] = useState(false);
+  const [flashUser, setFlashUser] = useState(null);
 
   // If already authenticated with JWT / cookie session, redirect to /dashboard
   const session = getStoredSession();
@@ -59,6 +60,7 @@ function LoginPage() {
 
   const handleLoginSuccess = (user) => {
     saveSession(user, user.token);
+    setFlashUser(user);
     setShowFlash(true);
   };
 
@@ -67,7 +69,7 @@ function LoginPage() {
   };
 
   if (showFlash) {
-    return <FlashScreen onComplete={handleFlashComplete} />;
+    return <FlashScreen currentUser={flashUser} onComplete={handleFlashComplete} />;
   }
 
   return (

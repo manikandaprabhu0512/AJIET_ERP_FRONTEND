@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./StudentDashboard.css";
+import "./StudentWorkspace.css";
+import ajietLogo from "../assets/ajiet-logo.png";
 import Header from "../common/Header";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
@@ -113,6 +115,12 @@ function StudentProfileDocument({
   sheetRef = null,
 }) {
   const isPostgraduate = studentData.programType === "PG";
+  const branchName = studentData.branch || "";
+  const degree = studentData.programType === "UG"
+    ? "B.E."
+    : branchName.match(/\((MBA|MCA)\)/i)?.[1] || "";
+  const departmentName = branchName.replace(/^B\.E\.\s+in\s+/i, "")
+    .replace(/^Master of\s+/i, "").replace(/\s*\((MBA|MCA)\)$/i, "").trim();
   const isDiplomaLateralEntry =
     studentData.programType === "UG" &&
     studentData.admissionQuota === "Diploma - Lateral Entry";
@@ -129,13 +137,9 @@ function StudentProfileDocument({
     >
       <header className="student-record-header">
         <div>
-          <span className="student-record-kicker">AJIET • STUDENT RECORD</span>
           <h2>{studentData.fullName || "Student Profile"}</h2>
-          <p>{studentData.branch || "Department not provided"}</p>
-        </div>
-        <div className="student-record-usn">
-          <span>University Seat Number</span>
-          <strong>{studentData.usn || "Not Provided"}</strong>
+          <p className="student-record-number">{studentData.usn || "USN not provided"}</p>
+          <p>{degree ? `${degree} ` : ""}{departmentName || "Department not provided"}</p>
         </div>
       </header>
 
@@ -374,8 +378,34 @@ export default function StudentDashboard({
   const [activitySemFilter, setActivitySemFilter] = useState("ALL");
   // Default sidebar closed on mobile (< 768px), open on desktop
   const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => window.innerWidth >= 768,
+    () => window.innerWidth > 768,
   );
+  const selectStudentTab = (tab) => {
+    setActiveTab(tab);
+    if (window.matchMedia("(max-width: 768px)").matches)
+      setIsSidebarOpen(false);
+  };
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const syncSidebar = () => setIsSidebarOpen(!media.matches);
+    media.addEventListener("change", syncSidebar);
+    return () => media.removeEventListener("change", syncSidebar);
+  }, []);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const closeDrawer = (event) => {
+      if (
+        event.key === "Escape" &&
+        window.matchMedia("(max-width: 768px)").matches
+      )
+        setIsSidebarOpen(false);
+    };
+    document.addEventListener("keydown", closeDrawer);
+    return () => document.removeEventListener("keydown", closeDrawer);
+  }, [isSidebarOpen]);
+
   const [currentTime, setCurrentTime] = useState("");
   const [currentDate, setCurrentDate] = useState("");
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -667,12 +697,18 @@ export default function StudentDashboard({
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setActivitySubmitMsg({ type: "error", text: "Choose a JPEG, PNG, or WebP certificate image." });
+      setActivitySubmitMsg({
+        type: "error",
+        text: "Choose a JPEG, PNG, or WebP certificate image.",
+      });
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setActivitySubmitMsg({ type: "error", text: "Certificate file size must be less than 5MB." });
+      setActivitySubmitMsg({
+        type: "error",
+        text: "Certificate file size must be less than 5MB.",
+      });
       return;
     }
 
@@ -694,22 +730,34 @@ export default function StudentDashboard({
     if (!usn) return;
 
     if (!activityForm.semester) {
-      setActivitySubmitMsg({ type: "error", text: "Please select an eligible semester." });
+      setActivitySubmitMsg({
+        type: "error",
+        text: "Please select an eligible semester.",
+      });
       return;
     }
     if (!activityForm.title.trim()) {
-      setActivitySubmitMsg({ type: "error", text: "Please enter the activity / achievement title." });
+      setActivitySubmitMsg({
+        type: "error",
+        text: "Please enter the activity / achievement title.",
+      });
       return;
     }
     if (
       activityForm.category === "Others" &&
       !activityForm.otherCategoryTitle.trim()
     ) {
-      setActivitySubmitMsg({ type: "error", text: 'Please specify the custom category name for "Others".' });
+      setActivitySubmitMsg({
+        type: "error",
+        text: 'Please specify the custom category name for "Others".',
+      });
       return;
     }
     if (!activityForm.certificateUrl) {
-      setActivitySubmitMsg({ type: "error", text: "Please upload your certificate / proof image." });
+      setActivitySubmitMsg({
+        type: "error",
+        text: "Please upload your certificate / proof image.",
+      });
       return;
     }
 
@@ -764,6 +812,8 @@ export default function StudentDashboard({
     <div className="student-portal-container">
       {/* 1. Global Header — includes date|time pill, hamburger toggle */}
       <Header
+        showBrand={false}
+        showMobileLogo
         onLogout={onLogout}
         currentUser={currentUser}
         onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
@@ -771,6 +821,14 @@ export default function StudentDashboard({
         currentDate={currentDate}
         currentTime={currentTime}
         displayName={studentData.fullName}
+        workspaceTitle={
+          {
+            profile: "My Profile",
+            academics: "Academics",
+            extracurricular: "Achievements",
+            notifications: "Notifications",
+          }[activeTab]
+        }
         profilePhotoUrl={studentData.profilePhotoUrl}
         displaySubtitle={studentData.usn}
       />
@@ -791,10 +849,28 @@ export default function StudentDashboard({
         <aside
           className={`student-portal-sidebar ${isSidebarOpen ? "sidebar-open" : "sidebar-mini"}`}
         >
-          {isSidebarOpen ? (
-            <>
-              {/* Mini Student ID Card in Sidebar */}
-              <div className="sidebar-student-card">
+          <div className="student-sidebar-brand">
+            <img src={ajietLogo} alt="AJIET Emblem" />
+            {isSidebarOpen && (
+              <div className="student-sidebar-brand-name">
+                <strong>AJIET</strong>
+                <span>ERP SOFTWARE</span>
+              </div>
+            )}
+            <button
+              type="button"
+              className="student-sidebar-close"
+              aria-label="Close navigation"
+              onClick={() => setIsSidebarOpen(false)}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <div className="student-sidebar-scroll">
+            {isSidebarOpen ? (
+              <>
+                {/* Mini Student ID Card in Sidebar */}
+                {/* <div className="sidebar-student-card">
                 <div className="student-avatar-wrap">
                   <div className="student-initials-badge">
                     <ProfileAvatar
@@ -822,144 +898,155 @@ export default function StudentDashboard({
                     {studentData.section} • {studentData.enrolledYear} Batch
                   </span>
                 </div>
-              </div>
+              </div> */}
 
-              {/* Navigation Links */}
-              <nav className="sidebar-nav-menu">
-                <div className="sidebar-menu-heading">Portal Navigation</div>
-
-                {/* TAB 1: Profile */}
-                <button
-                  type="button"
-                  className={`sidebar-nav-item ${activeTab === "profile" ? "active" : ""}`}
-                  onClick={() => setActiveTab("profile")}
-                  title="Profile"
+                {/* Navigation Links */}
+                <nav
+                  className="sidebar-nav-menu"
+                  aria-label="Student navigation"
                 >
-                  <div className="nav-item-icon-box">
-                    <User size={19} />
-                  </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Profile</span>
-                    <span className="nav-subtitle">
-                      Personal, academic &amp; records
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
-                </button>
+                  {/* TAB 1: Profile */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "profile" ? "active" : ""}`}
+                    aria-current={activeTab === "profile" ? "page" : undefined}
+                    onClick={() => selectStudentTab("profile")}
+                    title="Profile"
+                  >
+                    <div className="nav-item-icon-box">
+                      <User size={19} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Profile</span>
+                    </div>
+                  </button>
 
-                {/* TAB 2: Academics */}
-                <button
-                  type="button"
-                  className={`sidebar-nav-item ${activeTab === "academics" ? "active" : ""}`}
-                  onClick={() => setActiveTab("academics")}
-                  title="Academics"
-                >
-                  <div className="nav-item-icon-box">
-                    <GraduationCap size={19} />
-                  </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Academics</span>
-                    <span className="nav-subtitle">
-                      Curriculum, IA marks &amp; attendance
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
-                </button>
+                  {/* TAB 2: Academics */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "academics" ? "active" : ""}`}
+                    aria-current={
+                      activeTab === "academics" ? "page" : undefined
+                    }
+                    onClick={() => selectStudentTab("academics")}
+                    title="Academics"
+                  >
+                    <div className="nav-item-icon-box">
+                      <GraduationCap size={19} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Academics</span>
+                    </div>
+                  </button>
 
-                {/* TAB 3: Extracurricular Activity */}
-                <button
-                  type="button"
-                  className={`sidebar-nav-item ${activeTab === "extracurricular" ? "active" : ""}`}
-                  onClick={() => setActiveTab("extracurricular")}
-                  title="Extracurricular Activity"
-                >
-                  <div className="nav-item-icon-box">
-                    <Sparkles size={19} />
-                  </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Extracurricular Activity</span>
-                    <span className="nav-subtitle">
-                      Clubs, sports &amp; activity points
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
-                </button>
+                  {/* TAB 3: Extracurricular Activity */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "extracurricular" ? "active" : ""}`}
+                    aria-current={
+                      activeTab === "extracurricular" ? "page" : undefined
+                    }
+                    onClick={() => selectStudentTab("extracurricular")}
+                    title="Extracurricular Activity"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Sparkles size={19} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">
+                        Extracurricular Activity
+                      </span>
+                    </div>
+                  </button>
 
-                <button
-                  type="button"
-                  className={`sidebar-nav-item ${activeTab === "notifications" ? "active" : ""}`}
-                  onClick={() => setActiveTab("notifications")}
-                  title="Notifications"
-                >
-                  <div className="nav-item-icon-box">
-                    <Bell size={19} />
-                  </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Notifications</span>
-                    <span className="nav-subtitle">Faculty messages</span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
-                </button>
-              </nav>
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "notifications" ? "active" : ""}`}
+                    aria-current={
+                      activeTab === "notifications" ? "page" : undefined
+                    }
+                    onClick={() => selectStudentTab("notifications")}
+                    title="Notifications"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Bell size={19} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Notifications</span>
+                    </div>
+                  </button>
+                </nav>
 
-              {/* Sidebar Institutional Footer Note */}
-              <div className="sidebar-system-note">
+                {/* Sidebar Institutional Footer Note */}
+                {/* <div className="sidebar-system-note">
                 <ShieldCheck size={14} />
                 <span>AJIET Official Student Gateway</span>
-              </div>
-            </>
-          ) : (
-            /* YOUTUBE-STYLE COLLAPSED MINI SIDEBAR */
-            <nav className="sidebar-mini-menu">
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "profile" ? "active" : ""}`}
-                onClick={() => setActiveTab("profile")}
-                title="Profile"
+              </div> */}
+              </>
+            ) : (
+              /* YOUTUBE-STYLE COLLAPSED MINI SIDEBAR */
+              <nav
+                className="sidebar-mini-menu"
+                aria-label="Student navigation"
               >
-                <div className="mini-icon-wrap">
-                  <User size={20} />
-                </div>
-                <span className="mini-item-label">Profile</span>
-              </button>
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "profile" ? "active" : ""}`}
+                  aria-current={activeTab === "profile" ? "page" : undefined}
+                  onClick={() => selectStudentTab("profile")}
+                  title="Profile"
+                >
+                  <div className="mini-icon-wrap">
+                    <User size={20} />
+                  </div>
+                  <span className="mini-item-label">Profile</span>
+                </button>
 
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "academics" ? "active" : ""}`}
-                onClick={() => setActiveTab("academics")}
-                title="Academics"
-              >
-                <div className="mini-icon-wrap">
-                  <GraduationCap size={20} />
-                </div>
-                <span className="mini-item-label">Academics</span>
-              </button>
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "academics" ? "active" : ""}`}
+                  aria-current={activeTab === "academics" ? "page" : undefined}
+                  onClick={() => selectStudentTab("academics")}
+                  title="Academics"
+                >
+                  <div className="mini-icon-wrap">
+                    <GraduationCap size={20} />
+                  </div>
+                  <span className="mini-item-label">Academics</span>
+                </button>
 
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "extracurricular" ? "active" : ""}`}
-                onClick={() => setActiveTab("extracurricular")}
-                title="Extracurricular Activity"
-              >
-                <div className="mini-icon-wrap">
-                  <Sparkles size={20} />
-                </div>
-                <span className="mini-item-label">Activities</span>
-              </button>
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "extracurricular" ? "active" : ""}`}
+                  aria-current={
+                    activeTab === "extracurricular" ? "page" : undefined
+                  }
+                  onClick={() => selectStudentTab("extracurricular")}
+                  title="Extracurricular Activity"
+                >
+                  <div className="mini-icon-wrap">
+                    <Sparkles size={20} />
+                  </div>
+                  <span className="mini-item-label">Activities</span>
+                </button>
 
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "notifications" ? "active" : ""}`}
-                onClick={() => setActiveTab("notifications")}
-                title="Notifications"
-              >
-                <div className="mini-icon-wrap">
-                  <Bell size={20} />
-                </div>
-                <span className="mini-item-label">Notifications</span>
-              </button>
-            </nav>
-          )}
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "notifications" ? "active" : ""}`}
+                  aria-current={
+                    activeTab === "notifications" ? "page" : undefined
+                  }
+                  onClick={() => selectStudentTab("notifications")}
+                  title="Notifications"
+                >
+                  <div className="mini-icon-wrap">
+                    <Bell size={20} />
+                  </div>
+                  <span className="mini-item-label">Notifications</span>
+                </button>
+              </nav>
+            )}
+          </div>
         </aside>
 
         {/* RIGHT MAIN CONTENT AREA */}
@@ -969,7 +1056,7 @@ export default function StudentDashboard({
               ========================================================= */}
           {activeTab === "profile" && (
             <div className="tab-pane-container profile-pane-view">
-              <div className="student-profile-toolbar">
+              {/* <div className="student-profile-toolbar">
                 <div>
                   <h2>Student Information Sheet</h2>
                   <p>Official student profile and academic record</p>
@@ -983,7 +1070,7 @@ export default function StudentDashboard({
                   <Eye size={17} />
                   <span>View</span>
                 </button>
-              </div>
+              </div> */}
 
               <StudentProfileDocument studentData={studentData} />
 
@@ -1097,7 +1184,7 @@ export default function StudentDashboard({
                   return (
                     <>
                       {/* ── Identity Strip / Page Header ── */}
-                      <div className="gl-identity-strip">
+                      {/* <div className="gl-identity-strip">
                         <div className="gl-identity-left">
                           <p className="gl-identity-title">
                             Academic Grade Ledger
@@ -1119,7 +1206,7 @@ export default function StudentDashboard({
                             {studentData.enrolledYear || "2025"}
                           </span>
                         </div>
-                      </div>
+                      </div> */}
 
                       {/* ── KPI Cards ── */}
                       <div className="grades-kpi-row">
@@ -1707,24 +1794,26 @@ export default function StudentDashboard({
           {activeTab === "extracurricular" && (
             <div className="tab-pane-container extracurricular-pane-view">
               {/* Header Title Banner */}
-              <div className="gl-identity-strip">
+              {/* <div className="gl-identity-strip">
                 <div className="gl-identity-left">
-                    <h2 className="gl-identity-title">
-                      Student Extracurricular &amp; Achievement Portal
-                    </h2>
-                    <p className="gl-identity-sub">
-                      Upload certifications, publications, sports &amp; workshop
-                      credentials to keep your extracurricular records together
-                    </p>
+                  <h2 className="gl-identity-title">
+                    Student Extracurricular &amp; Achievement Portal
+                  </h2>
+                  <p className="gl-identity-sub">
+                    Upload certifications, publications, sports &amp; workshop
+                    credentials to keep your extracurricular records together
+                  </p>
                 </div>
                 <div className="gl-identity-badges">
-                  <span className="gl-badge">{studentData.usn || currentUser?.username}</span>
                   <span className="gl-badge">
-                    {studentData.section || "Section unavailable"} &nbsp;|&nbsp; Batch{" "}
-                    {studentData.enrolledYear || "Not provided"}
+                    {studentData.usn || currentUser?.username}
+                  </span>
+                  <span className="gl-badge">
+                    {studentData.section || "Section unavailable"} &nbsp;|&nbsp;
+                    Batch {studentData.enrolledYear || "Not provided"}
                   </span>
                 </div>
-              </div>
+              </div> */}
 
               {/* SECTION A: Upload Achievement Form Card */}
               <section className="profile-section-card extra-form-section">
@@ -1742,8 +1831,11 @@ export default function StudentDashboard({
                 </div>
 
                 {activitySubmitMsg && (
-                  <Toast message={activitySubmitMsg.text} type={activitySubmitMsg.type}
-                    onClose={() => setActivitySubmitMsg(null)} />
+                  <Toast
+                    message={activitySubmitMsg.text}
+                    type={activitySubmitMsg.type}
+                    onClose={() => setActivitySubmitMsg(null)}
+                  />
                 )}
 
                 <form

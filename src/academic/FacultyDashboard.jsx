@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import "./FacultyDashboard.css";
+import "./FacultyWorkspace.css";
+import FacultyProfileDocument from "./FacultyProfileDocument";
+import ajietLogo from "../assets/ajiet-logo.png";
 import Header from "../common/Header";
 import Toast from "../common/Toast";
 import ProfileAvatar from "../common/ProfileAvatar";
@@ -30,7 +33,11 @@ import {
   deleteFacultyFdpApi,
 } from "../services/apiService";
 import { DEPARTMENTS } from "../data/departments";
-import { calculateIaResults, formatIaResult, readIaMark } from "../utils/iaResults";
+import {
+  calculateIaResults,
+  formatIaResult,
+  readIaMark,
+} from "../utils/iaResults";
 import {
   User,
   Users,
@@ -290,8 +297,34 @@ export default function FacultyDashboard({
 
   // Sidebar toggle state (Expanded on desktop, collapsed on mobile)
   const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => window.innerWidth >= 768,
+    () => window.innerWidth > 768,
   );
+
+  const selectFacultyTab = (tab) => {
+    setActiveTab(tab);
+    if (window.matchMedia("(max-width: 768px)").matches)
+      setIsSidebarOpen(false);
+  };
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const syncSidebar = () => setIsSidebarOpen(!media.matches);
+    media.addEventListener("change", syncSidebar);
+    return () => media.removeEventListener("change", syncSidebar);
+  }, []);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const closeDrawer = (event) => {
+      if (
+        event.key === "Escape" &&
+        window.matchMedia("(max-width: 768px)").matches
+      )
+        setIsSidebarOpen(false);
+    };
+    document.addEventListener("keydown", closeDrawer);
+    return () => document.removeEventListener("keydown", closeDrawer);
+  }, [isSidebarOpen]);
 
   // Active navigation tab for the seven Faculty Operations links.
   const [activeTab, setActiveTab] = useState("profile");
@@ -317,8 +350,8 @@ export default function FacultyDashboard({
       return [];
     }
   });
-  const [attendanceDate, setAttendanceDate] = useState(
-    () => new Date().toISOString().slice(0, 10),
+  const [attendanceDate, setAttendanceDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
   );
   const [attendanceTime, setAttendanceTime] = useState(CLASS_SCHEDULE[0].time);
   const [attendancePeriod, setAttendancePeriod] = useState(1);
@@ -345,8 +378,7 @@ export default function FacultyDashboard({
   const [subjectFormStatus, setSubjectStatus] = useState(null);
   const setSubjectFormStatus = (message, isError = false) =>
     setSubjectStatus(message ? { message, isError } : null);
-  const isAssessmentSubmitting =
-    isSubmittingAttendance || isSubmittingIaMarks;
+  const isAssessmentSubmitting = isSubmittingAttendance || isSubmittingIaMarks;
   const [messageRecipientMode, setMessageRecipientMode] = useState("all");
   const [selectedMessageUsns, setSelectedMessageUsns] = useState([]);
   const [messageUsnQuery, setMessageUsnQuery] = useState("");
@@ -427,7 +459,9 @@ export default function FacultyDashboard({
       };
       const created = await addFacultyPublicationApi(payload, authToken);
       setPublicationsList((prev) => [created, ...prev]);
-      showToast(`Publication "${created.titleOfPaper.slice(0, 32)}..." added and stored in DB!`);
+      showToast(
+        `Publication "${created.titleOfPaper.slice(0, 32)}..." added and stored in DB!`,
+      );
       setPubFormData({
         ...initialPubFormState,
         author: facultyDisplayName || "",
@@ -440,7 +474,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeletePublication = async (pubId) => {
-    if (!window.confirm("Are you sure you want to delete this publication from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this publication from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyPublicationApi(pubId, authToken);
       setPublicationsList((prev) => prev.filter((p) => p.id !== pubId));
@@ -503,7 +542,9 @@ export default function FacultyDashboard({
       };
       const created = await addFacultyPatentApi(payload, authToken);
       setPatentsList((prev) => [created, ...prev]);
-      showToast(`Patent "${created.title.slice(0, 32)}..." registered and stored in DB!`);
+      showToast(
+        `Patent "${created.title.slice(0, 32)}..." registered and stored in DB!`,
+      );
       setPatentFormData({
         ...initialPatentFormState,
         applicantName: facultyDisplayName || "",
@@ -516,7 +557,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeletePatent = async (patId) => {
-    if (!window.confirm("Are you sure you want to delete this patent record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this patent record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyPatentApi(patId, authToken);
       setPatentsList((prev) => prev.filter((p) => p.id !== patId));
@@ -540,7 +586,9 @@ export default function FacultyDashboard({
     status: "Submitted",
     documentName: "",
   };
-  const [fundingFormData, setFundingFormData] = useState(initialFundingFormState);
+  const [fundingFormData, setFundingFormData] = useState(
+    initialFundingFormState,
+  );
   const [achievementViewRecord, setAchievementViewRecord] = useState(null);
 
   const handleFundingFormChange = (e) => {
@@ -574,7 +622,10 @@ export default function FacultyDashboard({
       showToast("Please enter the Funding Agency");
       return;
     }
-    if (!fundingFormData.fundAmount || Number(fundingFormData.fundAmount) <= 0) {
+    if (
+      !fundingFormData.fundAmount ||
+      Number(fundingFormData.fundAmount) <= 0
+    ) {
       showToast("Please enter a valid Fund Amount");
       return;
     }
@@ -587,7 +638,9 @@ export default function FacultyDashboard({
       };
       const created = await addFacultyFundingApi(payload, authToken);
       setFundingList((prev) => [created, ...prev]);
-      showToast(`Funding record "${created.projectTitle.slice(0, 32)}..." saved to database!`);
+      showToast(
+        `Funding record "${created.projectTitle.slice(0, 32)}..." saved to database!`,
+      );
       setFundingFormData({
         ...initialFundingFormState,
         pi: facultyDisplayName || "",
@@ -600,7 +653,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeleteFunding = async (fundId) => {
-    if (!window.confirm("Are you sure you want to delete this funding record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this funding record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyFundingApi(fundId, authToken);
       setFundingList((prev) => prev.filter((f) => f.id !== fundId));
@@ -621,7 +679,9 @@ export default function FacultyDashboard({
     status: "Course File Completion",
     researchDate: "",
   };
-  const [researchFormData, setResearchFormData] = useState(initialResearchFormState);
+  const [researchFormData, setResearchFormData] = useState(
+    initialResearchFormState,
+  );
 
   const handleResearchFormChange = (e) => {
     const { name, value } = e.target;
@@ -667,7 +727,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeleteResearch = async (resId) => {
-    if (!window.confirm("Are you sure you want to delete this research record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this research record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyResearchApi(resId, authToken);
       setResearchList((prev) => prev.filter((r) => r.id !== resId));
@@ -727,7 +792,9 @@ export default function FacultyDashboard({
       };
       const created = await addFacultyAwardApi(payload, authToken);
       setAwardsList((prev) => [created, ...prev]);
-      showToast(`Award "${(created.awardName || created.awardTitle || "").slice(0, 32)}..." saved to database!`);
+      showToast(
+        `Award "${(created.awardName || created.awardTitle || "").slice(0, 32)}..." saved to database!`,
+      );
       setAwardFormData(initialAwardFormState);
       setShowAddAwardForm(false);
     } catch (err) {
@@ -736,7 +803,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeleteAward = async (awdId) => {
-    if (!window.confirm("Are you sure you want to delete this award record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this award record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyAwardApi(awdId, authToken);
       setAwardsList((prev) => prev.filter((a) => a.id !== awdId));
@@ -757,7 +829,9 @@ export default function FacultyDashboard({
     totalDays: "",
     conductedBy: "",
   };
-  const [workshopFormData, setWorkshopFormData] = useState(initialWorkshopFormState);
+  const [workshopFormData, setWorkshopFormData] = useState(
+    initialWorkshopFormState,
+  );
 
   const handleWorkshopFormChange = (e) => {
     const { name, value } = e.target;
@@ -812,7 +886,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeleteWorkshop = async (wsId) => {
-    if (!window.confirm("Are you sure you want to delete this workshop record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this workshop record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyWorkshopApi(wsId, authToken);
       setWorkshopsList((prev) => prev.filter((w) => w.id !== wsId));
@@ -888,7 +967,12 @@ export default function FacultyDashboard({
   };
 
   const handleDeleteFdp = async (fdpId) => {
-    if (!window.confirm("Are you sure you want to delete this FDP record from the database?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this FDP record from the database?",
+      )
+    )
+      return;
     try {
       await deleteFacultyFdpApi(fdpId, authToken);
       setFdpList((prev) => prev.filter((f) => f.id !== fdpId));
@@ -1081,7 +1165,9 @@ export default function FacultyDashboard({
     if (profileLoading && !profileData.facultyId && !currentUser?.username) {
       return undefined;
     }
-    const facId = (profileData.facultyId || currentUser?.username || "").trim().toUpperCase();
+    const facId = (profileData.facultyId || currentUser?.username || "")
+      .trim()
+      .toUpperCase();
     if (!facId) {
       setAchievementsLoading(false);
       return undefined;
@@ -1117,9 +1203,17 @@ export default function FacultyDashboard({
   // Pre-fill dynamic faculty display name in new achievement forms once profile loads
   useEffect(() => {
     if (!facultyDisplayName) return;
-    setPubFormData((prev) => (prev.author ? prev : { ...prev, author: facultyDisplayName }));
-    setPatentFormData((prev) => (prev.applicantName ? prev : { ...prev, applicantName: facultyDisplayName }));
-    setFundingFormData((prev) => (prev.pi ? prev : { ...prev, pi: facultyDisplayName }));
+    setPubFormData((prev) =>
+      prev.author ? prev : { ...prev, author: facultyDisplayName },
+    );
+    setPatentFormData((prev) =>
+      prev.applicantName
+        ? prev
+        : { ...prev, applicantName: facultyDisplayName },
+    );
+    setFundingFormData((prev) =>
+      prev.pi ? prev : { ...prev, pi: facultyDisplayName },
+    );
   }, [facultyDisplayName]);
 
   // Fetch assignments only after the signed-in faculty profile is resolved.
@@ -1167,7 +1261,6 @@ export default function FacultyDashboard({
 
   const showToast = (msg) => {
     setNotification(msg);
-
   };
 
   const handleSendMessage = async (event) => {
@@ -1335,7 +1428,10 @@ export default function FacultyDashboard({
       rows.forEach((row) => {
         const normalized = Object.fromEntries(
           Object.entries(row).map(([key, value]) => [
-            key.trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
+            key
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, ""),
             String(value).trim(),
           ]),
         );
@@ -1345,13 +1441,14 @@ export default function FacultyDashboard({
           normalized.registrationnumber ||
           normalized.rollnumber;
         const student = subjectRoster.find(
-          (record) =>
-            record.studentId.toLowerCase() === usn.toLowerCase(),
+          (record) => record.studentId.toLowerCase() === usn.toLowerCase(),
         );
         if (!student) return;
 
         const readMark = (keys) =>
-          keys.map((key) => normalized[key]).find((value) => value !== undefined);
+          keys
+            .map((key) => normalized[key])
+            .find((value) => value !== undefined);
         const draftKey = `${selectedSubject.id}-${student.studentId}`;
         const current = iaMarksDraft[draftKey] || {
           ia1: student.iaMarks?.ia1 ?? "",
@@ -1373,7 +1470,9 @@ export default function FacultyDashboard({
           if (rawValue !== undefined && rawValue !== "") {
             const value = Number(rawValue);
             if (Number.isFinite(value)) {
-              imported[field] = limits[field] ? Math.max(0, Math.min(value, limits[field])) : Math.max(0, value);
+              imported[field] = limits[field]
+                ? Math.max(0, Math.min(value, limits[field]))
+                : Math.max(0, value);
             }
           }
         });
@@ -1390,7 +1489,10 @@ export default function FacultyDashboard({
           : "No matching USN records were found in the uploaded file.",
       );
     } catch {
-      setSubjectFormStatus("Unable to read the uploaded Excel file. Please check the format.", true);
+      setSubjectFormStatus(
+        "Unable to read the uploaded Excel file. Please check the format.",
+        true,
+      );
     }
 
     event.target.value = "";
@@ -1630,7 +1732,9 @@ export default function FacultyDashboard({
   const additionalProfileFields = profileFields.filter(
     (field) => !groupedProfileKeys.has(field.key),
   );
-  const profileImage = registeredData?.profilePhotoUrl || getProfileImageSource(registeredData?.photograph);
+  const profileImage =
+    registeredData?.profilePhotoUrl ||
+    getProfileImageSource(registeredData?.photograph);
   const facultySubtitle = [
     profileData.designation,
     profileData.department && `Department of ${profileData.department}`,
@@ -1650,9 +1754,7 @@ export default function FacultyDashboard({
   });
   const availableSubjectYears = [
     ...new Set(
-      assignedSubjects
-        .map((subject) => subject.academic_year)
-        .filter(Boolean),
+      assignedSubjects.map((subject) => subject.academic_year).filter(Boolean),
     ),
   ].sort((a, b) => b.localeCompare(a));
   const availableSubjectSemesters = [
@@ -1781,7 +1883,8 @@ export default function FacultyDashboard({
   // Filtered Research by Academic Year
   const filteredResearch = researchList.filter((resItem) => {
     const matchesYear =
-      researchFilterYear === "All" || resItem.academicYear === researchFilterYear;
+      researchFilterYear === "All" ||
+      resItem.academicYear === researchFilterYear;
     return matchesYear;
   });
 
@@ -1840,43 +1943,43 @@ export default function FacultyDashboard({
   // Filtered lists for the Consolidated View page
   const viewPublications = useMemo(() => {
     return publicationsList.filter(
-      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear,
     );
   }, [publicationsList, viewFilterYear]);
 
   const viewPatents = useMemo(() => {
     return patentsList.filter(
-      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear,
     );
   }, [patentsList, viewFilterYear]);
 
   const viewFunding = useMemo(() => {
     return fundingList.filter(
-      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear,
     );
   }, [fundingList, viewFilterYear]);
 
   const viewResearch = useMemo(() => {
     return researchList.filter(
-      (r) => viewFilterYear === "All" || r.academicYear === viewFilterYear
+      (r) => viewFilterYear === "All" || r.academicYear === viewFilterYear,
     );
   }, [researchList, viewFilterYear]);
 
   const viewAwards = useMemo(() => {
     return awardsList.filter(
-      (a) => viewFilterYear === "All" || a.academicYear === viewFilterYear
+      (a) => viewFilterYear === "All" || a.academicYear === viewFilterYear,
     );
   }, [awardsList, viewFilterYear]);
 
   const viewWorkshops = useMemo(() => {
     return workshopsList.filter(
-      (w) => viewFilterYear === "All" || w.academicYear === viewFilterYear
+      (w) => viewFilterYear === "All" || w.academicYear === viewFilterYear,
     );
   }, [workshopsList, viewFilterYear]);
 
   const viewFdp = useMemo(() => {
     return fdpList.filter(
-      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear,
     );
   }, [fdpList, viewFilterYear]);
 
@@ -1887,9 +1990,23 @@ export default function FacultyDashboard({
   );
 
   return (
-    <div className="erp-portal-container">
+    <div className="erp-portal-container faculty-workspace-container">
       {/* 1. Global Institutional Header */}
       <Header
+        showBrand={false}
+        showMobileLogo
+        workspaceLabel="FACULTY WORKSPACE"
+        workspaceTitle={
+          {
+            profile: "My Profile",
+            achievements: "Achievements",
+            timetable: "Time Table",
+            courses: "Subject Details",
+            events: "Other Responsibilities",
+            message: "Messages",
+            leave: "Leave Requests",
+          }[activeTab]
+        }
         onLogout={onLogout}
         currentUser={currentUser}
         onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
@@ -1903,7 +2020,11 @@ export default function FacultyDashboard({
 
       {/* Toast Notification */}
       {notification && (
-        <Toast message={notification} type="success" onClose={() => setNotification("")} />
+        <Toast
+          message={notification}
+          type="success"
+          onClose={() => setNotification("")}
+        />
       )}
 
       {/* 2. Fullscreen Docked Workspace */}
@@ -1923,269 +2044,268 @@ export default function FacultyDashboard({
         <aside
           className={`erp-portal-sidebar ${isSidebarOpen ? "sidebar-open" : "sidebar-mini"}`}
         >
-          {isSidebarOpen ? (
-            <>
-              {/* Mini Faculty Badge Card */}
-              <div className="sidebar-profile-card">
-                <div className="profile-avatar-wrap">
-                  <div className="profile-initials-badge">
-                    <ProfileAvatar src={profileImage} alt={`${facultyDisplayName || "Faculty"} profile photo`}>
-                    {teacherInitials}
-                    </ProfileAvatar>
-                  </div>
-                </div>
-                <div className="sidebar-profile-meta">
-                  <h3 className="sidebar-profile-name">
-                    {facultyDisplayName || "Faculty"}
-                  </h3>
-                  <span className="sidebar-profile-id">
-                    {profileData.facultyId || "ID unavailable"}
-                  </span>
-                  <span className="sidebar-profile-dept">
-                    {profileData.designation ||
-                      profileData.department ||
-                      "Faculty member"}
-                  </span>
-                  <span className="sidebar-role-pill">Faculty Member</span>
-                </div>
+          <div className="faculty-sidebar-brand">
+            <img src={ajietLogo} alt="AJIET Emblem" />
+            {isSidebarOpen && (
+              <div className="faculty-sidebar-brand-name">
+                <strong>AJIET</strong>
+                <span>ERP SOFTWARE</span>
               </div>
+            )}
+            <button
+              type="button"
+              className="faculty-sidebar-close"
+              aria-label="Close navigation"
+              onClick={() => setIsSidebarOpen(false)}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <div className="faculty-sidebar-scroll">
+            {isSidebarOpen ? (
+              <>
+                {/* Navigation Menu */}
+                <nav
+                  className="sidebar-nav-menu"
+                  aria-label="Faculty navigation"
+                >
+                  {/* 1. Profile */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "profile" ? "active" : ""}`}
+                    aria-current={activeTab === "profile" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("profile")}
+                    aria-label="Profile"
+                  >
+                    <div className="nav-item-icon-box">
+                      <User size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Profile</span>
+                    </div>
+                  </button>
 
-              {/* Navigation Menu */}
-              <nav className="sidebar-nav-menu">
-                <div className="sidebar-menu-heading">Faculty Operations</div>
+                  {/* 2. Achievements */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "achievements" ? "active" : ""}`}
+                    aria-current={
+                      activeTab === "achievements" ? "page" : undefined
+                    }
+                    onClick={() => selectFacultyTab("achievements")}
+                    aria-label="Achievements"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Award size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Achievements</span>
+                    </div>
+                  </button>
 
-                {/* 1. Profile */}
+                  {/* 3. Time Table */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "timetable" ? "active" : ""}`}
+                    aria-current={
+                      activeTab === "timetable" ? "page" : undefined
+                    }
+                    onClick={() => selectFacultyTab("timetable")}
+                    aria-label="Time Table"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Calendar size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Time Table</span>
+                    </div>
+                  </button>
+
+                  {/* 4. Subject Details */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "courses" ? "active" : ""}`}
+                    aria-current={activeTab === "courses" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("courses")}
+                    aria-label="Subject Details"
+                  >
+                    <div className="nav-item-icon-box">
+                      <BookOpen size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Subject Details</span>
+                    </div>
+                  </button>
+
+                  {/* 5. Other Responsibilities */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "events" ? "active" : ""}`}
+                    aria-current={activeTab === "events" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("events")}
+                    aria-label="Other Responsibilities"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Users size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Other Responsibilities</span>
+                    </div>
+                  </button>
+
+                  {/* 6. Message */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "message" ? "active" : ""}`}
+                    aria-current={activeTab === "message" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("message")}
+                    aria-label="Messages"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Mail size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Message</span>
+                    </div>
+                  </button>
+
+                  {/* 7. Leave apply */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "leave" ? "active" : ""}`}
+                    aria-current={activeTab === "leave" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("leave")}
+                    aria-label="Leave Requests"
+                  >
+                    <div className="nav-item-icon-box">
+                      <FileText size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Leave apply</span>
+                    </div>
+                  </button>
+                </nav>
+
+                {/* Sidebar Footer Note */}
+                {/* <div className="sidebar-institutional-note">
+                  <ShieldCheck size={14} />
+                  <span>AJIET Faculty Gateway</span>
+                </div> */}
+              </>
+            ) : (
+              /* Collapsed Mini Sidebar */
+              <nav
+                className="sidebar-mini-menu"
+                aria-label="Faculty navigation"
+              >
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "profile" ? "active" : ""}`}
-                  onClick={() => setActiveTab("profile")}
+                  className={`sidebar-mini-item ${activeTab === "profile" ? "active" : ""}`}
+                  aria-current={activeTab === "profile" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("profile")}
+                  aria-label="Profile"
+                  title="Profile"
                 >
-                  <div className="nav-item-icon-box">
-                    <User size={18} />
+                  <div className="mini-icon-wrap">
+                    <User size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Profile</span>
-                    <span className="nav-subtitle">
-                      Personal &amp; academic profile
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Profile</span>
                 </button>
 
-                {/* 2. Achievements */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "achievements" ? "active" : ""}`}
-                  onClick={() => setActiveTab("achievements")}
+                  className={`sidebar-mini-item ${activeTab === "achievements" ? "active" : ""}`}
+                  aria-current={
+                    activeTab === "achievements" ? "page" : undefined
+                  }
+                  onClick={() => selectFacultyTab("achievements")}
+                  aria-label="Achievements"
+                  title="Achievements"
                 >
-                  <div className="nav-item-icon-box">
-                    <Award size={18} />
+                  <div className="mini-icon-wrap">
+                    <Award size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Achievements</span>
-                    <span className="nav-subtitle">
-                      Publications, patents &amp; grants
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Achievements</span>
                 </button>
 
-                {/* 3. Time Table */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "timetable" ? "active" : ""}`}
-                  onClick={() => setActiveTab("timetable")}
+                  className={`sidebar-mini-item ${activeTab === "timetable" ? "active" : ""}`}
+                  aria-current={activeTab === "timetable" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("timetable")}
+                  aria-label="Time Table"
+                  title="Time Table"
                 >
-                  <div className="nav-item-icon-box">
-                    <Calendar size={18} />
+                  <div className="mini-icon-wrap">
+                    <Calendar size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Time Table</span>
-                    <span className="nav-subtitle">
-                      Upload and view schedules
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Time Table</span>
                 </button>
 
-                {/* 4. Subject Details */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "courses" ? "active" : ""}`}
-                  onClick={() => setActiveTab("courses")}
+                  className={`sidebar-mini-item ${activeTab === "courses" ? "active" : ""}`}
+                  aria-current={activeTab === "courses" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("courses")}
+                  aria-label="Subject Details"
+                  title="Subject Details"
                 >
-                  <div className="nav-item-icon-box">
-                    <BookOpen size={18} />
+                  <div className="mini-icon-wrap">
+                    <BookOpen size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Subject Details</span>
-                    <span className="nav-subtitle">
-                      Attendance &amp; IA marks
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Subjects</span>
                 </button>
 
-                {/* 5. Other Responsibilities */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "events" ? "active" : ""}`}
-                  onClick={() => setActiveTab("events")}
+                  className={`sidebar-mini-item ${activeTab === "events" ? "active" : ""}`}
+                  aria-current={activeTab === "events" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("events")}
+                  aria-label="Other Responsibilities"
+                  title="Other Responsibilities"
                 >
-                  <div className="nav-item-icon-box">
-                    <Users size={18} />
+                  <div className="mini-icon-wrap">
+                    <Users size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Other Responsibilities</span>
-                    <span className="nav-subtitle">
-                      Events &amp; student activities
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Activities</span>
                 </button>
 
-                {/* 6. Message */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "message" ? "active" : ""}`}
-                  onClick={() => setActiveTab("message")}
+                  className={`sidebar-mini-item ${activeTab === "message" ? "active" : ""}`}
+                  aria-current={activeTab === "message" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("message")}
+                  aria-label="Messages"
+                  title="Message"
                 >
-                  <div className="nav-item-icon-box">
-                    <Mail size={18} />
+                  <div className="mini-icon-wrap">
+                    <Mail size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Message</span>
-                    <span className="nav-subtitle">
-                      Broadcast to students
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Message</span>
                 </button>
 
-                {/* 7. Leave apply */}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activeTab === "leave" ? "active" : ""}`}
-                  onClick={() => setActiveTab("leave")}
+                  className={`sidebar-mini-item ${activeTab === "leave" ? "active" : ""}`}
+                  aria-current={activeTab === "leave" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("leave")}
+                  aria-label="Leave Requests"
+                  title="Leave apply"
                 >
-                  <div className="nav-item-icon-box">
-                    <FileText size={18} />
+                  <div className="mini-icon-wrap">
+                    <FileText size={19} />
                   </div>
-                  <div className="nav-item-text">
-                    <span className="nav-title">Leave apply</span>
-                    <span className="nav-subtitle">
-                      Submit request for approval
-                    </span>
-                  </div>
-                  <ChevronRight size={16} className="nav-item-arrow" />
+                  <span className="mini-item-label">Leave</span>
                 </button>
               </nav>
-
-              {/* Sidebar Footer Note */}
-              <div className="sidebar-institutional-note">
-                <ShieldCheck size={14} />
-                <span>AJIET Faculty Gateway</span>
-              </div>
-            </>
-          ) : (
-            /* Collapsed Mini Sidebar */
-            <nav className="sidebar-mini-menu">
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "profile" ? "active" : ""}`}
-                onClick={() => setActiveTab("profile")}
-                title="Profile"
-              >
-                <div className="mini-icon-wrap">
-                  <User size={19} />
-                </div>
-                <span className="mini-item-label">Profile</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "achievements" ? "active" : ""}`}
-                onClick={() => setActiveTab("achievements")}
-                title="Achievements"
-              >
-                <div className="mini-icon-wrap">
-                  <Award size={19} />
-                </div>
-                <span className="mini-item-label">Achievements</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "timetable" ? "active" : ""}`}
-                onClick={() => setActiveTab("timetable")}
-                title="Time Table"
-              >
-                <div className="mini-icon-wrap">
-                  <Calendar size={19} />
-                </div>
-                <span className="mini-item-label">Time Table</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "courses" ? "active" : ""}`}
-                onClick={() => setActiveTab("courses")}
-                title="Subject Details"
-              >
-                <div className="mini-icon-wrap">
-                  <BookOpen size={19} />
-                </div>
-                <span className="mini-item-label">Subjects</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "events" ? "active" : ""}`}
-                onClick={() => setActiveTab("events")}
-                title="Other Responsibilities"
-              >
-                <div className="mini-icon-wrap">
-                  <Users size={19} />
-                </div>
-                <span className="mini-item-label">Activities</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "message" ? "active" : ""}`}
-                onClick={() => setActiveTab("message")}
-                title="Message"
-              >
-                <div className="mini-icon-wrap">
-                  <Mail size={19} />
-                </div>
-                <span className="mini-item-label">Message</span>
-              </button>
-
-              <button
-                type="button"
-                className={`sidebar-mini-item ${activeTab === "leave" ? "active" : ""}`}
-                onClick={() => setActiveTab("leave")}
-                title="Leave apply"
-              >
-                <div className="mini-icon-wrap">
-                  <FileText size={19} />
-                </div>
-                <span className="mini-item-label">Leave</span>
-              </button>
-            </nav>
-          )}
+            )}
+          </div>
         </aside>
 
         {/* 3. Main Fullscreen Content Panel */}
-        <main
-          className="erp-portal-main-panel"
-          style={{
-            padding: activeTab === "profile" ? "1.25rem 1.5rem" : "1.5rem",
-          }}
-        >
+        <main className="erp-portal-main-panel">
           {/* Top Banner — only rendered on non-profile tabs to keep Faculty Profile clean and single-card focused */}
-          {activeTab !== "profile" && (
+          {/* {activeTab !== "profile" && (
             <section className="erp-institutional-banner">
               <div className="banner-primary-block">
                 <div className="banner-badge-icon">
@@ -2217,7 +2337,7 @@ export default function FacultyDashboard({
                 </div>
               </div>
             </section>
-          )}
+          )} */}
 
           {activeTab === "profile" && (
             <section className="faculty-profile-view">
@@ -2235,147 +2355,14 @@ export default function FacultyDashboard({
                   {profileError}
                 </p>
               ) : profileFields.length ? (
-                <div className="faculty-resume">
-                  <div className="faculty-resume-toolbar">
-                    <div>
-                      <p className="faculty-resume-eyebrow">
-                        Faculty Operations
-                      </p>
-                    </div>
-                  </div>
-
-                  <article className="faculty-resume-paper">
-                    <header className="faculty-resume-hero">
-                      <div className="faculty-resume-avatar">
-                        {profileImage ? (
-                          <img
-                            src={profileImage}
-                            alt={facultyDisplayName || "Faculty"}
-                          />
-                        ) : (
-                          <span>{teacherInitials}</span>
-                        )}
-                      </div>
-                      <div className="faculty-resume-identity">
-                        <p className="faculty-resume-eyebrow">
-                          Academic Professional
-                        </p>
-                        <h2>{facultyDisplayName || "Faculty Member"}</h2>
-                        <p className="faculty-resume-role">
-                          {[profileData.designation, profileData.department]
-                            .filter(Boolean)
-                            .join(" · ") || "Faculty"}
-                        </p>
-                        {profileData.facultyId && (
-                          <span className="faculty-resume-id">
-                            Faculty ID: {profileData.facultyId}
-                          </span>
-                        )}
-                        <div className="faculty-resume-contact">
-                          {registeredData.email && (
-                            <a href={`mailto:${registeredData.email}`}>
-                              <Mail size={15} />
-                              <span>{registeredData.email}</span>
-                            </a>
-                          )}
-                          {registeredData.mobile && (
-                            <a
-                              href={`tel:${registeredData.mobile.replace(/[^\d+]/g, "")}`}
-                            >
-                              <Phone size={15} />
-                              <span>{registeredData.mobile}</span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </header>
-
-                    <div className="faculty-resume-content">
-                      {profileEducationGroups.length > 0 && (
-                        <section className="faculty-resume-section">
-                          <h3>Education &amp; Qualifications</h3>
-                          <div className="faculty-resume-education-list">
-                            {profileEducationGroups.map((group) => (
-                              <article
-                                className="faculty-resume-education"
-                                key={group.prefix}
-                              >
-                                <span className="faculty-resume-timeline-dot" />
-                                <h4>{group.title}</h4>
-                                <dl className="faculty-resume-details">
-                                  {group.fields.map((field) => (
-                                    <div
-                                      className="faculty-resume-detail"
-                                      key={field.key}
-                                    >
-                                      <dt>{field.label}</dt>
-                                      <dd>{field.value}</dd>
-                                    </div>
-                                  ))}
-                                </dl>
-                              </article>
-                            ))}
-                          </div>
-                        </section>
-                      )}
-
-                      {profileFieldGroups.map((group) => (
-                        <section
-                          className="faculty-resume-section"
-                          key={group.title}
-                        >
-                          <h3>{group.title}</h3>
-                          <dl className="faculty-resume-details">
-                            {group.fields.map((field) => (
-                              <div
-                                className="faculty-resume-detail"
-                                key={field.key}
-                              >
-                                <dt>{field.label}</dt>
-                                <dd>
-                                  {field.image ? (
-                                    <img
-                                      className="faculty-resume-field-image"
-                                      src={field.image}
-                                      alt={field.label}
-                                    />
-                                  ) : /^https?:\/\//i.test(field.value) ? (
-                                    <a
-                                      href={field.value}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                    >
-                                      {field.value}
-                                    </a>
-                                  ) : (
-                                    field.value
-                                  )}
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </section>
-                      ))}
-
-                      {additionalProfileFields.length > 0 && (
-                        <section className="faculty-resume-section">
-                          <h3>Additional Information</h3>
-                          <dl className="faculty-resume-details">
-                            {additionalProfileFields.map((field) => (
-                              <div
-                                className="faculty-resume-detail"
-                                key={field.key}
-                              >
-                                <dt>{field.label}</dt>
-                                <dd>{field.value}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </section>
-                      )}
-                    </div>
-                  </article>
-                </div>
+                <FacultyProfileDocument
+                  name={facultyDisplayName}
+                  profile={profileData}
+                  registration={registeredData || {}}
+                  educationGroups={profileEducationGroups}
+                  fieldGroups={profileFieldGroups}
+                  additionalFields={additionalProfileFields}
+                />
               ) : (
                 <p className="faculty-profile-message">
                   No registration details are available for this account.
@@ -2868,8 +2855,13 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete publication from DB"
                                         aria-label="Delete publication"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeletePublication(pub.id)}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
+                                        onClick={() =>
+                                          handleDeletePublication(pub.id)
+                                        }
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -2931,7 +2923,9 @@ export default function FacultyDashboard({
                             id="filterPatentYear"
                             className="pub-filter-select"
                             value={patentFilterYear}
-                            onChange={(e) => setPatentFilterYear(e.target.value)}
+                            onChange={(e) =>
+                              setPatentFilterYear(e.target.value)
+                            }
                           >
                             <option value="All">All Academic Years</option>
                             <option value="2026-27">2026-27 (Current)</option>
@@ -3260,8 +3254,13 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete patent from DB"
                                         aria-label="Delete patent"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeletePatent(pat.id)}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
+                                        onClick={() =>
+                                          handleDeletePatent(pat.id)
+                                        }
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -3323,7 +3322,9 @@ export default function FacultyDashboard({
                             id="fundAcademicYearFilter"
                             className="pub-filter-select"
                             value={fundingFilterYear}
-                            onChange={(e) => setFundingFilterYear(e.target.value)}
+                            onChange={(e) =>
+                              setFundingFilterYear(e.target.value)
+                            }
                           >
                             <option value="All">All Academic Years</option>
                             <option value="2026-27">2026-27</option>
@@ -3669,8 +3670,13 @@ export default function FacultyDashboard({
                                           className="achievement-action-btn"
                                           title="Delete funding from DB"
                                           aria-label="Delete funding"
-                                          style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                          onClick={() => handleDeleteFunding(fund.id)}
+                                          style={{
+                                            color: "#ef4444",
+                                            borderColor: "#fca5a5",
+                                          }}
+                                          onClick={() =>
+                                            handleDeleteFunding(fund.id)
+                                          }
                                         >
                                           <Trash2 size={13} />
                                         </button>
@@ -3697,7 +3703,8 @@ export default function FacultyDashboard({
                           Research Guidance &amp; Doctoral Supervision
                         </h2>
                         <p className="toolbar-subheading">
-                          Track Ph.D. candidates, research titles, completion milestones, and dates stored in database
+                          Track Ph.D. candidates, research titles, completion
+                          milestones, and dates stored in database
                         </p>
                       </div>
                       <button
@@ -3705,8 +3712,14 @@ export default function FacultyDashboard({
                         className="btn-primary-action"
                         onClick={() => setShowAddResearchForm((prev) => !prev)}
                       >
-                        {showAddResearchForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddResearchForm ? "Close Form" : "Add Research"}</span>
+                        {showAddResearchForm ? (
+                          <X size={15} />
+                        ) : (
+                          <Plus size={15} />
+                        )}
+                        <span>
+                          {showAddResearchForm ? "Close Form" : "Add Research"}
+                        </span>
                       </button>
                     </div>
 
@@ -3723,7 +3736,9 @@ export default function FacultyDashboard({
                             id="resAcademicYearFilter"
                             className="pub-filter-select"
                             value={researchFilterYear}
-                            onChange={(e) => setResearchFilterYear(e.target.value)}
+                            onChange={(e) =>
+                              setResearchFilterYear(e.target.value)
+                            }
                           >
                             <option value="All">All Academic Years</option>
                             <option value="2026-27">2026-27</option>
@@ -3751,8 +3766,13 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter Research Details</h3>
-                              <p className="pub-form-desc">Provide academic year, candidate details, research title, completion status, and date</p>
+                              <h3 className="pub-form-title">
+                                Enter Research Details
+                              </h3>
+                              <p className="pub-form-desc">
+                                Provide academic year, candidate details,
+                                research title, completion status, and date
+                              </p>
                             </div>
                           </div>
                           <button
@@ -3764,11 +3784,18 @@ export default function FacultyDashboard({
                             <X size={16} />
                           </button>
                         </div>
-                        <form onSubmit={handleResearchFormSubmit} className="pub-form-body">
+                        <form
+                          onSubmit={handleResearchFormSubmit}
+                          className="pub-form-body"
+                        >
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resAcademicYear">
-                                Academic Year <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resAcademicYear"
+                              >
+                                Academic Year{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <select
                                 id="resAcademicYear"
@@ -3778,7 +3805,9 @@ export default function FacultyDashboard({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2026-27">
+                                  2026-27 (Current)
+                                </option>
                                 <option value="2025-26">2025-26</option>
                                 <option value="2024-25">2024-25</option>
                                 <option value="2023-24">2023-24</option>
@@ -3787,8 +3816,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resCandidateName">
-                                Candidate Name <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resCandidateName"
+                              >
+                                Candidate Name{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="resCandidateName"
@@ -3803,8 +3836,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resUsn">
-                                USN of Candidate <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resUsn"
+                              >
+                                USN of Candidate{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="resUsn"
@@ -3819,8 +3856,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resTitle">
-                                Research Title <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resTitle"
+                              >
+                                Research Title{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="resTitle"
@@ -3835,8 +3876,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resCompletionStatus">
-                                Completion Status <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resCompletionStatus"
+                              >
+                                Completion Status{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <select
                                 id="resCompletionStatus"
@@ -3846,17 +3891,30 @@ export default function FacultyDashboard({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="Course File Completion">Course File Completion</option>
-                                <option value="Progress 1 Completion">Progress 1 Completion</option>
-                                <option value="Progress 2 Completion">Progress 2 Completion</option>
+                                <option value="Course File Completion">
+                                  Course File Completion
+                                </option>
+                                <option value="Progress 1 Completion">
+                                  Progress 1 Completion
+                                </option>
+                                <option value="Progress 2 Completion">
+                                  Progress 2 Completion
+                                </option>
                                 <option value="Colloquium">Colloquium</option>
-                                <option value="Pre Synopsis">Pre Synopsis</option>
-                                <option value="Thesis Submission">Thesis Submission</option>
+                                <option value="Pre Synopsis">
+                                  Pre Synopsis
+                                </option>
+                                <option value="Thesis Submission">
+                                  Thesis Submission
+                                </option>
                               </select>
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="resDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="resDate"
+                              >
                                 Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -3872,14 +3930,19 @@ export default function FacultyDashboard({
                           </div>
 
                           <div className="pub-form-actions">
-                            <button type="submit" className="btn-primary-action">
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
                               <Check size={14} />
                               <span>Save Research Record</span>
                             </button>
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setResearchFormData(initialResearchFormState)}
+                              onClick={() =>
+                                setResearchFormData(initialResearchFormState)
+                              }
                             >
                               Reset
                             </button>
@@ -3900,7 +3963,8 @@ export default function FacultyDashboard({
                         <div className="empty-state-box">
                           <Sparkles size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No research records found for the selected Academic Year.
+                            No research records found for the selected Academic
+                            Year.
                           </p>
                           {researchFilterYear !== "All" && (
                             <button
@@ -3935,20 +3999,32 @@ export default function FacultyDashboard({
                                     <strong>{resItem.academicYear}</strong>
                                   </td>
                                   <td>
-                                    <strong>{resItem.candidateName || resItem.scholarName}</strong>
+                                    <strong>
+                                      {resItem.candidateName ||
+                                        resItem.scholarName}
+                                    </strong>
                                   </td>
                                   <td>
                                     <span className="erp-code-pill">
                                       {resItem.usn || "N/A"}
                                     </span>
                                   </td>
-                                  <td>{resItem.researchTitle || resItem.researchArea}</td>
+                                  <td>
+                                    {resItem.researchTitle ||
+                                      resItem.researchArea}
+                                  </td>
                                   <td>
                                     <span
                                       className={`status-badge ${
-                                        resItem.status.toLowerCase().includes("completion") ||
-                                        resItem.status.toLowerCase().includes("submission") ||
-                                        resItem.status.toLowerCase().includes("completed")
+                                        resItem.status
+                                          .toLowerCase()
+                                          .includes("completion") ||
+                                        resItem.status
+                                          .toLowerCase()
+                                          .includes("submission") ||
+                                        resItem.status
+                                          .toLowerCase()
+                                          .includes("completed")
                                           ? "completed"
                                           : "upcoming"
                                       }`}
@@ -3956,7 +4032,11 @@ export default function FacultyDashboard({
                                       {resItem.status}
                                     </span>
                                   </td>
-                                  <td>{resItem.researchDate || resItem.year || "-"}</td>
+                                  <td>
+                                    {resItem.researchDate ||
+                                      resItem.year ||
+                                      "-"}
+                                  </td>
                                   <td>
                                     <div className="achievement-row-actions">
                                       <button
@@ -3978,8 +4058,13 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete research record from DB"
                                         aria-label="Delete research record"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeleteResearch(resItem.id)}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
+                                        onClick={() =>
+                                          handleDeleteResearch(resItem.id)
+                                        }
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -4006,7 +4091,8 @@ export default function FacultyDashboard({
                           Academic Honors, Medals &amp; Recognitions
                         </h2>
                         <p className="toolbar-subheading">
-                          Awards and recognitions received from agencies, universities, and institutions stored in database
+                          Awards and recognitions received from agencies,
+                          universities, and institutions stored in database
                         </p>
                       </div>
                       <button
@@ -4014,8 +4100,14 @@ export default function FacultyDashboard({
                         className="btn-primary-action"
                         onClick={() => setShowAddAwardForm((prev) => !prev)}
                       >
-                        {showAddAwardForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddAwardForm ? "Close Form" : "Add Award"}</span>
+                        {showAddAwardForm ? (
+                          <X size={15} />
+                        ) : (
+                          <Plus size={15} />
+                        )}
+                        <span>
+                          {showAddAwardForm ? "Close Form" : "Add Award"}
+                        </span>
                       </button>
                     </div>
 
@@ -4060,8 +4152,13 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter Award Details</h3>
-                              <p className="pub-form-desc">Provide academic year, award name, agency, date, and upload certificate file</p>
+                              <h3 className="pub-form-title">
+                                Enter Award Details
+                              </h3>
+                              <p className="pub-form-desc">
+                                Provide academic year, award name, agency, date,
+                                and upload certificate file
+                              </p>
                             </div>
                           </div>
                           <button
@@ -4073,11 +4170,18 @@ export default function FacultyDashboard({
                             <X size={16} />
                           </button>
                         </div>
-                        <form onSubmit={handleAwardFormSubmit} className="pub-form-body">
+                        <form
+                          onSubmit={handleAwardFormSubmit}
+                          className="pub-form-body"
+                        >
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="awdAcademicYear">
-                                Academic Year <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="awdAcademicYear"
+                              >
+                                Academic Year{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <select
                                 id="awdAcademicYear"
@@ -4087,7 +4191,9 @@ export default function FacultyDashboard({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2026-27">
+                                  2026-27 (Current)
+                                </option>
                                 <option value="2025-26">2025-26</option>
                                 <option value="2024-25">2024-25</option>
                                 <option value="2023-24">2023-24</option>
@@ -4096,8 +4202,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="awdName">
-                                Name of the Award <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="awdName"
+                              >
+                                Name of the Award{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="awdName"
@@ -4112,7 +4222,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="awdAgency">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="awdAgency"
+                              >
                                 Award Agency <span className="req-star">*</span>
                               </label>
                               <input
@@ -4128,7 +4241,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="awdDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="awdDate"
+                              >
                                 Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -4168,14 +4284,19 @@ export default function FacultyDashboard({
                           </div>
 
                           <div className="pub-form-actions">
-                            <button type="submit" className="btn-primary-action">
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
                               <Check size={14} />
                               <span>Save Award</span>
                             </button>
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setAwardFormData(initialAwardFormState)}
+                              onClick={() =>
+                                setAwardFormData(initialAwardFormState)
+                              }
                             >
                               Reset
                             </button>
@@ -4226,9 +4347,17 @@ export default function FacultyDashboard({
                               {filteredAwards.map((awd, idx) => (
                                 <tr key={awd.id}>
                                   <td className="cell-idx">{idx + 1}</td>
-                                  <td><strong>{awd.academicYear}</strong></td>
-                                  <td><strong>{awd.awardName || awd.awardTitle}</strong></td>
-                                  <td>{awd.awardAgency || awd.conferringBody}</td>
+                                  <td>
+                                    <strong>{awd.academicYear}</strong>
+                                  </td>
+                                  <td>
+                                    <strong>
+                                      {awd.awardName || awd.awardTitle}
+                                    </strong>
+                                  </td>
+                                  <td>
+                                    {awd.awardAgency || awd.conferringBody}
+                                  </td>
                                   <td>{awd.awardDate || "-"}</td>
                                   <td>
                                     {awd.certificateName ? (
@@ -4261,8 +4390,13 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete award from DB"
                                         aria-label="Delete award"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeleteAward(awd.id)}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
+                                        onClick={() =>
+                                          handleDeleteAward(awd.id)
+                                        }
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -4289,7 +4423,8 @@ export default function FacultyDashboard({
                           Technical Workshops Record
                         </h2>
                         <p className="toolbar-subheading">
-                          Workshops attended or conducted, date duration, total days, and conducting organization
+                          Workshops attended or conducted, date duration, total
+                          days, and conducting organization
                         </p>
                       </div>
                       <button
@@ -4297,8 +4432,14 @@ export default function FacultyDashboard({
                         className="btn-primary-action"
                         onClick={() => setShowAddWorkshopForm((prev) => !prev)}
                       >
-                        {showAddWorkshopForm ? <X size={15} /> : <Plus size={15} />}
-                        <span>{showAddWorkshopForm ? "Close Form" : "Add Workshop"}</span>
+                        {showAddWorkshopForm ? (
+                          <X size={15} />
+                        ) : (
+                          <Plus size={15} />
+                        )}
+                        <span>
+                          {showAddWorkshopForm ? "Close Form" : "Add Workshop"}
+                        </span>
                       </button>
                     </div>
 
@@ -4315,7 +4456,9 @@ export default function FacultyDashboard({
                             id="wsAcademicYearFilter"
                             className="pub-filter-select"
                             value={workshopFilterYear}
-                            onChange={(e) => setWorkshopFilterYear(e.target.value)}
+                            onChange={(e) =>
+                              setWorkshopFilterYear(e.target.value)
+                            }
                           >
                             <option value="All">All Academic Years</option>
                             <option value="2026-27">2026-27</option>
@@ -4343,8 +4486,13 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter Workshop Details</h3>
-                              <p className="pub-form-desc">Select dates to auto-calculate total days and record the conducting organization</p>
+                              <h3 className="pub-form-title">
+                                Enter Workshop Details
+                              </h3>
+                              <p className="pub-form-desc">
+                                Select dates to auto-calculate total days and
+                                record the conducting organization
+                              </p>
                             </div>
                           </div>
                           <button
@@ -4356,11 +4504,18 @@ export default function FacultyDashboard({
                             <X size={16} />
                           </button>
                         </div>
-                        <form onSubmit={handleWorkshopFormSubmit} className="pub-form-body">
+                        <form
+                          onSubmit={handleWorkshopFormSubmit}
+                          className="pub-form-body"
+                        >
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsAcademicYear">
-                                Academic Year <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsAcademicYear"
+                              >
+                                Academic Year{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <select
                                 id="wsAcademicYear"
@@ -4370,7 +4525,9 @@ export default function FacultyDashboard({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2026-27">
+                                  2026-27 (Current)
+                                </option>
                                 <option value="2025-26">2025-26</option>
                                 <option value="2024-25">2024-25</option>
                                 <option value="2023-24">2023-24</option>
@@ -4379,8 +4536,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsTitle">
-                                Title of the Workshop <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsTitle"
+                              >
+                                Title of the Workshop{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="wsTitle"
@@ -4395,7 +4556,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsFromDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsFromDate"
+                              >
                                 From Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -4410,7 +4574,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsToDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsToDate"
+                              >
                                 To Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -4426,7 +4593,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsTotalDays">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsTotalDays"
+                              >
                                 Total Days (Auto-calculated)
                               </label>
                               <input
@@ -4441,13 +4611,21 @@ export default function FacultyDashboard({
                                 placeholder="Auto-calculated from dates"
                                 className="pub-form-input"
                                 readOnly
-                                style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#1e3a8a" }}
+                                style={{
+                                  backgroundColor: "#f8fafc",
+                                  fontWeight: 700,
+                                  color: "#1e3a8a",
+                                }}
                               />
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="wsConductedBy">
-                                Workshop Conducted By <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="wsConductedBy"
+                              >
+                                Workshop Conducted By{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="wsConductedBy"
@@ -4463,14 +4641,19 @@ export default function FacultyDashboard({
                           </div>
 
                           <div className="pub-form-actions">
-                            <button type="submit" className="btn-primary-action">
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
                               <Check size={14} />
                               <span>Save Workshop</span>
                             </button>
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setWorkshopFormData(initialWorkshopFormState)}
+                              onClick={() =>
+                                setWorkshopFormData(initialWorkshopFormState)
+                              }
                             >
                               Reset
                             </button>
@@ -4522,16 +4705,25 @@ export default function FacultyDashboard({
                               {filteredWorkshops.map((ws, idx) => (
                                 <tr key={ws.id}>
                                   <td className="cell-idx">{idx + 1}</td>
-                                  <td><strong>{ws.academicYear}</strong></td>
-                                  <td><strong>{ws.workshopTitle}</strong></td>
+                                  <td>
+                                    <strong>{ws.academicYear}</strong>
+                                  </td>
+                                  <td>
+                                    <strong>{ws.workshopTitle}</strong>
+                                  </td>
                                   <td>{ws.fromDate || "-"}</td>
                                   <td>{ws.toDate || "-"}</td>
                                   <td>
                                     <span className="erp-credit-badge">
-                                      {formatTotalDaysDisplay(ws.totalDays, ws.durationDates)}
+                                      {formatTotalDaysDisplay(
+                                        ws.totalDays,
+                                        ws.durationDates,
+                                      )}
                                     </span>
                                   </td>
-                                  <td>{ws.conductedBy || ws.organizingInstitute}</td>
+                                  <td>
+                                    {ws.conductedBy || ws.organizingInstitute}
+                                  </td>
                                   <td>
                                     <div className="achievement-row-actions">
                                       <button
@@ -4553,8 +4745,13 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete workshop from DB"
                                         aria-label="Delete workshop"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
-                                        onClick={() => handleDeleteWorkshop(ws.id)}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
+                                        onClick={() =>
+                                          handleDeleteWorkshop(ws.id)
+                                        }
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -4581,7 +4778,8 @@ export default function FacultyDashboard({
                           Faculty Development Programs (FDPs)
                         </h2>
                         <p className="toolbar-subheading">
-                          FDPs attended or conducted, date duration, total days, and conducting organization
+                          FDPs attended or conducted, date duration, total days,
+                          and conducting organization
                         </p>
                       </div>
                       <button
@@ -4635,8 +4833,13 @@ export default function FacultyDashboard({
                           <div className="pub-form-title-group">
                             <Plus size={16} className="text-primary" />
                             <div>
-                              <h3 className="pub-form-title">Enter FDP Details</h3>
-                              <p className="pub-form-desc">Select dates to auto-calculate total days and record the conducting organization</p>
+                              <h3 className="pub-form-title">
+                                Enter FDP Details
+                              </h3>
+                              <p className="pub-form-desc">
+                                Select dates to auto-calculate total days and
+                                record the conducting organization
+                              </p>
                             </div>
                           </div>
                           <button
@@ -4648,11 +4851,18 @@ export default function FacultyDashboard({
                             <X size={16} />
                           </button>
                         </div>
-                        <form onSubmit={handleFdpFormSubmit} className="pub-form-body">
+                        <form
+                          onSubmit={handleFdpFormSubmit}
+                          className="pub-form-body"
+                        >
                           <div className="pub-form-grid">
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpAcademicYear">
-                                Academic Year <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpAcademicYear"
+                              >
+                                Academic Year{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <select
                                 id="fdpAcademicYear"
@@ -4662,7 +4872,9 @@ export default function FacultyDashboard({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="2026-27">2026-27 (Current)</option>
+                                <option value="2026-27">
+                                  2026-27 (Current)
+                                </option>
                                 <option value="2025-26">2025-26</option>
                                 <option value="2024-25">2024-25</option>
                                 <option value="2023-24">2023-24</option>
@@ -4671,8 +4883,12 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpTitleInput">
-                                Title of the FDP <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpTitleInput"
+                              >
+                                Title of the FDP{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="fdpTitleInput"
@@ -4687,7 +4903,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpFromDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpFromDate"
+                              >
                                 From Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -4702,7 +4921,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpToDate">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpToDate"
+                              >
                                 To Date <span className="req-star">*</span>
                               </label>
                               <input
@@ -4718,7 +4940,10 @@ export default function FacultyDashboard({
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpTotalDays">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpTotalDays"
+                              >
                                 Total Days (Auto-calculated)
                               </label>
                               <input
@@ -4733,13 +4958,21 @@ export default function FacultyDashboard({
                                 placeholder="Auto-calculated from dates"
                                 className="pub-form-input"
                                 readOnly
-                                style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#1e3a8a" }}
+                                style={{
+                                  backgroundColor: "#f8fafc",
+                                  fontWeight: 700,
+                                  color: "#1e3a8a",
+                                }}
                               />
                             </div>
 
                             <div className="pub-form-field">
-                              <label className="pub-field-label" htmlFor="fdpConductedBy">
-                                FDP Conducted By <span className="req-star">*</span>
+                              <label
+                                className="pub-field-label"
+                                htmlFor="fdpConductedBy"
+                              >
+                                FDP Conducted By{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
                                 id="fdpConductedBy"
@@ -4755,14 +4988,19 @@ export default function FacultyDashboard({
                           </div>
 
                           <div className="pub-form-actions">
-                            <button type="submit" className="btn-primary-action">
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
                               <Check size={14} />
                               <span>Save FDP</span>
                             </button>
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setFdpFormData(initialFdpFormState)}
+                              onClick={() =>
+                                setFdpFormData(initialFdpFormState)
+                              }
                             >
                               Reset
                             </button>
@@ -4814,16 +5052,25 @@ export default function FacultyDashboard({
                               {filteredFdp.map((fdp, idx) => (
                                 <tr key={fdp.id}>
                                   <td className="cell-idx">{idx + 1}</td>
-                                  <td><strong>{fdp.academicYear}</strong></td>
-                                  <td><strong>{fdp.fdpTitle}</strong></td>
+                                  <td>
+                                    <strong>{fdp.academicYear}</strong>
+                                  </td>
+                                  <td>
+                                    <strong>{fdp.fdpTitle}</strong>
+                                  </td>
                                   <td>{fdp.fromDate || "-"}</td>
                                   <td>{fdp.toDate || "-"}</td>
                                   <td>
                                     <span className="erp-credit-badge">
-                                      {formatTotalDaysDisplay(fdp.totalDays, fdp.durationDates)}
+                                      {formatTotalDaysDisplay(
+                                        fdp.totalDays,
+                                        fdp.durationDates,
+                                      )}
                                     </span>
                                   </td>
-                                  <td>{fdp.conductedBy || fdp.organizingInstitute}</td>
+                                  <td>
+                                    {fdp.conductedBy || fdp.organizingInstitute}
+                                  </td>
                                   <td>
                                     <div className="achievement-row-actions">
                                       <button
@@ -4845,7 +5092,10 @@ export default function FacultyDashboard({
                                         className="achievement-action-btn"
                                         title="Delete FDP record from DB"
                                         aria-label="Delete FDP record"
-                                        style={{ color: "#ef4444", borderColor: "#fca5a5" }}
+                                        style={{
+                                          color: "#ef4444",
+                                          borderColor: "#fca5a5",
+                                        }}
                                         onClick={() => handleDeleteFdp(fdp.id)}
                                       >
                                         <Trash2 size={13} />
@@ -4864,10 +5114,14 @@ export default function FacultyDashboard({
               )}
 
               {/* ---------------- 8. SCHOLAR CONSOLIDATED ACHIEVEMENTS VIEW ---------------- */}
-              {(achievementsSubTab === "view" || achievementsSubTab === "reports") && (
+              {(achievementsSubTab === "view" ||
+                achievementsSubTab === "reports") && (
                 <div className="scholar-profile-page">
                   {/* Faculty Profile Header Card matching Profile Tab */}
-                  <div className="scholar-header-card" style={{ padding: 0, overflow: "hidden" }}>
+                  <div
+                    className="scholar-header-card"
+                    style={{ padding: 0, overflow: "hidden" }}
+                  >
                     <header className="faculty-resume-hero">
                       <div className="faculty-resume-avatar">
                         {registeredData?.photograph || profileImage ? (
@@ -4919,7 +5173,10 @@ export default function FacultyDashboard({
                     {/* Left Column: All Achievements Unified on One Page */}
                     <div className="scholar-main-col">
                       {/* Section 1: Research Publications (Google Scholar Table) */}
-                      <div id="scholar-publications" className="scholar-section-card">
+                      <div
+                        id="scholar-publications"
+                        className="scholar-section-card"
+                      >
                         <div className="scholar-section-head">
                           <div className="scholar-section-title-wrap">
                             <FileText size={18} className="scholar-sec-icon" />
@@ -4928,19 +5185,27 @@ export default function FacultyDashboard({
                                 Research Publications
                               </h3>
                               <span className="scholar-section-sub">
-                                Peer-reviewed journal papers and indexed conference proceedings
+                                Peer-reviewed journal papers and indexed
+                                conference proceedings
                               </span>
                             </div>
                           </div>
                           <div className="scholar-head-filter-actions">
                             <div className="scholar-inline-year-filter">
-                              <Filter size={13} className="scholar-filter-icon" />
-                              <span className="scholar-filter-label">Academic Year:</span>
+                              <Filter
+                                size={13}
+                                className="scholar-filter-icon"
+                              />
+                              <span className="scholar-filter-label">
+                                Academic Year:
+                              </span>
                               <select
                                 id="scholar-year-select"
                                 className="scholar-year-select"
                                 value={viewFilterYear}
-                                onChange={(e) => setViewFilterYear(e.target.value)}
+                                onChange={(e) =>
+                                  setViewFilterYear(e.target.value)
+                                }
                                 title="Filter by Academic Year"
                               >
                                 <option value="All">All Academic Years</option>
@@ -4952,7 +5217,10 @@ export default function FacultyDashboard({
                               </select>
                             </div>
                             <span className="scholar-count-badge">
-                              {viewPublications.length} {viewPublications.length === 1 ? "Article" : "Articles"}
+                              {viewPublications.length}{" "}
+                              {viewPublications.length === 1
+                                ? "Article"
+                                : "Articles"}
                             </span>
                           </div>
                         </div>
@@ -4962,20 +5230,28 @@ export default function FacultyDashboard({
                             <thead>
                               <tr>
                                 <th>TITLE</th>
-                                <th style={{ width: "100px", textAlign: "right" }}>YEAR</th>
+                                <th
+                                  style={{ width: "100px", textAlign: "right" }}
+                                >
+                                  YEAR
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
                               {viewPublications.length === 0 ? (
                                 <tr>
-                                  <td colSpan={2} className="scholar-empty-cell">
+                                  <td
+                                    colSpan={2}
+                                    className="scholar-empty-cell"
+                                  >
                                     <div className="scholar-empty-state">
                                       <p>
                                         {viewFilterYear === "All" ? (
                                           "No research publications added yet."
                                         ) : (
                                           <>
-                                            No research publications found for Academic Year{" "}
+                                            No research publications found for
+                                            Academic Year{" "}
                                             <strong>{viewFilterYear}</strong>.
                                           </>
                                         )}
@@ -4984,7 +5260,9 @@ export default function FacultyDashboard({
                                         <button
                                           type="button"
                                           className="btn-secondary-action scholar-empty-reset-btn"
-                                          onClick={() => setViewFilterYear("All")}
+                                          onClick={() =>
+                                            setViewFilterYear("All")
+                                          }
                                         >
                                           Show All Academic Years
                                         </button>
@@ -5012,17 +5290,22 @@ export default function FacultyDashboard({
                                       </a>
                                       <div className="scholar-pub-authors">
                                         {pub.author}
-                                        {pub.coAuthor ? `, ${pub.coAuthor}` : ""}
+                                        {pub.coAuthor
+                                          ? `, ${pub.coAuthor}`
+                                          : ""}
                                       </div>
                                       <div className="scholar-pub-journal">
                                         <em>{pub.journalConferenceName}</em>
                                       </div>
                                       <div className="scholar-pub-badges">
-                                        {pub.qFactor && pub.qFactor !== "Not Applicable" && (
-                                          <span className={`scholar-q-pill q-${pub.qFactor.toLowerCase()}`}>
-                                            {pub.qFactor}
-                                          </span>
-                                        )}
+                                        {pub.qFactor &&
+                                          pub.qFactor !== "Not Applicable" && (
+                                            <span
+                                              className={`scholar-q-pill q-${pub.qFactor.toLowerCase()}`}
+                                            >
+                                              {pub.qFactor}
+                                            </span>
+                                          )}
                                         <span className="scholar-type-pill">
                                           {pub.publicationType || "Journal"}
                                         </span>
@@ -5050,7 +5333,9 @@ export default function FacultyDashboard({
                                       </div>
                                     </td>
                                     <td className="scholar-year-cell">
-                                      {pub.year || pub.academicYear?.split("-")[0] || "—"}
+                                      {pub.year ||
+                                        pub.academicYear?.split("-")[0] ||
+                                        "—"}
                                     </td>
                                   </tr>
                                 ))
@@ -5061,16 +5346,23 @@ export default function FacultyDashboard({
                       </div>
 
                       {/* Section 2: Patents & IPR */}
-                      <div id="scholar-patents" className="scholar-section-card">
+                      <div
+                        id="scholar-patents"
+                        className="scholar-section-card"
+                      >
                         <div className="scholar-section-head">
                           <div className="scholar-section-title-wrap">
-                            <ShieldCheck size={18} className="scholar-sec-icon" />
+                            <ShieldCheck
+                              size={18}
+                              className="scholar-sec-icon"
+                            />
                             <div>
                               <h3 className="scholar-section-title">
                                 Patents &amp; Intellectual Property Rights (IPR)
                               </h3>
                               <span className="scholar-section-sub">
-                                Patents filed and granted with Indian and International Patent Offices
+                                Patents filed and granted with Indian and
+                                International Patent Offices
                               </span>
                             </div>
                           </div>
@@ -5081,8 +5373,14 @@ export default function FacultyDashboard({
 
                         <div className="scholar-items-list">
                           {viewPatents.length === 0 ? (
-                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
-                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                            <div
+                              className="scholar-item-card"
+                              style={{ textAlign: "center", padding: "1.5rem" }}
+                            >
+                              <p
+                                className="text-muted"
+                                style={{ margin: "0 0 0.5rem" }}
+                              >
                                 {viewFilterYear === "All"
                                   ? "No patents or IPR records logged yet."
                                   : `No patents found for Academic Year ${viewFilterYear}.`}
@@ -5103,7 +5401,10 @@ export default function FacultyDashboard({
                                 <div className="scholar-item-header">
                                   <h4
                                     className="scholar-item-title"
-                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    style={{
+                                      cursor: "pointer",
+                                      color: "#1a0dab",
+                                    }}
                                     title="Click to view full patent details"
                                     onClick={() =>
                                       setAchievementViewRecord({
@@ -5115,37 +5416,60 @@ export default function FacultyDashboard({
                                     {pat.title}
                                   </h4>
                                   <div className="scholar-item-tags">
-                                    <span className={`pat-status-badge ${pat.status.toLowerCase()}`}>
+                                    <span
+                                      className={`pat-status-badge ${pat.status.toLowerCase()}`}
+                                    >
                                       {pat.status === "Granted" && (
-                                        <CheckCircle2 size={11} style={{ marginRight: 3 }} />
+                                        <CheckCircle2
+                                          size={11}
+                                          style={{ marginRight: 3 }}
+                                        />
                                       )}
                                       {pat.status}
                                     </span>
-                                    <span className={`pat-type-badge type-${pat.patentType?.toLowerCase()}`}>
+                                    <span
+                                      className={`pat-type-badge type-${pat.patentType?.toLowerCase()}`}
+                                    >
                                       {pat.patentType}
                                     </span>
-                                    <span className="pub-year-badge">{pat.academicYear}</span>
+                                    <span className="pub-year-badge">
+                                      {pat.academicYear}
+                                    </span>
                                   </div>
                                 </div>
                                 <p className="scholar-item-meta">
-                                  Application No: <strong>{pat.applicationNumber}</strong>
+                                  Application No:{" "}
+                                  <strong>{pat.applicationNumber}</strong>
                                   {pat.filedDate && (
-                                    <> • Filed Date: <strong>{pat.filedDate}</strong></>
+                                    <>
+                                      {" "}
+                                      • Filed Date:{" "}
+                                      <strong>{pat.filedDate}</strong>
+                                    </>
                                   )}
                                   {pat.publishedDate && (
-                                    <> • Published Date: <strong>{pat.publishedDate}</strong></>
+                                    <>
+                                      {" "}
+                                      • Published Date:{" "}
+                                      <strong>{pat.publishedDate}</strong>
+                                    </>
                                   )}
                                 </p>
                                 <div className="scholar-item-footer">
                                   <span>
-                                    <strong>Applicant(s):</strong> {pat.applicantName}
-                                    {pat.coApplicantName ? ` • ${pat.coApplicantName}` : ""}
+                                    <strong>Applicant(s):</strong>{" "}
+                                    {pat.applicantName}
+                                    {pat.coApplicantName
+                                      ? ` • ${pat.coApplicantName}`
+                                      : ""}
                                   </span>
                                   {pat.certificateName && (
                                     <span
                                       className="pat-cert-pill"
                                       onClick={() =>
-                                        showToast(`Viewing certificate: ${pat.certificateName}`)
+                                        showToast(
+                                          `Viewing certificate: ${pat.certificateName}`,
+                                        )
                                       }
                                     >
                                       <FileText size={12} />
@@ -5160,28 +5484,49 @@ export default function FacultyDashboard({
                       </div>
 
                       {/* Section 3: Sponsored Research Projects & Grants */}
-                      <div id="scholar-funding" className="scholar-section-card">
+                      <div
+                        id="scholar-funding"
+                        className="scholar-section-card"
+                      >
                         <div className="scholar-section-head">
                           <div className="scholar-section-title-wrap">
-                            <TrendingUp size={18} className="scholar-sec-icon" />
+                            <TrendingUp
+                              size={18}
+                              className="scholar-sec-icon"
+                            />
                             <div>
                               <h3 className="scholar-section-title">
-                                Sponsored Research Projects &amp; Institutional Grants
+                                Sponsored Research Projects &amp; Institutional
+                                Grants
                               </h3>
                               <span className="scholar-section-sub">
-                                Extramural research funding from VTU, AICTE, and Government Agencies
+                                Extramural research funding from VTU, AICTE, and
+                                Government Agencies
                               </span>
                             </div>
                           </div>
                           <span className="scholar-count-badge">
-                            {viewFunding.length} Grants (₹ {viewFunding.reduce((acc, f) => acc + (Number(f.fundAmount) || 0), 0).toLocaleString("en-IN")})
+                            {viewFunding.length} Grants (₹{" "}
+                            {viewFunding
+                              .reduce(
+                                (acc, f) => acc + (Number(f.fundAmount) || 0),
+                                0,
+                              )
+                              .toLocaleString("en-IN")}
+                            )
                           </span>
                         </div>
 
                         <div className="scholar-items-list">
                           {viewFunding.length === 0 ? (
-                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
-                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                            <div
+                              className="scholar-item-card"
+                              style={{ textAlign: "center", padding: "1.5rem" }}
+                            >
+                              <p
+                                className="text-muted"
+                                style={{ margin: "0 0 0.5rem" }}
+                              >
                                 {viewFilterYear === "All"
                                   ? "No funding or grant records found."
                                   : `No funding records found for Academic Year ${viewFilterYear}.`}
@@ -5202,7 +5547,10 @@ export default function FacultyDashboard({
                                 <div className="scholar-item-header">
                                   <h4
                                     className="scholar-item-title"
-                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    style={{
+                                      cursor: "pointer",
+                                      color: "#1a0dab",
+                                    }}
                                     title="Click to view full funding details"
                                     onClick={() =>
                                       setAchievementViewRecord({
@@ -5214,14 +5562,24 @@ export default function FacultyDashboard({
                                     {fund.projectTitle}
                                   </h4>
                                   <span className="scholar-grant-amount">
-                                    ₹ {Number(fund.fundAmount || 0).toLocaleString("en-IN")}
+                                    ₹{" "}
+                                    {Number(
+                                      fund.fundAmount || 0,
+                                    ).toLocaleString("en-IN")}
                                   </span>
                                 </div>
                                 <p className="scholar-item-meta">
-                                  Sponsoring Body: <strong>{fund.agency}</strong> • Status:{" "}
-                                  <span className="scholar-status-text">{fund.status}</span>
+                                  Sponsoring Body:{" "}
+                                  <strong>{fund.agency}</strong> • Status:{" "}
+                                  <span className="scholar-status-text">
+                                    {fund.status}
+                                  </span>
                                   {fund.academicYear && (
-                                    <> • Academic Year: <strong>{fund.academicYear}</strong></>
+                                    <>
+                                      {" "}
+                                      • Academic Year:{" "}
+                                      <strong>{fund.academicYear}</strong>
+                                    </>
                                   )}
                                 </p>
                                 <div className="scholar-item-footer">
@@ -5243,7 +5601,10 @@ export default function FacultyDashboard({
                       </div>
 
                       {/* Section 4: Research Domains & Ph.D. Guidance */}
-                      <div id="scholar-research" className="scholar-section-card">
+                      <div
+                        id="scholar-research"
+                        className="scholar-section-card"
+                      >
                         <div className="scholar-section-head">
                           <div className="scholar-section-title-wrap">
                             <Sparkles size={18} className="scholar-sec-icon" />
@@ -5252,7 +5613,8 @@ export default function FacultyDashboard({
                                 Research Domains &amp; Doctoral Supervision
                               </h3>
                               <span className="scholar-section-sub">
-                                Recognized Research Center under Visvesvaraya Technological University
+                                Recognized Research Center under Visvesvaraya
+                                Technological University
                               </span>
                             </div>
                           </div>
@@ -5263,8 +5625,18 @@ export default function FacultyDashboard({
 
                         <div className="scholar-research-grid">
                           {viewResearch.length === 0 ? (
-                            <div className="scholar-item-card" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "1.5rem" }}>
-                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                            <div
+                              className="scholar-item-card"
+                              style={{
+                                gridColumn: "1 / -1",
+                                textAlign: "center",
+                                padding: "1.5rem",
+                              }}
+                            >
+                              <p
+                                className="text-muted"
+                                style={{ margin: "0 0 0.5rem" }}
+                              >
                                 {viewFilterYear === "All"
                                   ? "No research guidance records added yet."
                                   : `No research guidance records found for Academic Year ${viewFilterYear}.`}
@@ -5281,9 +5653,15 @@ export default function FacultyDashboard({
                             </div>
                           ) : (
                             viewResearch.map((resItem) => (
-                              <div key={resItem.id} className="scholar-research-box">
+                              <div
+                                key={resItem.id}
+                                className="scholar-research-box"
+                              >
                                 <h5
-                                  style={{ cursor: "pointer", color: "#1a0dab" }}
+                                  style={{
+                                    cursor: "pointer",
+                                    color: "#1a0dab",
+                                  }}
                                   title="Click to view full research details"
                                   onClick={() =>
                                     setAchievementViewRecord({
@@ -5292,16 +5670,46 @@ export default function FacultyDashboard({
                                     })
                                   }
                                 >
-                                  {resItem.researchTitle || resItem.researchArea}
+                                  {resItem.researchTitle ||
+                                    resItem.researchArea}
                                 </h5>
                                 <p>
-                                  <strong>Candidate Name:</strong> {resItem.candidateName || resItem.scholarName}{" "}
+                                  <strong>Candidate Name:</strong>{" "}
+                                  {resItem.candidateName || resItem.scholarName}{" "}
                                   {resItem.usn ? `(${resItem.usn})` : ""}
                                 </p>
-                                <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#64748b", display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                                  <span>Academic Year: <strong>{resItem.academicYear || "—"}</strong></span>
-                                  <span>• Date: <strong>{resItem.researchDate || resItem.year || "—"}</strong></span>
-                                  <span className="status-badge completed" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
+                                <div
+                                  style={{
+                                    marginTop: "0.5rem",
+                                    fontSize: "0.82rem",
+                                    color: "#64748b",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    flexWrap: "wrap",
+                                    gap: "8px",
+                                  }}
+                                >
+                                  <span>
+                                    Academic Year:{" "}
+                                    <strong>
+                                      {resItem.academicYear || "—"}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    • Date:{" "}
+                                    <strong>
+                                      {resItem.researchDate ||
+                                        resItem.year ||
+                                        "—"}
+                                    </strong>
+                                  </span>
+                                  <span
+                                    className="status-badge completed"
+                                    style={{
+                                      fontSize: "0.75rem",
+                                      padding: "2px 8px",
+                                    }}
+                                  >
                                     {resItem.status}
                                   </span>
                                 </div>
@@ -5321,17 +5729,26 @@ export default function FacultyDashboard({
                                 Academic Honors, Medals &amp; Recognitions
                               </h3>
                               <span className="scholar-section-sub">
-                                Professional elevations, merit plaques, and institutional recognitions
+                                Professional elevations, merit plaques, and
+                                institutional recognitions
                               </span>
                             </div>
                           </div>
-                          <span className="scholar-count-badge">{viewAwards.length} Honors</span>
+                          <span className="scholar-count-badge">
+                            {viewAwards.length} Honors
+                          </span>
                         </div>
 
                         <div className="scholar-awards-list">
                           {viewAwards.length === 0 ? (
-                            <div className="scholar-item-card" style={{ textAlign: "center", padding: "1.5rem" }}>
-                              <p className="text-muted" style={{ margin: "0 0 0.5rem" }}>
+                            <div
+                              className="scholar-item-card"
+                              style={{ textAlign: "center", padding: "1.5rem" }}
+                            >
+                              <p
+                                className="text-muted"
+                                style={{ margin: "0 0 0.5rem" }}
+                              >
                                 {viewFilterYear === "All"
                                   ? "No academic awards or recognitions recorded yet."
                                   : `No academic awards found for Academic Year ${viewFilterYear}.`}
@@ -5354,7 +5771,10 @@ export default function FacultyDashboard({
                                 </div>
                                 <div className="scholar-award-details">
                                   <h4
-                                    style={{ cursor: "pointer", color: "#1a0dab" }}
+                                    style={{
+                                      cursor: "pointer",
+                                      color: "#1a0dab",
+                                    }}
                                     title="Click to view full award details"
                                     onClick={() =>
                                       setAchievementViewRecord({
@@ -5365,12 +5785,24 @@ export default function FacultyDashboard({
                                   >
                                     {award.awardName || award.awardTitle}
                                   </h4>
-                                  {award.description && <p>{award.description}</p>}
+                                  {award.description && (
+                                    <p>{award.description}</p>
+                                  )}
                                   <span className="scholar-award-date">
-                                    Award Agency: <strong>{award.awardAgency || award.conferringBody}</strong>{" "}
-                                    {award.academicYear ? `• [${award.academicYear}]` : ""}{" "}
-                                    {award.awardDate ? `• Date: ${award.awardDate}` : ""}{" "}
-                                    {award.certificateName ? `• File: ${award.certificateName}` : ""}
+                                    Award Agency:{" "}
+                                    <strong>
+                                      {award.awardAgency ||
+                                        award.conferringBody}
+                                    </strong>{" "}
+                                    {award.academicYear
+                                      ? `• [${award.academicYear}]`
+                                      : ""}{" "}
+                                    {award.awardDate
+                                      ? `• Date: ${award.awardDate}`
+                                      : ""}{" "}
+                                    {award.certificateName
+                                      ? `• File: ${award.certificateName}`
+                                      : ""}
                                   </span>
                                 </div>
                               </div>
@@ -5380,16 +5812,24 @@ export default function FacultyDashboard({
                       </div>
 
                       {/* Section 6: Workshops & FDPs */}
-                      <div id="scholar-workshops" className="scholar-section-card">
+                      <div
+                        id="scholar-workshops"
+                        className="scholar-section-card"
+                      >
                         <div className="scholar-section-head">
                           <div className="scholar-section-title-wrap">
-                            <GraduationCap size={18} className="scholar-sec-icon" />
+                            <GraduationCap
+                              size={18}
+                              className="scholar-sec-icon"
+                            />
                             <div>
                               <h3 className="scholar-section-title">
-                                Workshops &amp; Faculty Development Programs (FDPs)
+                                Workshops &amp; Faculty Development Programs
+                                (FDPs)
                               </h3>
                               <span className="scholar-section-sub">
-                                Continuing education, pedagogical enhancements, and skill development
+                                Continuing education, pedagogical enhancements,
+                                and skill development
                               </span>
                             </div>
                           </div>
@@ -5409,9 +5849,17 @@ export default function FacultyDashboard({
                               </tr>
                             </thead>
                             <tbody>
-                              {viewWorkshops.length === 0 && viewFdp.length === 0 ? (
+                              {viewWorkshops.length === 0 &&
+                              viewFdp.length === 0 ? (
                                 <tr>
-                                  <td colSpan={4} style={{ textAlign: "center", padding: "1.5rem" }} className="text-muted">
+                                  <td
+                                    colSpan={4}
+                                    style={{
+                                      textAlign: "center",
+                                      padding: "1.5rem",
+                                    }}
+                                    className="text-muted"
+                                  >
                                     <p style={{ margin: "0 0 0.5rem" }}>
                                       {viewFilterYear === "All"
                                         ? "No workshops or FDP records logged yet."
@@ -5448,11 +5896,16 @@ export default function FacultyDashboard({
                                         >
                                           {fdp.fdpTitle}
                                         </a>
-                                        <div className="scholar-pub-journal">{fdp.conductedBy || fdp.organizingInstitute}</div>
+                                        <div className="scholar-pub-journal">
+                                          {fdp.conductedBy ||
+                                            fdp.organizingInstitute}
+                                        </div>
                                       </td>
                                       <td>
                                         <span className="grant-pill">FDP</span>{" "}
-                                        <span className="pub-year-badge">{fdp.academicYear}</span>
+                                        <span className="pub-year-badge">
+                                          {fdp.academicYear}
+                                        </span>
                                       </td>
                                       <td>
                                         {fdp.fromDate && fdp.toDate
@@ -5461,7 +5914,10 @@ export default function FacultyDashboard({
                                       </td>
                                       <td>
                                         <span className="erp-credit-badge">
-                                          {formatTotalDaysDisplay(fdp.totalDays, fdp.durationDates)}
+                                          {formatTotalDaysDisplay(
+                                            fdp.totalDays,
+                                            fdp.durationDates,
+                                          )}
                                         </span>
                                       </td>
                                     </tr>
@@ -5484,11 +5940,18 @@ export default function FacultyDashboard({
                                         >
                                           {ws.workshopTitle}
                                         </a>
-                                        <div className="scholar-pub-journal">{ws.conductedBy || ws.organizingInstitute}</div>
+                                        <div className="scholar-pub-journal">
+                                          {ws.conductedBy ||
+                                            ws.organizingInstitute}
+                                        </div>
                                       </td>
                                       <td>
-                                        <span className="grant-pill">Workshop</span>{" "}
-                                        <span className="pub-year-badge">{ws.academicYear}</span>
+                                        <span className="grant-pill">
+                                          Workshop
+                                        </span>{" "}
+                                        <span className="pub-year-badge">
+                                          {ws.academicYear}
+                                        </span>
                                       </td>
                                       <td>
                                         {ws.fromDate && ws.toDate
@@ -5497,7 +5960,10 @@ export default function FacultyDashboard({
                                       </td>
                                       <td>
                                         <span className="erp-credit-badge">
-                                          {formatTotalDaysDisplay(ws.totalDays, ws.durationDates)}
+                                          {formatTotalDaysDisplay(
+                                            ws.totalDays,
+                                            ws.durationDates,
+                                          )}
                                         </span>
                                       </td>
                                     </tr>
@@ -5519,7 +5985,8 @@ export default function FacultyDashboard({
                                 Official Compliance &amp; Appraisal Reports
                               </h3>
                               <span className="scholar-section-sub">
-                                Export formatted reports for NBA, NAAC, VTU, and Annual Faculty Appraisal
+                                Export formatted reports for NBA, NAAC, VTU, and
+                                Annual Faculty Appraisal
                               </span>
                             </div>
                           </div>
@@ -5530,7 +5997,9 @@ export default function FacultyDashboard({
                             type="button"
                             className="scholar-export-pill-btn"
                             onClick={() =>
-                              showToast("NBA Criterion 5 Report (PDF) generated and download started!")
+                              showToast(
+                                "NBA Criterion 5 Report (PDF) generated and download started!",
+                              )
                             }
                           >
                             <Download size={13} />
@@ -5540,7 +6009,9 @@ export default function FacultyDashboard({
                             type="button"
                             className="scholar-export-pill-btn"
                             onClick={() =>
-                              showToast("NAAC Criterion 3 Report (PDF) downloaded!")
+                              showToast(
+                                "NAAC Criterion 3 Report (PDF) downloaded!",
+                              )
                             }
                           >
                             <Download size={13} />
@@ -6099,7 +6570,8 @@ export default function FacultyDashboard({
                   !assignedSubjectsError &&
                   assignedSubjects.length === 0 && (
                     <div className="subject-empty-state" role="status">
-                      No subjects have been assigned to your faculty account by the HOD.
+                      No subjects have been assigned to your faculty account by
+                      the HOD.
                     </div>
                   )}
                 <div className="subject-selection-grid">
@@ -6286,7 +6758,9 @@ export default function FacultyDashboard({
                         <section className="subject-entry-section">
                           <div className="subject-entry-heading">
                             <div>
-                              <span className="subject-entry-kicker">Daily Attendance</span>
+                              <span className="subject-entry-kicker">
+                                Daily Attendance
+                              </span>
                               <h3>Student Attendance</h3>
                             </div>
                           </div>
@@ -6312,7 +6786,8 @@ export default function FacultyDashboard({
                                     (item) => item.time === event.target.value,
                                   );
                                   setAttendanceTime(event.target.value);
-                                  if (period) setAttendancePeriod(period.classNo);
+                                  if (period)
+                                    setAttendancePeriod(period.classNo);
                                 }}
                               >
                                 {CLASS_SCHEDULE.map((period) => (
@@ -6376,7 +6851,9 @@ export default function FacultyDashboard({
                               <tbody>
                                 {subjectRosterLoading ? (
                                   <tr>
-                                    <td colSpan="5">Loading enrolled students...</td>
+                                    <td colSpan="5">
+                                      Loading enrolled students...
+                                    </td>
                                   </tr>
                                 ) : subjectRosterError ? (
                                   <tr>
@@ -6385,75 +6862,89 @@ export default function FacultyDashboard({
                                 ) : subjectRoster.length === 0 ? (
                                   <tr>
                                     <td colSpan="5">
-                                      No students match this subject's department, academic year, semester, and section.
+                                      No students match this subject's
+                                      department, academic year, semester, and
+                                      section.
                                     </td>
                                   </tr>
-                                ) : subjectRoster.map((record, index) => {
-                                  const attendanceKey = `${selectedSubject.id}-${attendanceDate}-${record.studentId}`;
-                                  const statuses =
-                                    dailyAttendanceStatus[attendanceKey] ||
-                                    Array.from(
-                                      { length: CLASS_SCHEDULE.length },
-                                      (_, periodIndex) =>
-                                        record.attendanceByPeriod?.[periodIndex] ||
-                                        "P",
+                                ) : (
+                                  subjectRoster.map((record, index) => {
+                                    const attendanceKey = `${selectedSubject.id}-${attendanceDate}-${record.studentId}`;
+                                    const statuses =
+                                      dailyAttendanceStatus[attendanceKey] ||
+                                      Array.from(
+                                        { length: CLASS_SCHEDULE.length },
+                                        (_, periodIndex) =>
+                                          record.attendanceByPeriod?.[
+                                            periodIndex
+                                          ] || "P",
+                                      );
+                                    const selectedStatus =
+                                      statuses[attendancePeriod - 1] || "P";
+                                    return (
+                                      <tr key={record.studentId}>
+                                        <td>{index + 1}</td>
+                                        <td className="cell-code">
+                                          {record.studentId}
+                                        </td>
+                                        <td>{record.studentName}</td>
+                                        <td>
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              isAssessmentSubmitting ||
+                                              subjectRosterLoading
+                                            }
+                                            className={`attendance-mark-button ${
+                                              selectedStatus === "P"
+                                                ? "present"
+                                                : "absent"
+                                            }`}
+                                            title="Click to toggle Present / Absent"
+                                            onClick={() => {
+                                              const initialStatuses =
+                                                Array.from(
+                                                  {
+                                                    length:
+                                                      CLASS_SCHEDULE.length,
+                                                  },
+                                                  (_, periodIndex) =>
+                                                    record.attendanceByPeriod?.[
+                                                      periodIndex
+                                                    ] || "P",
+                                                );
+                                              setDailyAttendanceStatus(
+                                                (current) => ({
+                                                  ...current,
+                                                  [attendanceKey]: (
+                                                    current[attendanceKey] ||
+                                                    initialStatuses
+                                                  ).map((value, periodIndex) =>
+                                                    periodIndex ===
+                                                    attendancePeriod - 1
+                                                      ? value === "P"
+                                                        ? "A"
+                                                        : "P"
+                                                      : value,
+                                                  ),
+                                                }),
+                                              );
+                                            }}
+                                          >
+                                            {selectedStatus}
+                                          </button>
+                                        </td>
+                                        <td>
+                                          <strong className="attendance-percent">
+                                            {record.attendancePercent == null
+                                              ? "—"
+                                              : `${Number(record.attendancePercent).toFixed(1)}%`}
+                                          </strong>
+                                        </td>
+                                      </tr>
                                     );
-                                  const selectedStatus =
-                                    statuses[attendancePeriod - 1] || "P";
-                                  return (
-                                    <tr key={record.studentId}>
-                                      <td>{index + 1}</td>
-                                      <td className="cell-code">{record.studentId}</td>
-                                      <td>{record.studentName}</td>
-                                      <td>
-                                        <button
-                                          type="button"
-                                          disabled={
-                                            isAssessmentSubmitting ||
-                                            subjectRosterLoading
-                                          }
-                                          className={`attendance-mark-button ${
-                                            selectedStatus === "P"
-                                              ? "present"
-                                              : "absent"
-                                          }`}
-                                          title="Click to toggle Present / Absent"
-                                          onClick={() => {
-                                            const initialStatuses = Array.from(
-                                              { length: CLASS_SCHEDULE.length },
-                                              (_, periodIndex) =>
-                                                record.attendanceByPeriod?.[
-                                                  periodIndex
-                                                ] || "P",
-                                            );
-                                            setDailyAttendanceStatus((current) => ({
-                                              ...current,
-                                              [attendanceKey]: (
-                                                current[attendanceKey] ||
-                                                initialStatuses
-                                              ).map((value, periodIndex) =>
-                                                periodIndex === attendancePeriod - 1
-                                                  ? value === "P"
-                                                    ? "A"
-                                                    : "P"
-                                                  : value,
-                                              ),
-                                            }));
-                                          }}
-                                        >
-                                          {selectedStatus}
-                                        </button>
-                                      </td>
-                                      <td>
-                                        <strong className="attendance-percent">
-                                          {record.attendancePercent == null
-                                            ? "—"
-                                            : `${Number(record.attendancePercent).toFixed(1)}%`}
-                                        </strong>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
+                                  })
+                                )}
                               </tbody>
                             </table>
                           </div>
@@ -6462,7 +6953,9 @@ export default function FacultyDashboard({
                         <section className="subject-entry-section lesson-entry-section">
                           <div className="subject-entry-heading">
                             <div>
-                              <span className="subject-entry-kicker">Lesson Plan Execution</span>
+                              <span className="subject-entry-kicker">
+                                Lesson Plan Execution
+                              </span>
                               <h3>Daily Delivery Report</h3>
                             </div>
                             <span className="delivery-period-pill">
@@ -6470,83 +6963,116 @@ export default function FacultyDashboard({
                             </span>
                           </div>
                           <div className="lesson-plan-grid">
-                            {[lessonExecution[attendancePeriod - 1]].map((lesson) => {
-                              const index = attendancePeriod - 1;
-                              return (
-                              <article className="lesson-plan-card" key={index}>
-                                <div className="lesson-card-header">
-                                  <strong>Class {index + 1}</strong>
-                                  <span>{CLASS_SCHEDULE[index].time}</span>
-                                </div>
-                                <div className="lesson-approved-plan">
-                                  <span>Planned topic</span>
-                                  <strong>{lesson.plannedTopic}</strong>
-                                  <small>Approved lesson plan: Unit {index + 1}</small>
-                                </div>
-                                <div className="lesson-entry-fields">
-                                <label>
-                                  Actual topic covered
-                                  <input
-                                    type="text"
-                                    value={lesson.actualTopic}
-                                    placeholder="Enter topic covered"
-                                    onChange={(event) =>
-                                      setLessonExecution((current) =>
-                                        current.map((item, itemIndex) =>
-                                          itemIndex === index
-                                            ? { ...item, actualTopic: event.target.value }
-                                            : item,
-                                        ),
-                                      )
-                                    }
-                                  />
-                                </label>
-                                <label>
-                                  Execution status
-                                  <select
-                                    value={lesson.status}
-                                    onChange={(event) =>
-                                      setLessonExecution((current) =>
-                                        current.map((item, itemIndex) =>
-                                          itemIndex === index
-                                            ? { ...item, status: event.target.value }
-                                            : item,
-                                        ),
-                                      )
-                                    }
+                            {[lessonExecution[attendancePeriod - 1]].map(
+                              (lesson) => {
+                                const index = attendancePeriod - 1;
+                                return (
+                                  <article
+                                    className="lesson-plan-card"
+                                    key={index}
                                   >
-                                    <option value="">Select status</option>
-                                    <option value="Completed">Completed</option>
-                                    <option value="Partial">Partial</option>
-                                    <option value="Not Covered">Not Covered</option>
-                                  </select>
-                                </label>
-                                <label>
-                                  Execution remarks
-                                  <textarea
-                                    rows="2"
-                                    value={lesson.remarks}
-                                    placeholder="Add remarks"
-                                    onChange={(event) =>
-                                      setLessonExecution((current) =>
-                                        current.map((item, itemIndex) =>
-                                          itemIndex === index
-                                            ? { ...item, remarks: event.target.value }
-                                            : item,
-                                        ),
-                                      )
-                                    }
-                                  />
-                                </label>
-                                </div>
-                              </article>
-                              );
-                            })}
+                                    <div className="lesson-card-header">
+                                      <strong>Class {index + 1}</strong>
+                                      <span>{CLASS_SCHEDULE[index].time}</span>
+                                    </div>
+                                    <div className="lesson-approved-plan">
+                                      <span>Planned topic</span>
+                                      <strong>{lesson.plannedTopic}</strong>
+                                      <small>
+                                        Approved lesson plan: Unit {index + 1}
+                                      </small>
+                                    </div>
+                                    <div className="lesson-entry-fields">
+                                      <label>
+                                        Actual topic covered
+                                        <input
+                                          type="text"
+                                          value={lesson.actualTopic}
+                                          placeholder="Enter topic covered"
+                                          onChange={(event) =>
+                                            setLessonExecution((current) =>
+                                              current.map((item, itemIndex) =>
+                                                itemIndex === index
+                                                  ? {
+                                                      ...item,
+                                                      actualTopic:
+                                                        event.target.value,
+                                                    }
+                                                  : item,
+                                              ),
+                                            )
+                                          }
+                                        />
+                                      </label>
+                                      <label>
+                                        Execution status
+                                        <select
+                                          value={lesson.status}
+                                          onChange={(event) =>
+                                            setLessonExecution((current) =>
+                                              current.map((item, itemIndex) =>
+                                                itemIndex === index
+                                                  ? {
+                                                      ...item,
+                                                      status:
+                                                        event.target.value,
+                                                    }
+                                                  : item,
+                                              ),
+                                            )
+                                          }
+                                        >
+                                          <option value="">
+                                            Select status
+                                          </option>
+                                          <option value="Completed">
+                                            Completed
+                                          </option>
+                                          <option value="Partial">
+                                            Partial
+                                          </option>
+                                          <option value="Not Covered">
+                                            Not Covered
+                                          </option>
+                                        </select>
+                                      </label>
+                                      <label>
+                                        Execution remarks
+                                        <textarea
+                                          rows="2"
+                                          value={lesson.remarks}
+                                          placeholder="Add remarks"
+                                          onChange={(event) =>
+                                            setLessonExecution((current) =>
+                                              current.map((item, itemIndex) =>
+                                                itemIndex === index
+                                                  ? {
+                                                      ...item,
+                                                      remarks:
+                                                        event.target.value,
+                                                    }
+                                                  : item,
+                                              ),
+                                            )
+                                          }
+                                        />
+                                      </label>
+                                    </div>
+                                  </article>
+                                );
+                              },
+                            )}
                           </div>
                         </section>
 
                         {subjectFormStatus && (
-                          <Toast message={subjectFormStatus.message} type={subjectFormStatus.isError ? "error" : "success"} onClose={() => setSubjectFormStatus("")} />
+                          <Toast
+                            message={subjectFormStatus.message}
+                            type={
+                              subjectFormStatus.isError ? "error" : "success"
+                            }
+                            onClose={() => setSubjectFormStatus("")}
+                          />
                         )}
                         <div className="subject-form-actions">
                           <button
@@ -6577,17 +7103,21 @@ export default function FacultyDashboard({
                         <section className="subject-entry-section ia-entry-section">
                           <div className="subject-entry-heading">
                             <div>
-                              <span className="subject-entry-kicker">Internal Assessment</span>
+                              <span className="subject-entry-kicker">
+                                Internal Assessment
+                              </span>
                               <h3>IA Marks Entry</h3>
                             </div>
-                            <span className="delivery-period-pill">Maximum marks enforced</span>
+                            <span className="delivery-period-pill">
+                              Maximum marks enforced
+                            </span>
                           </div>
                           <div className="ia-upload-toolbar">
                             <div className="ia-upload-copy">
                               <strong>Upload Excel Marks</strong>
                               <span>
-                                Upload .xlsx, .xls or .csv using USN as the matching
-                                field.
+                                Upload .xlsx, .xls or .csv using USN as the
+                                matching field.
                               </span>
                             </div>
                             <div className="ia-upload-actions">
@@ -6625,7 +7155,8 @@ export default function FacultyDashboard({
                             </div>
                             {iaExcelFileName && (
                               <p className="ia-upload-file">
-                                Imported file: <strong>{iaExcelFileName}</strong>
+                                Imported file:{" "}
+                                <strong>{iaExcelFileName}</strong>
                               </p>
                             )}
                           </div>
@@ -6636,85 +7167,132 @@ export default function FacultyDashboard({
                                   <th>Sl. No.</th>
                                   <th>USN</th>
                                   <th>Student Name</th>
-                                  {IA_MARK_COLUMNS.map(({ field, label, maximum }) => (
-                                    <th key={field} scope="col">
-                                      {label}{maximum != null && <small> /{maximum}</small>}
-                                    </th>
-                                  ))}
+                                  {IA_MARK_COLUMNS.map(
+                                    ({ field, label, maximum }) => (
+                                      <th key={field} scope="col">
+                                        {label}
+                                        {maximum != null && (
+                                          <small> /{maximum}</small>
+                                        )}
+                                      </th>
+                                    ),
+                                  )}
                                 </tr>
                               </thead>
                               <tbody>
                                 {subjectRosterLoading ? (
                                   <tr>
-                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>Loading enrolled students...</td>
+                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>
+                                      Loading enrolled students...
+                                    </td>
                                   </tr>
                                 ) : subjectRosterError ? (
                                   <tr>
-                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>{subjectRosterError}</td>
+                                    <td colSpan={IA_TABLE_COLUMN_COUNT}>
+                                      {subjectRosterError}
+                                    </td>
                                   </tr>
                                 ) : subjectRoster.length === 0 ? (
                                   <tr>
                                     <td colSpan={IA_TABLE_COLUMN_COUNT}>
-                                      No students match this subject's department, academic year, semester, and section.
+                                      No students match this subject's
+                                      department, academic year, semester, and
+                                      section.
                                     </td>
                                   </tr>
-                                ) : subjectRoster.map((record, index) => {
-                                  const draftKey = `${selectedSubject.id}-${record.studentId}`;
-                                  const draft = iaMarksDraft[draftKey] || {
-                                    ia1: record.iaMarks?.ia1 ?? "",
-                                    ia2: record.iaMarks?.ia2 ?? "",
-                                    task1: record.iaMarks?.task1 ?? "",
-                                    task2: record.iaMarks?.task2 ?? "",
-                                    external: record.iaMarks?.external ?? "",
-                                  };
-                                  const updateIa = (field, value, maximum = null) => {
-                                    const parsed = readIaMark(value);
-                                    const numericValue = parsed == null ? "" : Math.max(0, Math.min(parsed, maximum ?? Infinity));
-                                    setIaMarksDraft((current) => ({
-                                      ...current,
-                                      [draftKey]: {
-                                        ...(current[draftKey] ?? draft),
-                                        [field]: numericValue,
-                                      },
-                                    }));
-                                  };
-                                  const results = {
-                                    ...calculateIaResults(draft),
-                                    creditPoints: selectedSubjectCredits,
-                                  };
-                                  return (
-                                    <tr key={record.studentId}>
-                                      <td>{index + 1}</td>
-                                      <td className="cell-code">{record.studentId}</td>
-                                      <td>{record.studentName}</td>
-                                      {IA_MARK_COLUMNS.map(({ field, label, maximum, editable }) => (
-                                        <td key={field}>
-                                          {editable ? (
-                                            <input
-                                              className="ia-mark-input"
-                                              type="number"
-                                              min="0"
-                                              max={maximum}
-                                              step="any"
-                                              disabled={isSubmittingIaMarks}
-                                              aria-label={`${label} marks for ${record.studentName}`}
-                                              value={draft[field]}
-                                              onChange={(event) =>
-                                                updateIa(field, event.target.value, maximum)
-                                              }
-                                            />
-                                          ) : formatIaResult(results[field])}
+                                ) : (
+                                  subjectRoster.map((record, index) => {
+                                    const draftKey = `${selectedSubject.id}-${record.studentId}`;
+                                    const draft = iaMarksDraft[draftKey] || {
+                                      ia1: record.iaMarks?.ia1 ?? "",
+                                      ia2: record.iaMarks?.ia2 ?? "",
+                                      task1: record.iaMarks?.task1 ?? "",
+                                      task2: record.iaMarks?.task2 ?? "",
+                                      external: record.iaMarks?.external ?? "",
+                                    };
+                                    const updateIa = (
+                                      field,
+                                      value,
+                                      maximum = null,
+                                    ) => {
+                                      const parsed = readIaMark(value);
+                                      const numericValue =
+                                        parsed == null
+                                          ? ""
+                                          : Math.max(
+                                              0,
+                                              Math.min(
+                                                parsed,
+                                                maximum ?? Infinity,
+                                              ),
+                                            );
+                                      setIaMarksDraft((current) => ({
+                                        ...current,
+                                        [draftKey]: {
+                                          ...(current[draftKey] ?? draft),
+                                          [field]: numericValue,
+                                        },
+                                      }));
+                                    };
+                                    const results = {
+                                      ...calculateIaResults(draft),
+                                      creditPoints: selectedSubjectCredits,
+                                    };
+                                    return (
+                                      <tr key={record.studentId}>
+                                        <td>{index + 1}</td>
+                                        <td className="cell-code">
+                                          {record.studentId}
                                         </td>
-                                      ))}
-                                    </tr>
-                                  );
-                                })}
+                                        <td>{record.studentName}</td>
+                                        {IA_MARK_COLUMNS.map(
+                                          ({
+                                            field,
+                                            label,
+                                            maximum,
+                                            editable,
+                                          }) => (
+                                            <td key={field}>
+                                              {editable ? (
+                                                <input
+                                                  className="ia-mark-input"
+                                                  type="number"
+                                                  min="0"
+                                                  max={maximum}
+                                                  step="any"
+                                                  disabled={isSubmittingIaMarks}
+                                                  aria-label={`${label} marks for ${record.studentName}`}
+                                                  value={draft[field]}
+                                                  onChange={(event) =>
+                                                    updateIa(
+                                                      field,
+                                                      event.target.value,
+                                                      maximum,
+                                                    )
+                                                  }
+                                                />
+                                              ) : (
+                                                formatIaResult(results[field])
+                                              )}
+                                            </td>
+                                          ),
+                                        )}
+                                      </tr>
+                                    );
+                                  })
+                                )}
                               </tbody>
                             </table>
                           </div>
                         </section>
                         {subjectFormStatus && (
-                          <Toast message={subjectFormStatus.message} type={subjectFormStatus.isError ? "error" : "success"} onClose={() => setSubjectFormStatus("")} />
+                          <Toast
+                            message={subjectFormStatus.message}
+                            type={
+                              subjectFormStatus.isError ? "error" : "success"
+                            }
+                            onClose={() => setSubjectFormStatus("")}
+                          />
                         )}
                         <div className="subject-form-actions">
                           <button
@@ -7168,7 +7746,9 @@ export default function FacultyDashboard({
                 <aside className="leave-history-card">
                   <h3>Recent Requests</h3>
                   {leaveHistory.length === 0 ? (
-                    <p className="leave-history-empty">No leave requests submitted.</p>
+                    <p className="leave-history-empty">
+                      No leave requests submitted.
+                    </p>
                   ) : (
                     leaveHistory
                       .filter(
@@ -7185,7 +7765,9 @@ export default function FacultyDashboard({
                               {item.fromDate} to {item.toDate}
                             </span>
                           </div>
-                          <span className={`leave-status status-${item.status.toLowerCase()}`}>
+                          <span
+                            className={`leave-status status-${item.status.toLowerCase()}`}
+                          >
                             {item.status}
                           </span>
                         </div>
@@ -7318,12 +7900,19 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                      {label === "DOI Link" &&
+                      value &&
+                      String(value).startsWith("http") ? (
                         <a
                           href={value}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                          style={{
+                            color: "#1a0dab",
+                            textDecoration: "underline",
+                            wordBreak: "break-all",
+                            fontWeight: 600,
+                          }}
                         >
                           {value}
                         </a>
@@ -7365,12 +7954,19 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                      {label === "DOI Link" &&
+                      value &&
+                      String(value).startsWith("http") ? (
                         <a
                           href={value}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                          style={{
+                            color: "#1a0dab",
+                            textDecoration: "underline",
+                            wordBreak: "break-all",
+                            fontWeight: 600,
+                          }}
                         >
                           {value}
                         </a>
@@ -7408,12 +8004,19 @@ export default function FacultyDashboard({
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
-                      {label === "DOI Link" && value && String(value).startsWith("http") ? (
+                      {label === "DOI Link" &&
+                      value &&
+                      String(value).startsWith("http") ? (
                         <a
                           href={value}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ color: "#1a0dab", textDecoration: "underline", wordBreak: "break-all", fontWeight: 600 }}
+                          style={{
+                            color: "#1a0dab",
+                            textDecoration: "underline",
+                            wordBreak: "break-all",
+                            fontWeight: 600,
+                          }}
                         >
                           {value}
                         </a>

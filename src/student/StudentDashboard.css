@@ -666,7 +666,7 @@
   width: 26px;
   height: 26px;
   border-radius: 4px;
-  background: var(--student-navy);
+  background: #0369a1;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -792,8 +792,9 @@
 
 .student-record-header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 20px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--student-border);
@@ -818,6 +819,13 @@
   margin: 0;
   color: var(--student-text-muted);
   font-size: 0.92rem;
+}
+
+.student-record-header .student-record-number {
+  margin: 7px 0;
+  color: var(--student-accent);
+  font-family: "SF Mono", Consolas, monospace;
+  font-weight: 700;
 }
 
 .student-record-usn {
@@ -1256,7 +1264,9 @@
   border: 1px solid #bbf7d0;
 }
 
-.portal-alert-inline > svg { flex-shrink: 0; }
+.portal-alert-inline > svg {
+  flex-shrink: 0;
+}
 .activity-alert-close {
   display: inline-flex;
   align-items: center;
@@ -1270,8 +1280,13 @@
   background: transparent;
   cursor: pointer;
 }
-.activity-alert-close:hover { background: rgba(0, 0, 0, 0.06); }
-.activity-alert-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.activity-alert-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.activity-alert-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 
 .portal-alert-inline.alert-error {
   background: #fee2e2;

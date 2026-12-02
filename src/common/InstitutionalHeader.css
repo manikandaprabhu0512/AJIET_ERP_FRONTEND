@@ -1,23 +1,31 @@
+:root {
+  --institutional-content-width: 95%;
+}
+
 .erp-masthead {
-  position: relative;
-  z-index: 2;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 2px solid #e2e8f0;
-  width: 95%;
+  width: 100%;
   box-sizing: border-box;
-  margin: 10px auto 0;
+  margin: 0;
+  padding: 0;
   flex-shrink: 0;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
-  border-radius: 80px;
+  border-radius: 0;
 }
 
 .masthead-main-row {
   width: 100%;
-  max-width: 96vw;
-  margin: 0 auto;
-  padding: clamp(8px, 1.2vh, 16px) clamp(16px, 2.5vw, 48px);
+  max-width: none;
+  margin: 0;
+  padding: 14px clamp(20px, 2.5vw, 48px);
   display: flex;
   align-items: center;
   gap: clamp(14px, 2vw, 28px);
@@ -60,8 +68,8 @@
 
 .masthead-college-name {
   font-size: clamp(1rem, 1.25vw, 1.7rem);
-  font-weight: 800;
-  color: var(--erp-navy);
+  font-weight: extra-bold;
+  color: #042d57;
   margin: 0;
   letter-spacing: 0.3px;
   line-height: 1.2;
@@ -128,7 +136,6 @@
   font-family: "SF Mono", Consolas, monospace;
 }
 
-
 @media (max-width: 860px) {
   .masthead-main-row {
     flex-direction: column;
@@ -148,8 +155,8 @@
     width: 100%;
     border-radius: 0%;
     margin: 0%;
-    border-bottom-left-radius: 10px;
-    border-bottom-right-radius: 10px;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
   .masthead-main-row {
     flex-direction: row;
@@ -179,7 +186,9 @@
   .system-live-clock {
     font-size: 0.72rem;
   }
-  .masthead-text-col { display: none; }
+  .masthead-text-col {
+    display: none;
+  }
 }
 .institutional-datetime {
   display: flex;
@@ -190,22 +199,37 @@
 .institutional-datetime-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #081a3a;
+  justify-content: center;
+  gap: 8px;
+  min-width: 150px;
+  padding: 12px 18px;
+  border-radius: 80px;
+  background: var(--erp-navy);
   color: #ffffff;
-  font: 500 clamp(0.7rem, 0.74vw, 0.9rem)/1.35 Consolas, monospace;
+  font:
+    500 1rem/1.35 Consolas,
+    monospace;
   white-space: nowrap;
 }
 
-.institutional-datetime-badge svg { flex-shrink: 0; }
+.institutional-datetime-badge svg {
+  flex-shrink: 0;
+}
 
 @media (max-width: 400px) {
-  .institutional-datetime-badge svg { display: none; }
+  .institutional-datetime-badge svg {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
-  .institutional-datetime { gap: 5px; }
-  .institutional-datetime-badge { gap: 4px; padding: 8px 6px; font-size: 0.65rem; }
+  .institutional-datetime {
+    gap: 5px;
+  }
+  .institutional-datetime-badge {
+    min-width: 0;
+    gap: 4px;
+    padding: 8px 6px;
+    font-size: 0.65rem;
+  }
 }

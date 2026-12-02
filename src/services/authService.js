@@ -40,10 +40,10 @@ const DEFAULT_USERS = {
   },
 
   // 2. Faculty
-  'ABCDE12345': {
-    id: 'ABCDE12345',
-    username: 'ABCDE12345',
-    password: 'ABCDE12345',
+  'CS0001': {
+    id: 'CS0001',
+    username: 'CS0001',
+    password: 'CS0001',
     role: 'faculty',
     subRole: 'Faculty',
     category: 'faculty',
@@ -222,6 +222,10 @@ export const validateUsnFormat = (usn) => {
 };
 
 // Staff ID Validation: 10 chars
+export const validateFacultyIdFormat = (facultyId) => {
+  return typeof facultyId === 'string' && /^[A-Z]{2}\d{4}$/.test(facultyId.trim().toUpperCase());
+};
+
 export const validateStaffIdFormat = (staffId) => {
   if (!staffId || typeof staffId !== 'string') return false;
   const cleaned = staffId.trim().toUpperCase();
@@ -275,10 +279,12 @@ export const attemptLogin = (identifier, password, portalCategory, subRole = nul
       };
       saveUser(user);
     } else {
-      if (!validateStaffIdFormat(cleanId)) {
+      if (portalCategory === 'faculty' ? !validateFacultyIdFormat(cleanId) : !validateStaffIdFormat(cleanId)) {
         return {
           success: false,
-          error: 'Staff ID must be exactly 10 alphanumeric characters (e.g. ABCDE12345).'
+          error: portalCategory === 'faculty'
+            ? 'Faculty ID must contain 2 department letters followed by 4 digits (e.g. EC0001).'
+            : 'Staff ID must be exactly 10 alphanumeric characters (e.g. ABCDE12345).'
         };
       }
       user = {

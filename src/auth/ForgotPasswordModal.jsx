@@ -5,7 +5,8 @@ import {
   getStoredUsers,
   generateRandomOtp,
   validateUsnFormat,
-  validateStaffIdFormat
+  validateStaffIdFormat,
+  validateFacultyIdFormat
 } from '../services/authService';
 
 export default function ForgotPasswordModal({
@@ -39,6 +40,11 @@ export default function ForgotPasswordModal({
 
     if (portalType === 'management' && !validateStaffIdFormat(cleanId)) {
       setErrorMessage('Staff ID must be 10 characters (e.g. ABCDE12345).');
+      return;
+    }
+
+    if (portalType === 'faculty' && !validateFacultyIdFormat(cleanId) && !validateStaffIdFormat(cleanId)) {
+      setErrorMessage('Faculty ID must contain 2 department letters followed by 4 digits (e.g. EC0001).');
       return;
     }
 
@@ -79,7 +85,9 @@ export default function ForgotPasswordModal({
           <p className="forgot-modal-subtitle">
             {portalType === 'student'
               ? 'Enter your 10-character USN to receive a password reset OTP on your registered email.'
-              : 'Enter your 10-character Staff ID to receive a password reset OTP on your registered email.'}
+              : portalType === 'faculty'
+                ? 'Enter your Faculty ID (e.g. EC0001) to receive a password reset OTP on your registered email.'
+                : 'Enter your 10-character Staff ID to receive a password reset OTP on your registered email.'}
           </p>
         </div>
 
@@ -99,7 +107,7 @@ export default function ForgotPasswordModal({
               <input
                 type="text"
                 className="forgot-input"
-                placeholder={portalType === 'student' ? 'e.g. 4JK26AB123' : 'e.g. ABCDE12345'}
+                placeholder={portalType === 'student' ? 'e.g. 4JK26AB123' : portalType === 'faculty' ? 'e.g. EC0001' : 'e.g. ABCDE12345'}
                 maxLength={10}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value.toUpperCase())}
@@ -107,7 +115,7 @@ export default function ForgotPasswordModal({
                 required
               />
             </div>
-            <span className="input-hint">Strictly 10 alphanumeric characters</span>
+            <span className="input-hint">{portalType === 'faculty' ? '2 department letters + 4 digits (e.g. EC0001)' : 'Strictly 10 alphanumeric characters'}</span>
           </div>
 
           <div className="forgot-actions">
