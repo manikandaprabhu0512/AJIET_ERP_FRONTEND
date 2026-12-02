@@ -346,8 +346,11 @@ export async function getStudentGradesApi(usn, semester = null, token = "") {
   return data;
 }
 
-export async function getStudentActivitiesApi(usn) {
-  const res = await fetch(`${API_BASE_URL}/academic/student-activities/${usn}`);
+export async function getStudentActivitiesApi(usn, token = "") {
+  const res = await fetch(`${API_BASE_URL}/academic/student-activities/${encodeURIComponent(usn)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
   const data = await res.json();
   if (!res.ok)
     throw new Error(
@@ -356,12 +359,12 @@ export async function getStudentActivitiesApi(usn) {
   return data;
 }
 
-export async function addStudentActivityApi(usn, payload) {
+export async function addStudentActivityApi(usn, payload, token = "") {
   const res = await fetch(
-    `${API_BASE_URL}/academic/student-activities/${usn}`,
+      `${API_BASE_URL}/academic/student-activities/${encodeURIComponent(usn)}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
     },
   );

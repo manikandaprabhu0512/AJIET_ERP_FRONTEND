@@ -3,6 +3,7 @@ import "./StudentDashboard.css";
 import Header from "../common/Header";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
+import Toast from "../common/Toast";
 import { calculateIaResults, formatIaResult } from "../utils/iaResults";
 import {
   getProfileApi,
@@ -139,10 +140,13 @@ function StudentProfileDocument({
       </header>
 
       <div className="student-record-summary">
-        <span>
+        <span className="student-summary-program-full">
           {studentData.programType === "UG"
             ? "Undergraduate (UG) - B.E."
             : "Postgraduate (PG)"}
+        </span>
+        <span className="student-summary-program-short">
+          {studentData.programType === "UG" ? "UG - B.E" : "PG"}
         </span>
         <span>Batch {studentData.enrolledYear || "Not Provided"}</span>
         <span>{studentData.section || "Not Provided"}</span>
@@ -180,7 +184,13 @@ function StudentProfileDocument({
         </StudentProfileSection>
 
         <StudentProfileSection title="Personal & Identity Details">
-          <StudentProfileField label="Date of Birth" value={studentData.dob} />
+          <StudentProfileField
+            label="Date of Birth"
+            value={studentData.dob?.replace(
+              /^(\d{4})-(\d{2})-(\d{2})$/,
+              "$3-$2-$1",
+            )}
+          />
           <StudentProfileField label="Gender" value={studentData.gender} />
           <StudentProfileField
             label="Blood Group"
@@ -239,7 +249,11 @@ function StudentProfileDocument({
                   ? "Diploma Percentage"
                   : "PUC / 12th PCM Percentage"
             }
-            value={educationScore ? `${educationScore}${isPostgraduate ? "" : "%"}` : ""}
+            value={
+              educationScore
+                ? `${educationScore}${isPostgraduate ? "" : "%"}`
+                : ""
+            }
           />
           <StudentProfileField
             label="PUC / 12th Total Percentage"
@@ -314,10 +328,6 @@ function StudentProfileDocument({
           />
         </StudentProfileSection>
       </div>
-      <footer className="student-record-document-footer">
-        A. J. Institute of Engineering &amp; Technology, Mangaluru • Official
-        Student Information Sheet
-      </footer>
     </article>
   );
 }
@@ -359,6 +369,7 @@ export default function StudentDashboard({
   });
   const [submittingActivity, setSubmittingActivity] = useState(false);
   const [activitySubmitMsg, setActivitySubmitMsg] = useState(null);
+
   const [previewModalImg, setPreviewModalImg] = useState(null);
   const [activitySemFilter, setActivitySemFilter] = useState("ALL");
   // Default sidebar closed on mobile (< 768px), open on desktop
@@ -514,9 +525,7 @@ export default function StudentDashboard({
           diplomaPercentage: dbProfile.diploma_percentage
             ? String(dbProfile.diploma_percentage)
             : prev.diplomaPercentage,
-          ugCgpa: dbProfile.ug_cgpa
-            ? String(dbProfile.ug_cgpa)
-            : prev.ugCgpa,
+          ugCgpa: dbProfile.ug_cgpa ? String(dbProfile.ug_cgpa) : prev.ugCgpa,
           pucTotalPercentage: dbProfile.puc_total_percentage
             ? String(dbProfile.puc_total_percentage)
             : prev.pucTotalPercentage,
@@ -626,7 +635,7 @@ export default function StudentDashboard({
 
     setActivitiesLoading(true);
     setActivitiesError(null);
-    getStudentActivitiesApi(usn)
+    getStudentActivitiesApi(usn, authToken)
       .then((data) => {
         setActivitiesData(data);
         // Default semester in form to current max semester
@@ -650,15 +659,20 @@ export default function StudentDashboard({
         setActivitiesLoading(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, studentData.usn]);
+  }, [activeTab, studentData.usn, authToken]);
 
   // Handle Certificate Image Pick and Base64 conversion
   const handleCertificateFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setActivitySubmitMsg({ type: "error", text: "Choose a JPEG, PNG, or WebP certificate image." });
+      return;
+    }
+
     if (file.size > 5 * 1024 * 1024) {
-      alert("Certificate file size must be less than 5MB.");
+      setActivitySubmitMsg({ type: "error", text: "Certificate file size must be less than 5MB." });
       return;
     }
 
@@ -680,22 +694,22 @@ export default function StudentDashboard({
     if (!usn) return;
 
     if (!activityForm.semester) {
-      alert("Please select an eligible semester.");
+      setActivitySubmitMsg({ type: "error", text: "Please select an eligible semester." });
       return;
     }
     if (!activityForm.title.trim()) {
-      alert("Please enter the activity / achievement title.");
+      setActivitySubmitMsg({ type: "error", text: "Please enter the activity / achievement title." });
       return;
     }
     if (
       activityForm.category === "Others" &&
       !activityForm.otherCategoryTitle.trim()
     ) {
-      alert('Please specify the custom category name for "Others".');
+      setActivitySubmitMsg({ type: "error", text: 'Please specify the custom category name for "Others".' });
       return;
     }
     if (!activityForm.certificateUrl) {
-      alert("Please upload your certificate / proof image.");
+      setActivitySubmitMsg({ type: "error", text: "Please upload your certificate / proof image." });
       return;
     }
 
@@ -716,14 +730,14 @@ export default function StudentDashboard({
         certificateUrl: activityForm.certificateUrl,
       };
 
-      const result = await addStudentActivityApi(usn, payload);
+      const result = await addStudentActivityApi(usn, payload, authToken);
       setActivitySubmitMsg({
         type: "success",
         text: result.message || "Achievement submitted successfully!",
       });
 
       // Refresh list
-      const refreshed = await getStudentActivitiesApi(usn);
+      const refreshed = await getStudentActivitiesApi(usn, authToken);
       setActivitiesData(refreshed);
 
       // Reset form fields except semester
@@ -783,13 +797,16 @@ export default function StudentDashboard({
               <div className="sidebar-student-card">
                 <div className="student-avatar-wrap">
                   <div className="student-initials-badge">
-                    <ProfileAvatar src={studentData.profilePhotoUrl} alt={`${studentData.fullName} profile photo`}>
-                    {studentData.fullName
-                      .split(" ")
-                      .filter(Boolean)
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join("") || "ST"}
+                    <ProfileAvatar
+                      src={studentData.profilePhotoUrl}
+                      alt={`${studentData.fullName} profile photo`}
+                    >
+                      {studentData.fullName
+                        .split(" ")
+                        .filter(Boolean)
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join("") || "ST"}
                     </ProfileAvatar>
                   </div>
                 </div>
@@ -879,9 +896,7 @@ export default function StudentDashboard({
                   </div>
                   <div className="nav-item-text">
                     <span className="nav-title">Notifications</span>
-                    <span className="nav-subtitle">
-                      Faculty messages
-                    </span>
+                    <span className="nav-subtitle">Faculty messages</span>
                   </div>
                   <ChevronRight size={16} className="nav-item-arrow" />
                 </button>
@@ -1089,18 +1104,15 @@ export default function StudentDashboard({
                           </p>
                           <p className="gl-identity-sub">
                             A.J. Institute of Engineering &amp; Technology,
-                            Mangaluru &nbsp;•&nbsp; Dept of Electronics &amp;
-                            Communication Engg. (EC) &nbsp;•&nbsp; VTU 2022
-                            Scheme (NEP)
+                            Mangaluru &nbsp;•&nbsp;{" "}
+                            {studentData.branch
+                              ? `Dept. of ${studentData.branch.replace(/^B\.E\. in\s+/i, "")}`
+                              : "Department not provided"}
                           </p>
                         </div>
                         <div className="gl-identity-badges">
                           <span className="gl-badge">
-                            <GraduationCap size={13} />{" "}
                             {studentData.usn || currentUser?.username}
-                          </span>
-                          <span className="gl-badge gl-badge-accent">
-                            <Award size={13} /> Academic Year 2026–27
                           </span>
                           <span className="gl-badge">
                             {studentData.section || "A"} &nbsp;|&nbsp; Batch{" "}
@@ -1236,7 +1248,9 @@ export default function StudentDashboard({
                         <div className="grade-ledger-title-bar">
                           <div className="ledger-title-left">
                             <span className="ledger-dept-label">
-                              {selectedSemester ? `Semester ${selectedSemester} Report` : "Semester Report"}
+                              {selectedSemester
+                                ? `Semester ${selectedSemester} Report`
+                                : "Semester Report"}
                             </span>
                           </div>
                         </div>
@@ -1248,24 +1262,68 @@ export default function StudentDashboard({
                             <colgroup span={8} />
                             <thead>
                               <tr>
-                                <th rowSpan={2} scope="col" className="th-code">Subject Code</th>
-                                <th rowSpan={2} scope="col" className="th-subject">Subjects</th>
-                                <th colSpan={2} scope="colgroup" className="th-group-internal">Internal Marks</th>
-                                <th colSpan={2} scope="colgroup" className="th-group-attendance">Attendance %</th>
-                                <th rowSpan={2} scope="col">Final IA /25</th>
-                                <th rowSpan={2} scope="col">CIE /50</th>
-                                <th rowSpan={2} scope="col">Task Marks /25</th>
-                                <th rowSpan={2} scope="col">External Marks /50</th>
-                                <th rowSpan={2} scope="col">Total /100</th>
-                                <th rowSpan={2} scope="col">Grade Point</th>
-                                <th rowSpan={2} scope="col">Credit Point</th>
-                                <th rowSpan={2} scope="col">Grade Letter</th>
+                                <th rowSpan={2} scope="col" className="th-code">
+                                  Subject Code
+                                </th>
+                                <th
+                                  rowSpan={2}
+                                  scope="col"
+                                  className="th-subject"
+                                >
+                                  Subjects
+                                </th>
+                                <th
+                                  colSpan={2}
+                                  scope="colgroup"
+                                  className="th-group-internal"
+                                >
+                                  Internal Marks
+                                </th>
+                                <th
+                                  colSpan={2}
+                                  scope="colgroup"
+                                  className="th-group-attendance"
+                                >
+                                  Attendance %
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Final IA /25
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  CIE /50
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Task Marks /25
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  External Marks /50
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Total /100
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Grade Point
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Credit Point
+                                </th>
+                                <th rowSpan={2} scope="col">
+                                  Grade Letter
+                                </th>
                               </tr>
                               <tr>
-                                <th scope="col" className="th-num">I /25</th>
-                                <th scope="col" className="th-num">II /25</th>
-                                <th scope="col" className="th-num">I</th>
-                                <th scope="col" className="th-num">II</th>
+                                <th scope="col" className="th-num">
+                                  I /25
+                                </th>
+                                <th scope="col" className="th-num">
+                                  II /25
+                                </th>
+                                <th scope="col" className="th-num">
+                                  I
+                                </th>
+                                <th scope="col" className="th-num">
+                                  II
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1279,8 +1337,12 @@ export default function StudentDashboard({
                               ) : (
                                 facultyAssessments.map((assessment) => {
                                   const result = calculateIaResults(assessment);
-                                  const hasInternalMarks = assessment.ia1 != null || assessment.ia2 != null;
-                                  const finalIa = hasInternalMarks ? result.finalIa : assessment.finalIa;
+                                  const hasInternalMarks =
+                                    assessment.ia1 != null ||
+                                    assessment.ia2 != null;
+                                  const finalIa = hasInternalMarks
+                                    ? result.finalIa
+                                    : assessment.finalIa;
                                   return (
                                     <tr
                                       key={`${assessment.academicYear}-${assessment.semester}-${assessment.section}-${assessment.subjectCode}`}
@@ -1293,18 +1355,50 @@ export default function StudentDashboard({
                                       <td className="td-subject-name">
                                         {assessment.subjectName || "—"}
                                       </td>
-                                      <td className="td-center marks-val">{formatIaResult(assessment.ia1)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(assessment.ia2)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(assessment.attendanceI) === "—" ? "" : `${formatIaResult(assessment.attendanceI)}%`}</td>
-                                      <td className="td-center marks-val">{formatIaResult(assessment.attendanceII) === "—" ? "" : `${formatIaResult(assessment.attendanceII)}%`}</td>
-                                      <td className="td-center marks-val">{formatIaResult(finalIa)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(result.finalCie)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(result.finalTask)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(assessment.external)}</td>
-                                      <td className="td-center marks-val">{formatIaResult(result.total)}</td>
-                                      <td className="td-center">{formatIaResult(result.gradePoints)}</td>
-                                      <td className="td-center">{formatIaResult(assessment.credits)}</td>
-                                      <td className="td-center">{formatIaResult(result.gradeLetter)}</td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(assessment.ia1)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(assessment.ia2)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(
+                                          assessment.attendanceI,
+                                        ) === "—"
+                                          ? ""
+                                          : `${formatIaResult(assessment.attendanceI)}%`}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(
+                                          assessment.attendanceII,
+                                        ) === "—"
+                                          ? ""
+                                          : `${formatIaResult(assessment.attendanceII)}%`}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(finalIa)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(result.finalCie)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(result.finalTask)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(assessment.external)}
+                                      </td>
+                                      <td className="td-center marks-val">
+                                        {formatIaResult(result.total)}
+                                      </td>
+                                      <td className="td-center">
+                                        {formatIaResult(result.gradePoints)}
+                                      </td>
+                                      <td className="td-center">
+                                        {formatIaResult(assessment.credits)}
+                                      </td>
+                                      <td className="td-center">
+                                        {formatIaResult(result.gradeLetter)}
+                                      </td>
                                     </tr>
                                   );
                                 })
@@ -1312,7 +1406,10 @@ export default function StudentDashboard({
                             </tbody>
                             <tfoot>
                               <tr>
-                                <td colSpan={14} className="student-report-signature">
+                                <td
+                                  colSpan={14}
+                                  className="student-report-signature"
+                                >
                                   Student signature
                                 </td>
                               </tr>
@@ -1327,10 +1424,11 @@ export default function StudentDashboard({
                         <div className="grade-ledger-title-bar">
                           <div className="ledger-title-left">
                             <span className="ledger-dept-label">
-                              Dept. of Electronics &amp; Communication
-                              Engineering
+                              {studentData.branch
+                                ? `Dept. of ${studentData.branch.replace(/^B\.E\. in\s+/i, "")}`
+                                : "Department not provided"}
                             </span>
-                            </div>
+                          </div>
                           {/* <div className="ledger-right-pills">
                           <span className="ledger-pill">USN: {studentData.usn || currentUser?.username}</span>
                           <span className="ledger-pill ledger-pill-accent">
@@ -1546,7 +1644,11 @@ export default function StudentDashboard({
                   <p>Messages sent by faculty members</p>
                 </div>
                 <span className="notification-count">
-                  {studentNotifications.filter((message) => !message.is_read).length} unread
+                  {
+                    studentNotifications.filter((message) => !message.is_read)
+                      .length
+                  }{" "}
+                  unread
                 </span>
               </div>
 
@@ -1572,9 +1674,7 @@ export default function StudentDashboard({
                       </div>
                       <div className="student-notification-content">
                         <div className="student-notification-meta">
-                          <strong>
-                            {message.faculty_name || "Faculty"}
-                          </strong>
+                          <strong>{message.faculty_name || "Faculty"}</strong>
                           <time>
                             {message.sent_at
                               ? new Date(message.sent_at).toLocaleString()
@@ -1607,20 +1707,22 @@ export default function StudentDashboard({
           {activeTab === "extracurricular" && (
             <div className="tab-pane-container extracurricular-pane-view">
               {/* Header Title Banner */}
-              <div className="pane-header-banner">
-                <div className="pane-header-left">
-                  <div className="pane-title-icon-badge extra-icon-badge">
-                    <Sparkles size={22} />
-                  </div>
-                  <div>
-                    <h2 className="pane-main-title">
+              <div className="gl-identity-strip">
+                <div className="gl-identity-left">
+                    <h2 className="gl-identity-title">
                       Student Extracurricular &amp; Achievement Portal
                     </h2>
-                    <p className="pane-main-subtitle">
+                    <p className="gl-identity-sub">
                       Upload certifications, publications, sports &amp; workshop
                       credentials to keep your extracurricular records together
                     </p>
-                  </div>
+                </div>
+                <div className="gl-identity-badges">
+                  <span className="gl-badge">{studentData.usn || currentUser?.username}</span>
+                  <span className="gl-badge">
+                    {studentData.section || "Section unavailable"} &nbsp;|&nbsp; Batch{" "}
+                    {studentData.enrolledYear || "Not provided"}
+                  </span>
                 </div>
               </div>
 
@@ -1640,16 +1742,8 @@ export default function StudentDashboard({
                 </div>
 
                 {activitySubmitMsg && (
-                  <div
-                    className={`portal-alert-inline ${activitySubmitMsg.type === "success" ? "alert-success" : "alert-error"}`}
-                  >
-                    {activitySubmitMsg.type === "success" ? (
-                      <CheckCircle2 size={16} />
-                    ) : (
-                      <AlertCircle size={16} />
-                    )}
-                    <span>{activitySubmitMsg.text}</span>
-                  </div>
+                  <Toast message={activitySubmitMsg.text} type={activitySubmitMsg.type}
+                    onClose={() => setActivitySubmitMsg(null)} />
                 )}
 
                 <form

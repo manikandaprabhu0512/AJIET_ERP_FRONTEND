@@ -24,6 +24,9 @@
 
 /* Dark Floating Box matching Image 2 */
 .single-line-toast-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   background: #23272f;
   color: #f8fafc;
   padding: 14px 28px;
@@ -63,3 +66,17 @@
     line-height: 1.4;
   }
 }
+.single-line-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 12px;
+  border: 0;
+  padding: 6px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.single-line-toast-close:focus-visible { outline: 2px solid currentColor; }

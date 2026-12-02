@@ -1,3 +1,5 @@
+import InstitutionalHeader from "../common/InstitutionalHeader";
+import Toast from "../common/Toast";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -12,7 +14,6 @@ import {
   GraduationCap,
   ArrowLeft,
   ArrowRight,
-  Clock,
   User,
   CheckCircle2,
   RotateCcw,
@@ -400,32 +401,8 @@ export default function FacultySignup({ onBackToLogin }) {
     }
   };
 
-  // Live Clock
-  const [currentTime, setCurrentTime] = useState("");
-  const [currentDate, setCurrentDate] = useState("");
 
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const day = String(now.getDate()).padStart(2, "0");
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const year = now.getFullYear();
-      setCurrentDate(`${day}/${month}/${year}`);
-
-      let hours = now.getHours();
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      const seconds = String(now.getSeconds()).padStart(2, "0");
-      const ampm = hours >= 12 ? "PM" : "AM";
-      hours = hours % 12;
-      hours = hours ? hours : 12;
-      setCurrentTime(
-        `${String(hours).padStart(2, "0")}:${minutes}:${seconds} ${ampm}`,
-      );
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const currentDate = new Date().toLocaleDateString("en-GB");
 
   // Form Initial State
   const [formData, setFormData] = useState(() => ({
@@ -781,39 +758,9 @@ export default function FacultySignup({ onBackToLogin }) {
 
   return (
     <div className="faculty-signup-container">
+      {submitError && <Toast message={submitError} type="error" onClose={() => setSubmitError("")} />}
       {/* Institutional Top Masthead Banner */}
-      <header className="erp-masthead faculty-registration-masthead">
-        <div className="masthead-main-row">
-          <div className="masthead-logo-col">
-            <img src={ajietLogo} alt="AJIET Emblem" className="masthead-logo-img" />
-            <span className="masthead-mobile-name">AJIET</span>
-          </div>
-
-          <div className="masthead-text-col">
-            <h1 className="masthead-college-name">
-              A. J. INSTITUTE OF ENGINEERING & TECHNOLOGY
-            </h1>
-            <p className="masthead-affiliations">
-              Affiliated to Visvesvaraya Technological University, Belagavi •
-              Approved by AICTE, New Delhi • Recognized by Govt. of Karnataka
-            </p>
-            <p className="masthead-campus-address">
-              NH-66, Kottara Chowki, Mangaluru - 575006, Dakshina Kannada,
-              Karnataka, India
-            </p>
-          </div>
-
-          <div className="masthead-status-col">
-            <div className="system-live-clock">
-              <Clock size={13} />
-              <span>
-                {currentDate} • {currentTime}
-              </span>
-            </div>
-          </div>
-        </div>
-
-      </header>
+      <InstitutionalHeader className="faculty-registration-masthead" />
 
       {/* Main Container */}
       <main className="faculty-main-content">
@@ -1799,7 +1746,7 @@ export default function FacultySignup({ onBackToLogin }) {
                     )}
                   </div>
 
-                  {submitError && <p className="field-err-msg" role="alert">{submitError}</p>}
+                  
                   <RegistrationImageInput
                     id="faculty-photo-upload"
                     label="Profile photo"
@@ -2317,11 +2264,7 @@ export default function FacultySignup({ onBackToLogin }) {
               </p>
             </div>
 
-            {submitError && (
-              <div className="portal-alert-box error">
-                <span>{submitError}</span>
-              </div>
-            )}
+            
 
             <div className="preview-sheet-card">
               {/* Sheet Header */}

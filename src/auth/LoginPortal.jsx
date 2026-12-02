@@ -1,3 +1,4 @@
+import Toast from "../common/Toast";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import "./LoginPortal.css";
 import ajietLogo from "../assets/ajiet-logo.png";
@@ -370,16 +371,11 @@ export default function LoginPortal({
 
           {/* Alerts */}
           {errorMessage && (
-            <div className="portal-alert error">
-              <span>{errorMessage}</span>
-            </div>
+            <Toast message={errorMessage} type="error" onClose={() => setErrorMessage("")} />
           )}
 
           {infoMessage && (
-            <div className="portal-alert info">
-              <Info size={16} />
-              <span>{infoMessage}</span>
-            </div>
+            <Toast message={infoMessage} onClose={() => setInfoMessage("")} />
           )}
 
           {/* The Login Form */}
