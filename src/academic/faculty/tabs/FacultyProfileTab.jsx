@@ -1,3 +1,4 @@
+import FacultyProfileDocument from "../../FacultyProfileDocument";
 import React from "react";
 import { Mail, Phone } from "lucide-react";
 
@@ -223,128 +224,14 @@ export default function FacultyProfileTab({
           {profileError}
         </p>
       ) : profileFields.length ? (
-        <div className="faculty-resume">
-          <article className="faculty-resume-paper">
-            <header className="faculty-resume-hero">
-              <div className="faculty-resume-avatar">
-                {profileImage ? (
-                  <img
-                    src={profileImage}
-                    alt={facultyDisplayName || "Faculty"}
-                  />
-                ) : (
-                  <span>{teacherInitials}</span>
-                )}
-              </div>
-              <div className="faculty-resume-identity">
-                <p className="faculty-resume-eyebrow">Academic Professional</p>
-                <h2>{facultyDisplayName || "Faculty Member"}</h2>
-                <p className="faculty-resume-role">
-                  {[profileData.designation, profileData.department]
-                    .filter(Boolean)
-                    .join(" · ") || "Faculty"}
-                </p>
-                {profileData.facultyId && (
-                  <span className="faculty-resume-id">
-                    Faculty ID: {profileData.facultyId}
-                  </span>
-                )}
-                <div className="faculty-resume-contact">
-                  {registeredData?.email && (
-                    <a href={`mailto:${registeredData.email}`}>
-                      <Mail size={15} />
-                      <span>{registeredData.email}</span>
-                    </a>
-                  )}
-                  {registeredData?.mobile && (
-                    <a
-                      href={`tel:${registeredData.mobile.replace(/[^\d+]/g, "")}`}
-                    >
-                      <Phone size={15} />
-                      <span>{registeredData.mobile}</span>
-                    </a>
-                  )}
-                </div>
-              </div>
-            </header>
-
-            <div className="faculty-resume-content">
-              {profileEducationGroups.length > 0 && (
-                <section className="faculty-resume-section">
-                  <h3>Education &amp; Qualifications</h3>
-                  <div className="faculty-resume-education-list">
-                    {profileEducationGroups.map((group) => (
-                      <article
-                        className="faculty-resume-education"
-                        key={group.prefix}
-                      >
-                        <span className="faculty-resume-timeline-dot" />
-                        <h4>{group.title}</h4>
-                        <dl className="faculty-resume-details">
-                          {group.fields.map((field) => (
-                            <div
-                              className="faculty-resume-detail"
-                              key={field.key}
-                            >
-                              <dt>{field.label}</dt>
-                              <dd>{field.value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {profileFieldGroups.map((group) => (
-                <section className="faculty-resume-section" key={group.title}>
-                  <h3>{group.title}</h3>
-                  <dl className="faculty-resume-details">
-                    {group.fields.map((field) => (
-                      <div className="faculty-resume-detail" key={field.key}>
-                        <dt>{field.label}</dt>
-                        <dd>
-                          {field.image ? (
-                            <img
-                              className="faculty-resume-field-image"
-                              src={field.image}
-                              alt={field.label}
-                            />
-                          ) : /^https?:\/\//i.test(field.value) ? (
-                            <a
-                              href={field.value}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {field.value}
-                            </a>
-                          ) : (
-                            field.value
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              ))}
-
-              {additionalProfileFields.length > 0 && (
-                <section className="faculty-resume-section">
-                  <h3>Additional Information</h3>
-                  <dl className="faculty-resume-details">
-                    {additionalProfileFields.map((field) => (
-                      <div className="faculty-resume-detail" key={field.key}>
-                        <dt>{field.label}</dt>
-                        <dd>{field.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              )}
-            </div>
-          </article>
-        </div>
+        <FacultyProfileDocument
+          name={facultyDisplayName}
+          profile={profileData}
+          registration={registeredData || {}}
+          educationGroups={profileEducationGroups}
+          fieldGroups={profileFieldGroups}
+          additionalFields={additionalProfileFields}
+        />
       ) : (
         <p className="faculty-profile-message">
           No registration details are available for this account.
