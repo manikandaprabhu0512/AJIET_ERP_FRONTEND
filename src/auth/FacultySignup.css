@@ -1250,3 +1250,85 @@
     flex-direction: column;
   }
 }
+.faculty-signup-container .faculty-experience-grid .field-subtext {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.faculty-signup-container .form-input.experience-category-locked:disabled {
+  background: #f1f5f9;
+  color: #475569;
+  -webkit-text-fill-color: #475569;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.faculty-signup-container .faculty-registration-images-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0 0 minmax(0, 1fr);
+  grid-template-areas: "photo-upload photo-preview signature-preview signature-upload";
+  align-items: start;
+  gap: 0;
+  column-gap: 12px;
+}
+.faculty-signup-container .faculty-registration-images-layout.has-photo-preview {
+  grid-template-columns: minmax(0, 1fr) 160px 0 minmax(0, 1fr);
+}
+.faculty-signup-container .faculty-registration-images-layout.has-signature-preview {
+  grid-template-columns: minmax(0, 1fr) 0 200px minmax(0, 1fr);
+}
+.faculty-signup-container .faculty-registration-images-layout.has-photo-preview.has-signature-preview {
+  grid-template-columns: minmax(0, 1fr) 160px 200px minmax(0, 1fr);
+}
+.faculty-signup-container .faculty-photo-upload { grid-area: photo-upload; min-width: 0; }
+.faculty-signup-container .faculty-signature-upload { grid-area: signature-upload; min-width: 0; }
+.faculty-signup-container .faculty-photo-preview { grid-area: photo-preview; }
+.faculty-signup-container .faculty-signature-preview { grid-area: signature-preview; }
+.faculty-signup-container .student-registration-image-preview { margin: 0; min-width: 0; text-align: center; }
+.faculty-signup-container .student-registration-image-preview figcaption { margin-bottom: 6px; font-size: 0.875rem; font-weight: 600; color: #334155; }
+.faculty-signup-container .student-registration-preview-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 160px;
+  padding: 8px;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+.faculty-signup-container .student-registration-preview-frame img { width: 100%; height: 100%; object-fit: contain; }
+.faculty-signup-container .student-registration-preview-frame > span { font-size: 0.8rem; color: #64748b; }
+@media (max-width: 1100px) {
+  .faculty-signup-container .faculty-registration-images-layout,
+  .faculty-signup-container .faculty-registration-images-layout.has-photo-preview,
+  .faculty-signup-container .faculty-registration-images-layout.has-signature-preview,
+  .faculty-signup-container .faculty-registration-images-layout.has-photo-preview.has-signature-preview {
+    grid-template-columns: minmax(0, 1fr) 180px;
+    grid-template-areas: "photo-upload photo-preview" "signature-upload signature-preview";
+  }
+}
+@media (max-width: 600px) {
+  .faculty-signup-container .faculty-registration-images-layout,
+  .faculty-signup-container .faculty-registration-images-layout.has-photo-preview,
+  .faculty-signup-container .faculty-registration-images-layout.has-signature-preview,
+  .faculty-signup-container .faculty-registration-images-layout.has-photo-preview.has-signature-preview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "photo-upload" "photo-preview" "signature-upload" "signature-preview";
+    gap: 16px;
+  }
+  .faculty-signup-container .student-registration-image-preview { width: 200px; max-width: 100%; justify-self: center; }
+}
+
+
+.faculty-signup-container .faculty-registration-review-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 600px) {
+  .faculty-signup-container .faculty-registration-review-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

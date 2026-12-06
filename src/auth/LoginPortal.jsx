@@ -56,6 +56,8 @@ export default function LoginPortal({
 
   // Input states
   const [username, setUsername] = useState("");
+  const [facultyIdError, setFacultyIdError] = useState("");
+  const [staffCategory, setStaffCategory] = useState("Teaching Staff");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [captchaCode, setCaptchaCode] = useState(createRandomCaptchaCode);
@@ -154,6 +156,11 @@ export default function LoginPortal({
 
     if (!cleanPassword) {
       setErrorMessage("Please enter your password.");
+      return;
+    }
+
+    if (isFaculty && !/^[A-Z]{2}\d{4}$/.test(cleanUsername)) {
+      setErrorMessage("Faculty ID must be exactly 2 department letters followed by 4 digits (e.g. EC0001).");
       return;
     }
 
@@ -380,6 +387,24 @@ export default function LoginPortal({
 
           {/* The Login Form */}
           <form onSubmit={handleSubmit} className="portal-login-form">
+            {isFaculty && (
+              <div className="field-group">
+                <label className="field-label" htmlFor="faculty-staff-category">
+                  Staff Category
+                </label>
+                <select
+                  id="faculty-staff-category"
+                  name="staffCategory"
+                  className="portal-select"
+                  value={staffCategory}
+                  onChange={(e) => setStaffCategory(e.target.value)}
+                  required
+                >
+                  <option value="Teaching Staff">Teaching Staff</option>
+                  <option value="Non-Teaching Staff">Non-Teaching Staff</option>
+                </select>
+              </div>
+            )}
             {/* Username / Identifier */}
             <div className="field-group">
               <label className="field-label">
@@ -391,24 +416,42 @@ export default function LoginPortal({
                 </span>
                 <input
                   type="text"
-                  className="portal-input"
+                  className={`portal-input${isFaculty && facultyIdError ? " portal-input-invalid" : ""}`}
                   placeholder={
                     isStudent
                       ? "e.g. 4JK26AB123"
                       : `e.g. ${selectedRole.exampleId || (isFaculty ? "EC0001" : "ABCDE12345")}`
                   }
-                  maxLength={10}
+                  maxLength={isFaculty ? 6 : 10}
+                  minLength={isFaculty ? 6 : undefined}
+                  pattern={isFaculty ? "[A-Z]{2}[0-9]{4}" : undefined}
+                  title={isFaculty ? "Enter 2 department letters and 4 digits, e.g. EC0001" : undefined}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    const value = e.target.value.toUpperCase();
+                    if (isFaculty && !/^(?:[A-Z]{0,2}|[A-Z]{2}\d{0,4})$/.test(value)) {
+                      setFacultyIdError("Enter 2 department letters first, then 4 digits (e.g. EC0001).");
+                      return;
+                    }
+                    setUsername(value);
+                    setFacultyIdError("");
+                  }}
+                  onBlur={() => {
+                    if (isFaculty && !/^[A-Z]{2}\d{4}$/.test(username)) {
+                      setFacultyIdError("Faculty ID requires 2 department letters and 4 digits (e.g. EC0001).");
+                    }
+                  }}
+                  aria-invalid={isFaculty && Boolean(facultyIdError)}
+                  aria-describedby="login-identifier-hint"
                   autoComplete="username"
                   required
                 />
               </div>
-              <span className="field-hint">
-                {isStudent
+              <span id="login-identifier-hint" className={`field-hint${isFaculty && facultyIdError ? " field-hint-error" : ""}`} aria-live="polite">
+                {isFaculty && facultyIdError ? facultyIdError : isStudent
                   ? "Strictly 10-characters (4JK + Year + Branch + Roll)"
                   : isFaculty
-                    ? "2 department letters + 4 digits (e.g. EC0001)"
+                    ? "Exactly 6 characters: 2 department letters + 4 digits (e.g. EC0001)"
                     : "10-character institutional Staff Identifier"}
               </span>
             </div>

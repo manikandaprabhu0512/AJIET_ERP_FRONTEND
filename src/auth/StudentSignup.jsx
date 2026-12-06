@@ -65,6 +65,7 @@ const CURRENT_SEMESTERS = [
   "Semester 7",
   "Semester 8",
 ];
+const PG_SEMESTERS = CURRENT_SEMESTERS.slice(0, 4);
 
 const ACADEMIC_YEARS = [
   "2020-21",
@@ -342,6 +343,7 @@ export default function StudentSignup({ onBackToLogin }) {
     pincode: "",
 
     // 5. Parent & Guardian Details
+    parentContactType: "Parents",
     fatherName: "",
     fatherOccupation: "",
     fatherMobileCountryCode: "+91",
@@ -376,6 +378,12 @@ export default function StudentSignup({ onBackToLogin }) {
           errors[fieldName] = issue.message;
         }
       });
+    }
+
+    const allowedSemesters =
+      dataToValidate.programType === "PG" ? PG_SEMESTERS : CURRENT_SEMESTERS;
+    if (!allowedSemesters.includes(dataToValidate.currentSemester)) {
+      errors.currentSemester = "Select a valid semester for your program level.";
     }
 
     const isDiplomaLateralEntry =
@@ -420,12 +428,23 @@ export default function StudentSignup({ onBackToLogin }) {
       }
     }
 
+    if (dataToValidate.parentContactType === "Guardian") {
+      delete errors.motherMobile;
+      if (!dataToValidate.fatherName.trim()) {
+        errors.fatherName = "Notice: Mandatory field. Guardian's name is required.";
+      }
+      if (!dataToValidate.fatherMobile.trim()) {
+        errors.fatherMobile = "Notice: Mandatory field. Guardian's contact number is required.";
+      }
+    }
+
     for (const [field, countryField] of [
       ["mobile", "mobileCountryCode"],
       ["fatherMobile", "fatherMobileCountryCode"],
       ["motherMobile", "motherMobileCountryCode"],
       ["pgContactNumber", "pgContactCountryCode"],
     ]) {
+      if (field === "motherMobile" && dataToValidate.parentContactType === "Guardian") continue;
       const error = phoneNumberError(
         dataToValidate[field],
         dataToValidate[countryField],
@@ -504,6 +523,10 @@ export default function StudentSignup({ onBackToLogin }) {
     const updated = {
       ...formData,
       programType: newProg,
+      currentSemester:
+        newProg === "PG" && !PG_SEMESTERS.includes(formData.currentSemester)
+          ? PG_SEMESTERS[0]
+          : formData.currentSemester,
       admissionQuota:
         newProg === "PG"
           ? formData.admissionQuota === "CET" ||
@@ -535,7 +558,9 @@ export default function StudentSignup({ onBackToLogin }) {
   };
 
   const currentDistricts = INDIAN_STATES_AND_DISTRICTS[formData.state] || [];
+  const isGuardian = formData.parentContactType === "Guardian";
   const isPostgraduate = formData.programType === "PG";
+  const currentSemesterList = isPostgraduate ? PG_SEMESTERS : CURRENT_SEMESTERS;
   const isDiplomaLateralEntry =
     formData.programType === "UG" &&
     formData.admissionQuota === "Diploma - Lateral Entry";
@@ -602,6 +627,45 @@ export default function StudentSignup({ onBackToLogin }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
+
+  const pucTotalPercentageField = (
+    <div className="form-control-group">
+      <label className="form-label">
+        PUC / 12th Total Percentage{" "}
+        {!isDiplomaLateralEntry && (
+          <span className="text-danger">*</span>
+        )}
+      </label>
+      <div className="input-with-icon">
+        <span className="field-icon">
+          <Award size={16} />
+        </span>
+        <input
+          type="text"
+          name="pucTotalPercentage"
+          className={`form-input has-icon ${touched.pucTotalPercentage && formErrors.pucTotalPercentage ? "has-error" : ""}`}
+          placeholder="e.g. 85.20"
+          maxLength={6}
+          value={formData.pucTotalPercentage}
+          onChange={handleInputChange}
+          onBlur={() => handleBlur("pucTotalPercentage")}
+          required={!isDiplomaLateralEntry}
+        />
+      </div>
+      {touched.pucTotalPercentage &&
+      formErrors.pucTotalPercentage ? (
+        <span className="error-text">
+          ⚠️ {formErrors.pucTotalPercentage}
+        </span>
+      ) : (
+        <span className="form-hint">
+          {isDiplomaLateralEntry
+            ? "Optional PUC total (e.g. 85.20)"
+            : "Overall PUC total percentage (e.g. 85.20)"}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div className="signup-page-container">
@@ -820,7 +884,7 @@ export default function StudentSignup({ onBackToLogin }) {
                       value={formData.currentSemester}
                       onChange={handleInputChange}
                     >
-                      {CURRENT_SEMESTERS.map((semester) => (
+                      {currentSemesterList.map((semester) => (
                         <option key={semester} value={semester}>
                           {semester}
                         </option>
@@ -1215,6 +1279,8 @@ export default function StudentSignup({ onBackToLogin }) {
                     )}
                   </div>
 
+                  {isPostgraduate && pucTotalPercentageField}
+
                   {/* Program/quota-specific education score */}
                   <div className="form-control-group">
                     <label className="form-label">
@@ -1249,43 +1315,7 @@ export default function StudentSignup({ onBackToLogin }) {
                     )}
                   </div>
 
-                  {/* PUC / 12th Total Percentage */}
-                  <div className="form-control-group">
-                    <label className="form-label">
-                      PUC / 12th Total Percentage{" "}
-                      {!isDiplomaLateralEntry && (
-                        <span className="text-danger">*</span>
-                      )}
-                    </label>
-                    <div className="input-with-icon">
-                      <span className="field-icon">
-                        <Award size={16} />
-                      </span>
-                      <input
-                        type="text"
-                        name="pucTotalPercentage"
-                        className={`form-input has-icon ${touched.pucTotalPercentage && formErrors.pucTotalPercentage ? "has-error" : ""}`}
-                        placeholder="e.g. 85.20"
-                        maxLength={6}
-                        value={formData.pucTotalPercentage}
-                        onChange={handleInputChange}
-                        onBlur={() => handleBlur("pucTotalPercentage")}
-                        required={!isDiplomaLateralEntry}
-                      />
-                    </div>
-                    {touched.pucTotalPercentage &&
-                    formErrors.pucTotalPercentage ? (
-                      <span className="error-text">
-                        ⚠️ {formErrors.pucTotalPercentage}
-                      </span>
-                    ) : (
-                      <span className="form-hint">
-                        {isDiplomaLateralEntry
-                          ? "Optional PUC total (e.g. 85.20)"
-                          : "Overall PUC total percentage (e.g. 85.20)"}
-                      </span>
-                    )}
-                  </div>
+                  {!isPostgraduate && pucTotalPercentageField}
 
                   {/* Question: Have you studied Kannada in 10th / SSLC */}
                   <div className="form-control-group">
@@ -1562,17 +1592,34 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
 
                 <div className="form-grid-3col">
+                  <div className="form-control-group">
+                    <label className="form-label" htmlFor="parent-contact-type">
+                      Parents / Guardian
+                    </label>
+                    <select
+                      id="parent-contact-type"
+                      name="parentContactType"
+                      className="form-select"
+                      value={formData.parentContactType}
+                      onChange={handleInputChange}
+                    >
+                      <option value="Parents">Parents</option>
+                      <option value="Guardian">Guardian</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-grid-3col" style={{ marginTop: "20px" }}>
                   {/* Father's Name [Required] */}
                   <div className="form-control-group">
                     <label className="form-label">
-                      Father's / Guardian Name{" "}
+                      {isGuardian ? "Guardian's Name" : "Father's Name"}{" "}
                       <span className="text-danger">*</span>
                     </label>
                     <input
                       type="text"
                       name="fatherName"
                       className={`form-input ${touched.fatherName && formErrors.fatherName ? "has-error" : ""}`}
-                      placeholder="Father / Guardian full name"
+                      placeholder={isGuardian ? "Guardian's full name" : "Father's full name"}
                       value={formData.fatherName}
                       onChange={handleInputChange}
                       onBlur={() => handleBlur("fatherName")}
@@ -1587,7 +1634,7 @@ export default function StudentSignup({ onBackToLogin }) {
 
                   {/* Father's Occupation */}
                   <div className="form-control-group">
-                    <label className="form-label">Father's Occupation</label>
+                    <label className="form-label">{isGuardian ? "Guardian's Occupation" : "Father's Occupation"}</label>
                     <input
                       type="text"
                       name="fatherOccupation"
@@ -1598,10 +1645,10 @@ export default function StudentSignup({ onBackToLogin }) {
                     />
                   </div>
 
-                  {/* Father's Contact Number [Required] */}
+                  {/* {isGuardian ? "Guardian's Contact Number" : "Father's Contact Number"} [Required] */}
                   <div className="form-control-group">
                     <label className="form-label">
-                      Father's Contact Number{" "}
+                      {isGuardian ? "Guardian's Contact Number" : "Father's Contact Number"}{" "}
                       <span className="text-danger">*</span>
                     </label>
                     <div className="phone-input-combo">
@@ -1634,6 +1681,7 @@ export default function StudentSignup({ onBackToLogin }) {
                     )}
                   </div>
 
+                  {!isGuardian && <>
                   {/* Mother's Name */}
                   <div className="form-control-group">
                     <label className="form-label">Mother's Name</label>
@@ -1689,6 +1737,7 @@ export default function StudentSignup({ onBackToLogin }) {
                       </span>
                     )}
                   </div>
+                  </>}
                 </div>
               </section>
 
@@ -2161,7 +2210,7 @@ export default function StudentSignup({ onBackToLogin }) {
               <div className="preview-grid-2col">
                 <div className="preview-field-cell">
                   <span className="preview-field-label">
-                    Father's / Guardian's Name
+                    {isGuardian ? "Guardian's Name" : "Father's Name"}
                   </span>
                   <strong className="preview-field-val">
                     {formData.fatherName}
@@ -2169,7 +2218,7 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
                 <div className="preview-field-cell">
                   <span className="preview-field-label">
-                    Father's Occupation
+                    {isGuardian ? "Guardian's Occupation" : "Father's Occupation"}
                   </span>
                   <strong className="preview-field-val">
                     {formData.fatherOccupation || "N/A"}
@@ -2177,12 +2226,13 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
                 <div className="preview-field-cell">
                   <span className="preview-field-label">
-                    Father's Contact Number
+                    {isGuardian ? "Guardian's Contact Number" : "Father's Contact Number"}
                   </span>
                   <strong className="preview-field-val">
                     {formData.fatherMobileCountryCode} {formData.fatherMobile}
                   </strong>
                 </div>
+                {!isGuardian && <>
                 <div className="preview-field-cell">
                   <span className="preview-field-label">Mother's Name</span>
                   <strong className="preview-field-val">
@@ -2207,6 +2257,7 @@ export default function StudentSignup({ onBackToLogin }) {
                       : "N/A"}
                   </strong>
                 </div>
+                </>}
               </div>
             </section>
 

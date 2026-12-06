@@ -1,10 +1,13 @@
 import FacultyProfileDocument from "../../FacultyProfileDocument";
+import { EXPERIENCE_CATEGORIES, totalProfessionalExperience } from "../../../utils/facultyExperience";
 import React from "react";
 import { Mail, Phone } from "lucide-react";
 
 const PROFILE_FIELD_LABELS = {
   facultyId: "Faculty ID",
   vtuId: "VTU ID",
+  vidwanId: "Vidwan ID",
+  aicteId: "AICTE ID",
   vtuFacultyId: "VTU Faculty ID",
   doj: "Date of Joining",
   dob: "Date of Birth",
@@ -27,6 +30,10 @@ const PROFILE_FIELD_LABELS = {
   industryExpYears: "Industry Experience",
   researchExpYears: "Research Experience",
   otherExpYears: "Other Experience",
+  totalProfessionalExperience: "Total Professional Experience",
+  experienceAsOfDate: "Initial Experience as of",
+  experienceCategory: "Current Experience Category",
+  experienceCalculatedThrough: "Experience Updated Through",
   mobile: "Mobile Number",
   email: "Email Address",
   panNumber: "PAN Number",
@@ -54,6 +61,8 @@ const PROFILE_FIELD_GROUPS = [
     title: "Personal & Appointment Details",
     keys: [
       "vtuId",
+      "vidwanId",
+      "aicteId",
       "vtuFacultyId",
       "doj",
       "dob",
@@ -76,12 +85,16 @@ const PROFILE_FIELD_GROUPS = [
   {
     title: "Professional Experience",
     keys: [
-      "teachingExpLecturerAsstProf",
-      "teachingExpAssocProf",
       "teachingExpProf",
+      "teachingExpAssocProf",
+      "teachingExpLecturerAsstProf",
       "industryExpYears",
       "researchExpYears",
       "otherExpYears",
+      "totalProfessionalExperience",
+      "experienceAsOfDate",
+      "experienceCategory",
+      "experienceCalculatedThrough",
     ],
   },
   {
@@ -126,6 +139,8 @@ const getProfileFieldLabel = (key) =>
     .replace(/^./, (character) => character.toUpperCase());
 
 const getProfileFieldValue = (value, key) => {
+  if (key === "experienceCategory") return EXPERIENCE_CATEGORIES.find((item) => item.value === value)?.label || value;
+  if (["experienceAsOfDate", "experienceCalculatedThrough"].includes(key)) return String(value).split("-").reverse().join("-");
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.map((item) => String(item)).join(", ");
   if (value && typeof value === "object") {
@@ -162,9 +177,14 @@ export default function FacultyProfileTab({
   profileImage,
   teacherInitials,
 }) {
-  const profileFields = Object.entries(registeredData || {})
+  const removedProfileFields = new Set([
+    "licInstitutionName", "memberOfVtuExecutiveCouncil", "memberOfVtuAcademicSenate",
+    "memberOfVtuBoardOfStudies", "memberOfVtuBoardOfExamination",
+  ]);
+  const profileFields = Object.entries({ ...(registeredData || {}), totalProfessionalExperience: totalProfessionalExperience(registeredData || {}) })
     .filter(
       ([key, value]) =>
+        !removedProfileFields.has(key) &&
         !/password/i.test(key) &&
         value !== null &&
         value !== undefined &&
@@ -186,7 +206,7 @@ export default function FacultyProfileTab({
 
   const profileFieldGroups = PROFILE_FIELD_GROUPS.map((group) => ({
     ...group,
-    fields: profileFields.filter((field) => group.keys.includes(field.key)),
+    fields: group.keys.map((key) => profileFields.find((field) => field.key === key)).filter(Boolean),
   })).filter((group) => group.fields.length > 0);
 
   const groupedProfileKeys = new Set([

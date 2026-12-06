@@ -1,3 +1,4 @@
+import { EXPERIENCE_CATEGORIES, totalProfessionalExperience, designationExperienceCategory, experienceToday, validExperienceDate } from "../utils/facultyExperience";
 import { phoneNumberError } from "../utils/phoneNumbers";
 import CountryCodeSelect from "../common/CountryCodeSelect";
 import InstitutionalHeader from "../common/InstitutionalHeader";
@@ -9,6 +10,7 @@ import "./FacultySignup.css";
 import ajietLogo from "../assets/ajiet-logo.png";
 import Footer from "../common/Footer";
 import RegistrationImageInput from "./RegistrationImageInput";
+import RegistrationImagePreview from "../common/RegistrationImagePreview";
 import { registerFacultyApi } from "../services/apiService";
 import { DEPARTMENTS } from "../data/departments";
 import {
@@ -33,44 +35,16 @@ const DESIGNATIONS = [
   "Professor",
   "Associate Professor",
   "Assistant Professor",
-  "Head of Department (HOD)",
   "Adjunct Professor",
   "Visiting Faculty",
-  "Senior Lecturer",
   "Lecturer",
-  "Research Scientist / Fellow",
-  "Lab Instructor / Technical Superintendent",
 ];
 
 const PHD_STREAMS = [
   "Engineering & Technology",
-  "Computer Science & Engineering",
-  "Artificial Intelligence & Data Science",
-  "Electronics & Communication Engineering",
-  "Electrical & Electronics Engineering",
-  "Mechanical Engineering",
-  "Civil Engineering",
   "Sciences",
   "Management",
   "Computer Applications",
-  "Other",
-];
-
-const PHD_COURSES = [
-  "Ph.D. in Engineering & Technology",
-  "Ph.D. in Computer Science & Engineering",
-  "Ph.D. in Artificial Intelligence & Machine Learning",
-  "Ph.D. in Artificial Intelligence & Data Science",
-  "Ph.D. in Electronics & Communication Engineering",
-  "Ph.D. in VLSI Design",
-  "Ph.D. in Electrical & Electronics Engineering",
-  "Ph.D. in Mechanical Engineering",
-  "Ph.D. in Civil Engineering",
-  "Ph.D. in Mathematics",
-  "Ph.D. in Physics",
-  "Ph.D. in Chemistry",
-  "Ph.D. in Management",
-  "Ph.D. in Computer Applications",
   "Other",
 ];
 
@@ -79,31 +53,6 @@ const PG_STREAMS = [
   "Computer Applications",
   "Management",
   "Science",
-  "Commerce",
-  "Arts & Humanities",
-  "Other",
-];
-
-const PG_COURSES = [
-  "M.Tech in Computer Science & Engineering",
-  "M.Tech in Artificial Intelligence & Machine Learning",
-  "M.Tech in Artificial Intelligence & Data Science",
-  "M.Tech in Information Science & Engineering",
-  "M.Tech in Electronics & Communication Engineering",
-  "M.Tech in VLSI Design",
-  "M.Tech in Electrical & Electronics Engineering",
-  "M.Tech in Mechanical Engineering",
-  "M.Tech in Civil Engineering",
-  "M.Tech in Structural Engineering",
-  "M.E. in Engineering",
-  "MCA",
-  "MBA",
-  "M.Sc. in Computer Science",
-  "M.Sc. in Mathematics",
-  "M.Sc. in Physics",
-  "M.Sc. in Chemistry",
-  "M.Com",
-  "M.A.",
   "Other",
 ];
 
@@ -113,28 +62,6 @@ const UG_STREAMS = [
   "Science",
   "Commerce",
   "Arts & Humanities",
-  "Other",
-];
-
-const UG_COURSES = [
-  "B.E. in Computer Science & Engineering",
-  "B.E. in Artificial Intelligence & Machine Learning",
-  "B.E. in Artificial Intelligence & Data Science",
-  "B.E. in Information Science & Engineering",
-  "B.E. in Electronics & Communication Engineering",
-  "B.E. in VLSI Design and Technology",
-  "B.E. in Electrical & Electronics Engineering",
-  "B.E. in Mechanical Engineering",
-  "B.E. in Civil Engineering",
-  "B.Tech.",
-  "BCA",
-  "B.Sc. in Computer Science",
-  "B.Sc. in Mathematics",
-  "B.Sc. in Physics",
-  "B.Sc. in Chemistry",
-  "B.Com",
-  "B.A.",
-  "BBA",
   "Other",
 ];
 
@@ -209,10 +136,9 @@ const facultySignupZodSchema = z
         /^[A-Z]{2}\d{4}$/,
         "Faculty ID must contain 2 department letters followed by 4 digits (e.g. EC0001 or CS0001).",
       ),
-    vtuId: z
-      .string()
-      .trim()
-      .min(1, "VTU ID is required."),
+    vtuId: z.string().trim().optional(),
+    vidwanId: z.string().trim().optional(),
+    aicteId: z.string().trim().optional(),
     gender: z.string().min(1, "Gender is required."),
     religion: z.string().min(1, "Religion is required."),
     caste: z
@@ -261,11 +187,13 @@ const facultySignupZodSchema = z
       .min(1, "UG Year of Passing is required.")
       .regex(/^(19|20)\d{2}$/, "Enter a valid 4-digit year (e.g. 2014)."),
 
+    experienceAsOfDate: z.string().refine(validExperienceDate, "Select a valid experience date up to today."),
+    experienceCategory: z.enum(EXPERIENCE_CATEGORIES.map((item) => item.value)),
     // 3. Experience Details (Section 03)
     teachingExpLecturerAsstProf: z
       .string()
       .trim()
-      .min(1, "Teaching experience as Lecturer / Asst. Professor is required.")
+      .optional()
       .refine(
         (v) => isValidNumberRange(v),
         "Enter valid experience (0 - 50 years).",
@@ -273,7 +201,7 @@ const facultySignupZodSchema = z
     industryExpYears: z
       .string()
       .trim()
-      .min(1, "Industry experience is required.")
+      .optional()
       .refine(
         (v) => isValidNumberRange(v),
         "Enter valid industry experience (0 - 50 years).",
@@ -333,11 +261,9 @@ const facultySignupZodSchema = z
       .trim()
       .min(1, "Aadhaar number is required.")
       .regex(/^\d{12}$/, "Aadhaar number must be strictly 12 digits."),
-    awards: z.string().optional(),
     linkedinProfile: z.string().optional(),
     academiaProfile: z.string().optional(),
     researchGateProfile: z.string().optional(),
-    vtuFacultyId: z.string().optional(),
     firstYearTeacher: z.string().min(1, "First year teacher status is required."),
     biometricImpressionLht: z.string().optional(),
 
@@ -357,15 +283,6 @@ const facultySignupZodSchema = z
         /^[A-Z]{4}0[A-Z0-9]{6}$/,
         "Enter a valid 11-character IFSC code (e.g. CNRB0002824 or SBIN0040523).",
       ),
-
-    // 6. Institutions Visited During Last LIC (Section 06)
-    licInstitutionName: z.string().optional(),
-
-    // 7. Current / Former Member of VTU Bodies (Section 07)
-    memberOfVtuExecutiveCouncil: z.boolean().optional(),
-    memberOfVtuAcademicSenate: z.boolean().optional(),
-    memberOfVtuBoardOfStudies: z.boolean().optional(),
-    memberOfVtuBoardOfExamination: z.boolean().optional(),
 
     declarationAccepted: z.boolean().refine((val) => val === true, {
       message:
@@ -405,6 +322,8 @@ export default function FacultySignup({ onBackToLogin }) {
     fullName: "",
     facultyId: "",
     vtuId: "",
+    vidwanId: "",
+    aicteId: "",
     gender: "Male",
     religion: "Hindu",
     caste: "",
@@ -432,6 +351,8 @@ export default function FacultySignup({ onBackToLogin }) {
     ugYearOfPassing: "",
 
     // 3. Experience Details (Section 03)
+    experienceAsOfDate: experienceToday(),
+    experienceCategory: "teachingExpLecturerAsstProf",
     teachingExpLecturerAsstProf: "0",
     industryExpYears: "0",
     teachingExpAssocProf: "0",
@@ -447,11 +368,9 @@ export default function FacultySignup({ onBackToLogin }) {
     panNumber: "",
     pfNpsNumber: "",
     aadhaarNumber: "",
-    awards: "",
     linkedinProfile: "",
     academiaProfile: "",
     researchGateProfile: "",
-    vtuFacultyId: "",
     firstYearTeacher: "No",
     biometricImpressionLht: "",
     lhtName: "",
@@ -461,15 +380,6 @@ export default function FacultySignup({ onBackToLogin }) {
     bankName: "Canara Bank",
     bankBranchName: "",
     ifscCode: "",
-
-    // 6. Institutions Visited During Last LIC (Section 06)
-    licInstitutionName: "",
-
-    // 7. Current / Former Member of VTU Bodies (Section 07)
-    memberOfVtuExecutiveCouncil: false,
-    memberOfVtuAcademicSenate: false,
-    memberOfVtuBoardOfStudies: false,
-    memberOfVtuBoardOfExamination: false,
 
     declarationAccepted: false,
   }));
@@ -494,7 +404,13 @@ export default function FacultySignup({ onBackToLogin }) {
   }, [profilePhoto]);
 
   const handleFieldChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === "designation" ? {
+        experienceCategory: designationExperienceCategory(value) || "",
+      } : {}),
+    }));
 
     if (formErrors[field]) {
       setFormErrors((prev) => {
@@ -587,6 +503,8 @@ export default function FacultySignup({ onBackToLogin }) {
     const facultyPayload = {
       facultyId: formData.facultyId.toUpperCase(),
       vtuId: formData.vtuId.toUpperCase(),
+      vidwanId: formData.vidwanId.trim(),
+      aicteId: formData.aicteId.trim(),
       title: formData.title,
       fullName: formData.fullName,
       department: formData.department,
@@ -612,6 +530,8 @@ export default function FacultySignup({ onBackToLogin }) {
       ugUniversity: formData.ugUniversity,
       ugYearOfPassing: formData.ugYearOfPassing,
       // Experience Details
+      experienceAsOfDate: formData.experienceAsOfDate,
+      experienceCategory: formData.experienceCategory,
       teachingExpLecturerAsstProf: formData.teachingExpLecturerAsstProf,
       industryExpYears: formData.industryExpYears,
       teachingExpAssocProf: formData.teachingExpAssocProf,
@@ -625,11 +545,9 @@ export default function FacultySignup({ onBackToLogin }) {
       panNumber: formData.panNumber.toUpperCase(),
       pfNpsNumber: formData.pfNpsNumber,
       aadhaarNumber: formData.aadhaarNumber,
-      awards: formData.awards,
       linkedinProfile: formData.linkedinProfile,
       academiaProfile: formData.academiaProfile,
       researchGateProfile: formData.researchGateProfile,
-      vtuFacultyId: formData.vtuFacultyId || formData.vtuId,
       firstYearTeacher: formData.firstYearTeacher,
       biometricImpressionLht: formData.biometricImpressionLht,
       lhtName: formData.lhtName,
@@ -638,14 +556,8 @@ export default function FacultySignup({ onBackToLogin }) {
       bankName: formData.bankName,
       bankBranchName: formData.bankBranchName,
       ifscCode: formData.ifscCode ? formData.ifscCode.toUpperCase() : "",
-      // Institutions Visited During Last LIC
-      licInstitutionName: formData.licInstitutionName,
-      // Current / Former Member of VTU Bodies
-      memberOfVtuExecutiveCouncil: formData.memberOfVtuExecutiveCouncil,
-      memberOfVtuAcademicSenate: formData.memberOfVtuAcademicSenate,
-      memberOfVtuBoardOfStudies: formData.memberOfVtuBoardOfStudies,
-      memberOfVtuBoardOfExamination: formData.memberOfVtuBoardOfExamination,
       password: formData.facultyId,
+      declarationAccepted: formData.declarationAccepted,
     };
 
     try {
@@ -692,6 +604,8 @@ export default function FacultySignup({ onBackToLogin }) {
         fullName: "",
         facultyId: "",
         vtuId: "",
+        vidwanId: "",
+        aicteId: "",
         gender: "Male",
         religion: "Hindu",
         caste: "",
@@ -712,6 +626,8 @@ export default function FacultySignup({ onBackToLogin }) {
         ugCourse: "",
         ugUniversity: "",
         ugYearOfPassing: "",
+        experienceAsOfDate: experienceToday(),
+        experienceCategory: "teachingExpLecturerAsstProf",
         teachingExpLecturerAsstProf: "0",
         industryExpYears: "0",
         teachingExpAssocProf: "0",
@@ -725,11 +641,9 @@ export default function FacultySignup({ onBackToLogin }) {
         panNumber: "",
         pfNpsNumber: "",
         aadhaarNumber: "",
-        awards: "",
         linkedinProfile: "",
         academiaProfile: "",
         researchGateProfile: "",
-        vtuFacultyId: "",
         firstYearTeacher: "No",
         biometricImpressionLht: "",
         lhtName: "",
@@ -737,11 +651,6 @@ export default function FacultySignup({ onBackToLogin }) {
         bankName: "Canara Bank",
         bankBranchName: "",
         ifscCode: "",
-        licInstitutionName: "",
-        memberOfVtuExecutiveCouncil: false,
-        memberOfVtuAcademicSenate: false,
-        memberOfVtuBoardOfStudies: false,
-        memberOfVtuBoardOfExamination: false,
         declarationAccepted: false,
       });
       setFormErrors({});
@@ -796,7 +705,7 @@ export default function FacultySignup({ onBackToLogin }) {
                 <div className="instruction-item">
                   <span className="step-num">4</span>
                   <span>
-                    Under Pay & Bank Details and LIC Visits, record compensation, bank credentials, and institutions visited during last LIC.
+                    Under Pay & Bank Details, record compensation and bank credentials.
                   </span>
                 </div>
                 <div className="instruction-item">
@@ -911,7 +820,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   {/* 5. VTU ID */}
                   <div className="form-field-group">
                     <label className="form-label">
-                      Faculty VTU ID <span className="text-danger">*</span>
+                      Faculty VTU ID (Optional)
                     </label>
                     <input
                       type="text"
@@ -928,6 +837,29 @@ export default function FacultySignup({ onBackToLogin }) {
                     {touched.vtuId && formErrors.vtuId && (
                       <span className="field-err-msg">{formErrors.vtuId}</span>
                     )}
+                  </div>
+
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="faculty-vidwan-id">Vidwan ID</label>
+                    <input
+                      id="faculty-vidwan-id"
+                      type="text"
+                      className="form-input"
+                      placeholder="Enter Vidwan ID"
+                      value={formData.vidwanId}
+                      onChange={(e) => handleFieldChange("vidwanId", e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="faculty-aicte-id">AICTE ID</label>
+                    <input
+                      id="faculty-aicte-id"
+                      type="text"
+                      className="form-input"
+                      placeholder="Enter AICTE ID"
+                      value={formData.aicteId}
+                      onChange={(e) => handleFieldChange("aicteId", e.target.value)}
+                    />
                   </div>
 
                   {/* 6. Gender */}
@@ -1102,16 +1034,13 @@ export default function FacultySignup({ onBackToLogin }) {
                     <label className="form-label">
                       Ph.D Course
                     </label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="Enter Ph.D. course name (optional)"
                       className="form-input"
                       value={formData.phdCourse}
                       onChange={(e) => handleFieldChange("phdCourse", e.target.value)}
-                    >
-                      <option value="">Select Ph.D course (optional)</option>
-                      {PHD_COURSES.map((course) => (
-                        <option key={course} value={course}>{course}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   {/* Ph.D University */}
@@ -1200,19 +1129,16 @@ export default function FacultySignup({ onBackToLogin }) {
                     <label className="form-label">
                       PG Course <span className="text-danger">*</span>
                     </label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="Enter PG course name"
                       className={`form-input ${
                         touched.pgCourse && formErrors.pgCourse ? "error" : ""
                       }`}
                       value={formData.pgCourse}
                       onChange={(e) => handleFieldChange("pgCourse", e.target.value)}
                       onBlur={() => handleBlur("pgCourse")}
-                    >
-                      <option value="">Select PG course *</option>
-                      {PG_COURSES.map((course) => (
-                        <option key={course} value={course}>{course}</option>
-                      ))}
-                    </select>
+                    />
                     {touched.pgCourse && formErrors.pgCourse && (
                       <span className="field-err-msg">{formErrors.pgCourse}</span>
                     )}
@@ -1296,19 +1222,16 @@ export default function FacultySignup({ onBackToLogin }) {
                     <label className="form-label">
                       UG Course / Branch / Combination <span className="text-danger">*</span>
                     </label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="Enter UG course / branch / combination"
                       className={`form-input ${
                         touched.ugCourse && formErrors.ugCourse ? "error" : ""
                       }`}
                       value={formData.ugCourse}
                       onChange={(e) => handleFieldChange("ugCourse", e.target.value)}
                       onBlur={() => handleBlur("ugCourse")}
-                    >
-                      <option value="">Select UG course / branch *</option>
-                      {UG_COURSES.map((course) => (
-                        <option key={course} value={course}>{course}</option>
-                      ))}
-                    </select>
+                    />
                     {touched.ugCourse && formErrors.ugCourse && (
                       <span className="field-err-msg">{formErrors.ugCourse}</span>
                     )}
@@ -1366,59 +1289,67 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-header-text">
                     <h3 className="section-title">Experience Details</h3>
                     <p className="section-subtitle">
-                      Teaching, industrial, research, and other professional experience tenures
+                      Enter experience in years. Decimals are allowed: 1.5 years = 18 months.
                     </p>
                   </div>
                 </div>
 
-                <div className="fields-grid-3">
-                  {/* 1. Teaching experience as lecturer Asst.Professor(in years)* */}
+                <div className="fields-grid-3 faculty-experience-grid">
                   <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Teaching Experience as Lecturer /{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>
-                          Asst. Professor (in years) <span className="text-danger">*</span>
-                        </span>
-                      </span>
+                    <label className="form-label" htmlFor="experience-as-of">
+                      Experience as of <span className="text-danger">*</span>
                     </label>
                     <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.teachingExpLecturerAsstProf &&
-                        formErrors.teachingExpLecturerAsstProf
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 4"
-                      value={formData.teachingExpLecturerAsstProf}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "teachingExpLecturerAsstProf",
-                          e.target.value,
-                        )
-                      }
-                      onBlur={() => handleBlur("teachingExpLecturerAsstProf")}
+                      id="experience-as-of"
+                      type="date"
+                      className={`form-input ${touched.experienceAsOfDate && formErrors.experienceAsOfDate ? "error" : ""}`}
+                      value={formData.experienceAsOfDate}
+                      max={experienceToday()}
+                      onChange={(e) => handleFieldChange("experienceAsOfDate", e.target.value)}
+                      onBlur={() => handleBlur("experienceAsOfDate")}
                     />
-                    {touched.teachingExpLecturerAsstProf &&
-                      formErrors.teachingExpLecturerAsstProf && (
-                        <span className="field-err-msg">
-                          {formErrors.teachingExpLecturerAsstProf}
-                        </span>
-                      )}
+                    <span className="field-subtext">Overall experience, including AJIET service, up to this date.</span>
+                    {touched.experienceAsOfDate && formErrors.experienceAsOfDate && <span className="field-err-msg">{formErrors.experienceAsOfDate}</span>}
                   </div>
-
-                  {/* 2. Industry experience in year * */}
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="experience-category">
+                      Current Experience Category <span className="text-danger">*</span>
+                    </label>
+                    {designationExperienceCategory(formData.designation) ? (
+                      <input
+                        id="experience-category"
+                        type="text"
+                        className="form-input experience-category-locked"
+                        value={EXPERIENCE_CATEGORIES.find((item) => item.value === formData.experienceCategory)?.label || ""}
+                        readOnly
+                        disabled
+                      />
+                    ) : (
+                    <select
+                      id="experience-category"
+                      className={`form-select ${touched.experienceCategory && formErrors.experienceCategory ? "error" : ""}`}
+                      value={formData.experienceCategory}
+                      onChange={(e) => handleFieldChange("experienceCategory", e.target.value)}
+                      onBlur={() => handleBlur("experienceCategory")}
+                    >
+                      <option value="">Select current experience category</option>
+                      {EXPERIENCE_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                    </select>
+                    )}
+                    <span className="field-subtext">
+                      {designationExperienceCategory(formData.designation)
+                        ? "Selected automatically from your designation."
+                        : "Choose the experience category for your current role."}
+                      {" "}Only this category increases with service.
+                    </span>
+                    {touched.experienceCategory && formErrors.experienceCategory && <span className="field-err-msg">Select the current experience category.</span>}
+                  </div>
+                  {/* 4. Teaching experience as professor(in years) */}
                   <div className="form-field-group">
                     <label className="form-label">
                       <span>
-                        Industry Experience{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>
-                          (in years) <span className="text-danger">*</span>
-                        </span>
+                        Teaching Experience as Professor{" "}
+                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
                       </span>
                     </label>
                     <input
@@ -1427,20 +1358,20 @@ export default function FacultySignup({ onBackToLogin }) {
                       min="0"
                       max="50"
                       className={`form-input ${
-                        touched.industryExpYears && formErrors.industryExpYears
+                        touched.teachingExpProf && formErrors.teachingExpProf
                           ? "error"
                           : ""
                       }`}
-                      placeholder="e.g. 2"
-                      value={formData.industryExpYears}
+                      placeholder="e.g. 0"
+                      value={formData.teachingExpProf}
                       onChange={(e) =>
-                        handleFieldChange("industryExpYears", e.target.value)
+                        handleFieldChange("teachingExpProf", e.target.value)
                       }
-                      onBlur={() => handleBlur("industryExpYears")}
+                      onBlur={() => handleBlur("teachingExpProf")}
                     />
-                    {touched.industryExpYears && formErrors.industryExpYears && (
+                    {touched.teachingExpProf && formErrors.teachingExpProf && (
                       <span className="field-err-msg">
-                        {formErrors.industryExpYears}
+                        {formErrors.teachingExpProf}
                       </span>
                     )}
                   </div>
@@ -1479,12 +1410,14 @@ export default function FacultySignup({ onBackToLogin }) {
                       )}
                   </div>
 
-                  {/* 4. Teaching experience as professor(in years) */}
+                  {/* 1. Teaching experience as lecturer Asst.Professor(in years)* */}
                   <div className="form-field-group">
                     <label className="form-label">
                       <span>
-                        Teaching Experience as Professor{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
+                        Teaching Experience as Lecturer /{" "}
+                        <span style={{ whiteSpace: "nowrap" }}>
+                          Asst. Professor (in years)
+                        </span>
                       </span>
                     </label>
                     <input
@@ -1493,20 +1426,59 @@ export default function FacultySignup({ onBackToLogin }) {
                       min="0"
                       max="50"
                       className={`form-input ${
-                        touched.teachingExpProf && formErrors.teachingExpProf
+                        touched.teachingExpLecturerAsstProf &&
+                        formErrors.teachingExpLecturerAsstProf
                           ? "error"
                           : ""
                       }`}
-                      placeholder="e.g. 0"
-                      value={formData.teachingExpProf}
+                      placeholder="e.g. 4"
+                      value={formData.teachingExpLecturerAsstProf}
                       onChange={(e) =>
-                        handleFieldChange("teachingExpProf", e.target.value)
+                        handleFieldChange(
+                          "teachingExpLecturerAsstProf",
+                          e.target.value,
+                        )
                       }
-                      onBlur={() => handleBlur("teachingExpProf")}
+                      onBlur={() => handleBlur("teachingExpLecturerAsstProf")}
                     />
-                    {touched.teachingExpProf && formErrors.teachingExpProf && (
+                    {touched.teachingExpLecturerAsstProf &&
+                      formErrors.teachingExpLecturerAsstProf && (
+                        <span className="field-err-msg">
+                          {formErrors.teachingExpLecturerAsstProf}
+                        </span>
+                      )}
+                  </div>
+
+                  {/* 2. Industry experience in year * */}
+                  <div className="form-field-group">
+                    <label className="form-label">
+                      <span>
+                        Industry Experience{" "}
+                        <span style={{ whiteSpace: "nowrap" }}>
+                          (in years)
+                        </span>
+                      </span>
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      max="50"
+                      className={`form-input ${
+                        touched.industryExpYears && formErrors.industryExpYears
+                          ? "error"
+                          : ""
+                      }`}
+                      placeholder="e.g. 2"
+                      value={formData.industryExpYears}
+                      onChange={(e) =>
+                        handleFieldChange("industryExpYears", e.target.value)
+                      }
+                      onBlur={() => handleBlur("industryExpYears")}
+                    />
+                    {touched.industryExpYears && formErrors.industryExpYears && (
                       <span className="field-err-msg">
-                        {formErrors.teachingExpProf}
+                        {formErrors.industryExpYears}
                       </span>
                     )}
                   </div>
@@ -1573,6 +1545,20 @@ export default function FacultySignup({ onBackToLogin }) {
                         {formErrors.otherExpYears}
                       </span>
                     )}
+                  </div>
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="total-professional-experience">
+                      Total Professional Experience (in years)
+                    </label>
+                    <input
+                      id="total-professional-experience"
+                      type="text"
+                      className="form-input experience-category-locked"
+                      value={totalProfessionalExperience(formData)}
+                      readOnly
+                      disabled
+                    />
+                    <span className="field-subtext">Calculated from all six experience categories.</span>
                   </div>
                 </div>
               </section>
@@ -1729,19 +1715,6 @@ export default function FacultySignup({ onBackToLogin }) {
                   </div>
 
                   
-                  <RegistrationImageInput
-                    id="faculty-photo-upload"
-                    label="Profile photo"
-                    file={profilePhoto}
-                    onChange={setProfilePhoto}
-                  />
-                  <RegistrationImageInput
-                    id="faculty-signature-upload"
-                    label="Signature"
-                    file={signature}
-                    onChange={setSignature}
-                  />
-
                   {/* 8. Biometric impression of LHT (jpeg, png) attach */}
                   <div className="form-field-group">
                     <label className="form-label" htmlFor="faculty-lht-upload">
@@ -1782,41 +1755,6 @@ export default function FacultySignup({ onBackToLogin }) {
                       <option value="No">No</option>
                       <option value="Yes">Yes</option>
                     </select>
-                  </div>
-
-                  {/* 11. VTU Faculty ID */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      VTU Faculty ID
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. 4JKFA001"
-                      value={formData.vtuFacultyId || formData.vtuId}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "vtuFacultyId",
-                          e.target.value.toUpperCase(),
-                        )
-                      }
-                    />
-                  </div>
-
-                  {/* 12. Awards */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      Awards & Recognitions
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Best Faculty Award (2024), VTU Grant, IEEE Senior Member"
-                      value={formData.awards}
-                      onChange={(e) =>
-                        handleFieldChange("awards", e.target.value)
-                      }
-                    />
                   </div>
 
                   {/* 13. LinkedIn Profile Link */}
@@ -2006,163 +1944,10 @@ export default function FacultySignup({ onBackToLogin }) {
                 </div>
               </section>
 
-              {/* SECTION 06: Institutions Visited During Last LIC */}
-              <section className="form-card-section">
-                <div className="section-header-row">
-                  <div className="section-badge-num">06</div>
-                  <div className="section-header-text">
-                    <h3 className="section-title">Institutions Visited During Last LIC</h3>
-                    <p className="section-subtitle">
-                      Record of institution(s) inspected or visited as part of the VTU Local Inquiry Committee (LIC)
-                    </p>
-                  </div>
-                </div>
-
-                <div className="fields-grid-3">
-                  <div className="form-field-group span-3">
-                    <label className="form-label">
-                      Institution Name
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Sahyadri College of Engineering & Management, Mangaluru"
-                      value={formData.licInstitutionName}
-                      onChange={(e) =>
-                        handleFieldChange("licInstitutionName", e.target.value)
-                      }
-                    />
-                  </div>
-                </div>
-              </section>
-
-              {/* SECTION 07: CURRENT / FORMER MEMBER */}
-              <section className="form-card-section">
-                <div className="section-header-row">
-                  <div className="section-badge-num">07</div>
-                  <div className="section-header-text">
-                    <h3 className="section-title">CURRENT / FORMER MEMBER</h3>
-                    <p className="section-subtitle">
-                      Indicate whether you are a current or former member of Visvesvaraya Technological University (VTU) statutory councils, boards, or committees
-                    </p>
-                  </div>
-                </div>
-
-                <div className="membership-checkboxes-grid">
-                  {/* 1. Member of VTU Executive Council */}
-                  <label
-                    className={`membership-check-card ${
-                      formData.memberOfVtuExecutiveCouncil ? "checked" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="membership-checkbox"
-                      checked={formData.memberOfVtuExecutiveCouncil}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "memberOfVtuExecutiveCouncil",
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    <div className="membership-text-wrap">
-                      <span className="membership-card-title">
-                        Member of VTU Executive Council
-                      </span>
-                      <span className="membership-card-sub">
-                        Statutory executive authority of Visvesvaraya Technological University
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* 2. Member of VTU Academic Senate */}
-                  <label
-                    className={`membership-check-card ${
-                      formData.memberOfVtuAcademicSenate ? "checked" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="membership-checkbox"
-                      checked={formData.memberOfVtuAcademicSenate}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "memberOfVtuAcademicSenate",
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    <div className="membership-text-wrap">
-                      <span className="membership-card-title">
-                        Member of VTU Academic Senate
-                      </span>
-                      <span className="membership-card-sub">
-                        Principal statutory academic policy and curriculum governing body
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* 3. Member of VTU Board of Studies */}
-                  <label
-                    className={`membership-check-card ${
-                      formData.memberOfVtuBoardOfStudies ? "checked" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="membership-checkbox"
-                      checked={formData.memberOfVtuBoardOfStudies}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "memberOfVtuBoardOfStudies",
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    <div className="membership-text-wrap">
-                      <span className="membership-card-title">
-                        Member of VTU Board of Studies (BOS)
-                      </span>
-                      <span className="membership-card-sub">
-                        Statutory board for engineering syllabus, textbooks, & curriculum design
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* 4. Member of VTU Board of Examination */}
-                  <label
-                    className={`membership-check-card ${
-                      formData.memberOfVtuBoardOfExamination ? "checked" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="membership-checkbox"
-                      checked={formData.memberOfVtuBoardOfExamination}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "memberOfVtuBoardOfExamination",
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    <div className="membership-text-wrap">
-                      <span className="membership-card-title">
-                        Member of VTU Board of Examination (BOE)
-                      </span>
-                      <span className="membership-card-sub">
-                        Board responsible for university examination papers, evaluation schemes & scrutiny
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              </section>
-
               {/* Institutional Undertaking & Declaration */}
               <section className="form-card-section declaration-section">
                 <div className="section-header-row">
-                  <div className="section-badge-num">08</div>
+                  <div className="section-badge-num">06</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Institutional Declaration &amp; Undertaking</h3>
                     <p className="section-subtitle">Code of conduct and authenticity verification statement</p>
@@ -2200,6 +1985,35 @@ export default function FacultySignup({ onBackToLogin }) {
                   </span>
                 )}
               </div>
+              </section>
+
+              <section className="form-card-section" aria-labelledby="faculty-images-heading">
+                <div className="section-header-row">
+                  <div className="section-badge-num">07</div>
+                  <div className="section-header-text">
+                    <h3 className="section-title" id="faculty-images-heading">Photo and Signature</h3>
+                  </div>
+                </div>
+                <div className={`faculty-registration-images-layout${profilePhoto ? " has-photo-preview" : ""}${signature ? " has-signature-preview" : ""}`}>
+                  <div className="faculty-photo-upload">
+                    <RegistrationImageInput
+                      id="faculty-photo-upload"
+                      label="Passport size profile photo"
+                      file={profilePhoto}
+                      onChange={setProfilePhoto}
+                    />
+                  </div>
+                  <RegistrationImagePreview file={profilePhoto} label="Photo preview" className="faculty-photo-preview" />
+                  <RegistrationImagePreview file={signature} label="Signature preview" className="faculty-signature-preview" />
+                  <div className="faculty-signature-upload">
+                    <RegistrationImageInput
+                      id="faculty-signature-upload"
+                      label="Signature"
+                      file={signature}
+                      onChange={setSignature}
+                    />
+                  </div>
+                </div>
               </section>
 
               {/* Form Bottom Actions */}
@@ -2281,6 +2095,14 @@ export default function FacultySignup({ onBackToLogin }) {
                     <div className="preview-row">
                       <span className="p-label">VTU ID:</span>
                       <span className="p-val highlight">{formData.vtuId.toUpperCase()}</span>
+                    </div>
+                    <div className="preview-row">
+                      <span className="p-label">Vidwan ID:</span>
+                      <span className="p-val">{formData.vidwanId || "N/A"}</span>
+                    </div>
+                    <div className="preview-row">
+                      <span className="p-label">AICTE ID:</span>
+                      <span className="p-val">{formData.aicteId || "N/A"}</span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Full Name:</span>
@@ -2394,15 +2216,17 @@ export default function FacultySignup({ onBackToLogin }) {
                   </div>
                   <div className="preview-panel-content">
                     <div className="preview-row">
-                      <span className="p-label">Teaching (Lecturer/Asst. Prof):</span>
-                      <span className="p-val highlight">
-                        {formData.teachingExpLecturerAsstProf} Years
-                      </span>
+                      <span className="p-label">Experience as of:</span>
+                      <span className="p-val">{formData.experienceAsOfDate.split("-").reverse().join("-")}</span>
                     </div>
                     <div className="preview-row">
-                      <span className="p-label">Industry Experience:</span>
-                      <span className="p-val highlight">
-                        {formData.industryExpYears} Years
+                      <span className="p-label">Current Experience Category:</span>
+                      <span className="p-val">{EXPERIENCE_CATEGORIES.find((item) => item.value === formData.experienceCategory)?.label}</span>
+                    </div>
+                    <div className="preview-row">
+                      <span className="p-label">Teaching (Professor):</span>
+                      <span className="p-val">
+                        {formData.teachingExpProf || 0} Years
                       </span>
                     </div>
                     <div className="preview-row">
@@ -2412,9 +2236,15 @@ export default function FacultySignup({ onBackToLogin }) {
                       </span>
                     </div>
                     <div className="preview-row">
-                      <span className="p-label">Teaching (Professor):</span>
-                      <span className="p-val">
-                        {formData.teachingExpProf || 0} Years
+                      <span className="p-label">Teaching (Lecturer/Asst. Prof):</span>
+                      <span className="p-val highlight">
+                        {formData.teachingExpLecturerAsstProf} Years
+                      </span>
+                    </div>
+                    <div className="preview-row">
+                      <span className="p-label">Industry Experience:</span>
+                      <span className="p-val highlight">
+                        {formData.industryExpYears} Years
                       </span>
                     </div>
                     <div className="preview-row">
@@ -2428,6 +2258,10 @@ export default function FacultySignup({ onBackToLogin }) {
                       <span className="p-val">
                         {formData.otherExpYears || 0} Years
                       </span>
+                    </div>
+                    <div className="preview-row">
+                      <span className="p-label">Total Professional Experience:</span>
+                      <span className="p-val highlight">{totalProfessionalExperience(formData)} Years</span>
                     </div>
                   </div>
                 </div>
@@ -2468,37 +2302,11 @@ export default function FacultySignup({ onBackToLogin }) {
                       </span>
                     </div>
                     <div className="preview-row">
-                      <span className="p-label">VTU Faculty ID:</span>
-                      <span className="p-val">{formData.vtuFacultyId || formData.vtuId}</span>
-                    </div>
-                    <div className="preview-row">
                       <span className="p-label">First Year Teacher:</span>
                       <span className="p-val">{formData.firstYearTeacher}</span>
                     </div>
-                    {formData.awards && (
-                      <div className="preview-row">
-                        <span className="p-label">Awards:</span>
-                        <span className="p-val">{formData.awards}</span>
-                      </div>
-                    )}
-                    {/* Media attachments */}
+                    {/* Biometric attachment */}
                     <div className="preview-attachments-row">
-                      {photoPreviewUrl && (
-                        <div className="preview-media-item">
-                          <span className="media-label">Photograph:</span>
-                          <img
-                            src={photoPreviewUrl}
-                            alt="Faculty Photo"
-                            className="media-thumb-preview"
-                          />
-                        </div>
-                      )}
-                      {signature && (
-                        <div className="preview-media-item">
-                          <span className="media-label">Signature</span>
-                          <span>{signature.name}</span>
-                        </div>
-                      )}
                       {formData.biometricImpressionLht && (
                         <div className="preview-media-item">
                           <span className="media-label">LHT Biometric:</span>
@@ -2542,69 +2350,11 @@ export default function FacultySignup({ onBackToLogin }) {
                   </div>
                 </div>
 
-                {/* 6. Institutions Visited During Last LIC */}
-                <div className="preview-panel">
-                  <div className="preview-panel-header">
-                    <Building size={16} />
-                    <h4>6. Institutions Visited During Last LIC</h4>
-                  </div>
-                  <div className="preview-panel-content">
-                    <div className="preview-row">
-                      <span className="p-label">Institution Name:</span>
-                      <span className="p-val">
-                        {formData.licInstitutionName || "None / Not Applicable"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 7. Current / Former VTU Membership */}
-                <div className="preview-panel">
-                  <div className="preview-panel-header">
-                    <Award size={16} />
-                    <h4>7. Current / Former VTU Membership</h4>
-                  </div>
-                  <div className="preview-panel-content">
-                    <div className="preview-row">
-                      <span className="p-label">Executive Council:</span>
-                      <span className="p-val">
-                        {formData.memberOfVtuExecutiveCouncil
-                          ? "Yes (Member)"
-                          : "No"}
-                      </span>
-                    </div>
-                    <div className="preview-row">
-                      <span className="p-label">Academic Senate:</span>
-                      <span className="p-val">
-                        {formData.memberOfVtuAcademicSenate
-                          ? "Yes (Member)"
-                          : "No"}
-                      </span>
-                    </div>
-                    <div className="preview-row">
-                      <span className="p-label">Board of Studies (BOS):</span>
-                      <span className="p-val">
-                        {formData.memberOfVtuBoardOfStudies
-                          ? "Yes (Member)"
-                          : "No"}
-                      </span>
-                    </div>
-                    <div className="preview-row">
-                      <span className="p-label">Board of Examination (BOE):</span>
-                      <span className="p-val">
-                        {formData.memberOfVtuBoardOfExamination
-                          ? "Yes (Member)"
-                          : "No"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 8. Credentials Summary */}
+                {/* 6. Credentials Summary */}
                 <div className="preview-panel">
                   <div className="preview-panel-header">
                     <User size={16} />
-                    <h4>8. Portal Account Summary</h4>
+                    <h4>6. Portal Account Summary</h4>
                   </div>
                   <div className="preview-panel-content">
                     <div className="preview-row">
@@ -2628,6 +2378,17 @@ export default function FacultySignup({ onBackToLogin }) {
                     <div className="preview-row">
                       <span className="p-label">Access Level:</span>
                       <span className="p-val">Faculty Academic Gateway</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="preview-panel">
+                  <div className="preview-panel-header">
+                    <h4>7. Photo and Signature</h4>
+                  </div>
+                  <div className="preview-panel-content">
+                    <div className="faculty-registration-review-images">
+                      <RegistrationImagePreview file={profilePhoto} label="Photo preview" />
+                      <RegistrationImagePreview file={signature} label="Signature preview" />
                     </div>
                   </div>
                 </div>

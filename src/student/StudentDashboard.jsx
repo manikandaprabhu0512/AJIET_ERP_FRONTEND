@@ -80,6 +80,7 @@ const EMPTY_STUDENT_PROFILE = {
   city: "",
   addressLine1: "",
   pincode: "",
+  parentContactType: "Parents",
   fatherName: "",
   fatherOccupation: "",
   fatherMobileCountryCode: "+91",
@@ -303,17 +304,18 @@ function StudentProfileDocument({
 
         <StudentProfileSection title="Parent & Guardian Information">
           <StudentProfileField
-            label="Father's / Guardian's Name"
+            label={studentData.parentContactType === "Guardian" ? "Guardian's Name" : "Father's Name"}
             value={studentData.fatherName}
           />
           <StudentProfileField
-            label="Father's Occupation"
+            label={studentData.parentContactType === "Guardian" ? "Guardian's Occupation" : "Father's Occupation"}
             value={studentData.fatherOccupation}
           />
           <StudentProfileField
-            label="Father's Contact Number"
+            label={studentData.parentContactType === "Guardian" ? "Guardian's Contact Number" : "Father's Contact Number"}
             value={`${studentData.fatherMobileCountryCode} ${studentData.fatherMobile}`.trim()}
           />
+          {studentData.parentContactType !== "Guardian" && <>
           <StudentProfileField
             label="Mother's Name"
             value={studentData.motherName}
@@ -330,6 +332,7 @@ function StudentProfileDocument({
                 : ""
             }
           />
+          </>}
         </StudentProfileSection>
       </div>
     </article>
@@ -572,6 +575,7 @@ export default function StudentDashboard({
           city: dbProfile.city || prev.city,
           addressLine1: dbProfile.address_line1 || prev.addressLine1,
           pincode: dbProfile.pincode || prev.pincode,
+          parentContactType: dbProfile.parent_contact_type || "Parents",
           fatherName: dbProfile.father_name || prev.fatherName,
           fatherOccupation:
             dbProfile.father_occupation || prev.fatherOccupation,
@@ -1346,7 +1350,7 @@ export default function StudentDashboard({
                             <colgroup span={2} />
                             <colgroup span={2} />
                             <colgroup span={2} />
-                            <colgroup span={8} />
+                            <colgroup span={7} />
                             <thead>
                               <tr>
                                 <th rowSpan={2} scope="col" className="th-code">
@@ -1374,19 +1378,16 @@ export default function StudentDashboard({
                                   Attendance %
                                 </th>
                                 <th rowSpan={2} scope="col">
-                                  Final IA /25
+                                  Final
                                 </th>
                                 <th rowSpan={2} scope="col">
-                                  CIE /50
+                                  CIE (50)
                                 </th>
                                 <th rowSpan={2} scope="col">
-                                  Task Marks /25
+                                  External Marks (50)
                                 </th>
                                 <th rowSpan={2} scope="col">
-                                  External Marks /50
-                                </th>
-                                <th rowSpan={2} scope="col">
-                                  Total /100
+                                  Total (100)
                                 </th>
                                 <th rowSpan={2} scope="col">
                                   Grade Point
@@ -1400,10 +1401,10 @@ export default function StudentDashboard({
                               </tr>
                               <tr>
                                 <th scope="col" className="th-num">
-                                  I /25
+                                  I
                                 </th>
                                 <th scope="col" className="th-num">
-                                  II /25
+                                  II
                                 </th>
                                 <th scope="col" className="th-num">
                                   I
@@ -1416,7 +1417,7 @@ export default function StudentDashboard({
                             <tbody>
                               {facultyAssessments.length === 0 ? (
                                 <tr>
-                                  <td colSpan={14} className="td-empty-state">
+                                  <td colSpan={13} className="td-empty-state">
                                     No faculty attendance or IA submissions are
                                     available for Semester {selectedSemester}.
                                   </td>
@@ -1469,9 +1470,6 @@ export default function StudentDashboard({
                                         {formatIaResult(result.finalCie)}
                                       </td>
                                       <td className="td-center marks-val">
-                                        {formatIaResult(result.finalTask)}
-                                      </td>
-                                      <td className="td-center marks-val">
                                         {formatIaResult(assessment.external)}
                                       </td>
                                       <td className="td-center marks-val">
@@ -1494,7 +1492,7 @@ export default function StudentDashboard({
                             <tfoot>
                               <tr>
                                 <td
-                                  colSpan={14}
+                                  colSpan={13}
                                   className="student-report-signature"
                                 >
                                   Student signature
@@ -1917,8 +1915,14 @@ export default function StudentDashboard({
                           <option value="Workshop/Training">
                             5. Workshop / Training (Bootcamps, FDP)
                           </option>
+                          <option value="Technical Activities">
+                            6. Technical Activities (Projects, Exhibitions, Technical Competitions)
+                          </option>
+                          <option value="Hackathons">
+                            7. Hackathons (Coding, Innovation, Problem Solving)
+                          </option>
                           <option value="Others">
-                            6. Others (Specify Custom Category)
+                            8. Others (Specify Custom Category)
                           </option>
                         </select>
                         <ChevronDown size={14} className="select-arrow-icon" />
