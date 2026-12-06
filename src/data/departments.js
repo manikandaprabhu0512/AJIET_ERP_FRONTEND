@@ -12,5 +12,6 @@ export const DEPARTMENTS = [
   'Master of Computer Applications (MCA)',
   'Basic Science & Humanities (Physics)',
   'Basic Science & Humanities (Chemistry)',
-  'Basic Science & Humanities (Mathematics)'
+  'Basic Science & Humanities (Mathematics)',
+  'Basic Science and Humanities (Others)'
 ];

@@ -405,6 +405,14 @@
   box-sizing: border-box;
 }
 
+.portal-login-form .portal-input-invalid {
+  border-color: #dc2626;
+}
+
+.portal-login-form .field-hint-error {
+  color: #b91c1c;
+}
+
 .portal-input.password {
   padding-right: 40px;
 }

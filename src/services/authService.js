@@ -236,6 +236,9 @@ export const validateStaffIdFormat = (staffId) => {
 export const attemptLogin = (identifier, password, portalCategory, subRole = null) => {
   const cleanId = (identifier || '').trim().toUpperCase();
   const cleanPass = (password || '').trim();
+  if (portalCategory === 'faculty' && !validateFacultyIdFormat(cleanId)) {
+    return { success: false, error: 'Faculty ID must be exactly 2 department letters followed by 4 digits (e.g. EC0001).' };
+  }
   const users = getStoredUsers();
 
   let user = users[cleanId];
