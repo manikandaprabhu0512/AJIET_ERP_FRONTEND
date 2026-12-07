@@ -13,6 +13,12 @@ import {
   formatIaResult,
   readIaMark,
 } from "../../../utils/iaResults";
+import {
+  CLASS_SCHEDULE,
+  createDefaultLessonExecution,
+  loadLessonExecution,
+  saveLessonExecution,
+} from "../utils/lessonPlanStorage";
 
 const IA_MARK_COLUMNS = [
   { field: "ia1", label: "IA1", maximum: 25, editable: true },
@@ -29,16 +35,6 @@ const IA_MARK_COLUMNS = [
   { field: "gradeLetter", label: "Grade Letter" },
 ];
 const IA_TABLE_COLUMN_COUNT = IA_MARK_COLUMNS.length + 3;
-
-const CLASS_SCHEDULE = [
-  { classNo: 1, time: "9:00am - 9:55am" },
-  { classNo: 2, time: "9:55am - 10:50am" },
-  { classNo: 3, time: "11:10am - 12:05pm" },
-  { classNo: 4, time: "12:05pm - 1:00pm" },
-  { classNo: 5, time: "2:00pm - 2:55pm" },
-  { classNo: 6, time: "3:05pm - 4:00pm" },
-  { classNo: 7, time: "4:00pm - 4:55pm" },
-];
 
 export default function FacultySubjectDetailsTab({
   authToken,
@@ -64,23 +60,20 @@ export default function FacultySubjectDetailsTab({
   const [attendancePeriod, setAttendancePeriod] = useState(1);
   const [dailyAttendanceStatus, setDailyAttendanceStatus] = useState({});
   const [isSubmittingAttendance, setIsSubmittingAttendance] = useState(false);
-  const [lessonExecution, setLessonExecution] = useState(() =>
-    Array.from({ length: CLASS_SCHEDULE.length }, (_, index) => ({
-      actualTopic: "",
-      status: "",
-      remarks: "",
-      plannedTopic:
-        [
-          "Introduction",
-          "Open-loop system",
-          "Closed-loop system",
-          "Feedback system",
-          "Applications",
-          "Revision",
-          "Tutorial / Practice",
-        ][index] || `Topic ${index + 1}`,
-    })),
+  const [lessonExecution, setLessonExecution] = useState(
+    createDefaultLessonExecution,
   );
+  const updateLessonExecutionField = (index, field, value) => {
+    setLessonExecution((current) => {
+      const updated = current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item,
+      );
+      if (selectedSubject) {
+        saveLessonExecution(facultyId, selectedSubject, updated);
+      }
+      return updated;
+    });
+  };
   const [iaMarksDraft, setIaMarksDraft] = useState({});
   const [isSubmittingIaMarks, setIsSubmittingIaMarks] = useState(false);
   const [iaExcelFileName, setIaExcelFileName] = useState("");
@@ -375,6 +368,9 @@ export default function FacultySubjectDetailsTab({
     setIsSubmittingAttendance(true);
     setSubjectFormStatus("");
     try {
+      if (selectedSubject) {
+        saveLessonExecution(facultyId, selectedSubject, lessonExecution);
+      }
       await submitFacultyAttendanceApi(authToken, {
         subjectCode: selectedSubject.code,
         subjectName: selectedSubject.name,
@@ -561,8 +557,17 @@ export default function FacultySubjectDetailsTab({
                 Boolean(assignedSubjectsError) ||
                 !subjectSemester
               }
-              onChange={(event) => {
-                setSelectedSubjectId(event.target.value);
+            onChange={(event) => {
+                const nextId = event.target.value;
+                setSelectedSubjectId(nextId);
+                const nextSubject = availableSubjects.find(
+                  (subj) => subj.id === nextId,
+                );
+                setLessonExecution(
+                  nextSubject
+                    ? loadLessonExecution(facultyId, nextSubject)
+                    : createDefaultLessonExecution(),
+                );
                 setSubjectAssessmentTab("attendance");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
@@ -881,15 +886,10 @@ export default function FacultySubjectDetailsTab({
                                 value={lesson.actualTopic}
                                 placeholder="Enter topic covered"
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            actualTopic: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "actualTopic",
+                                    event.target.value,
                                   )
                                 }
                               />
@@ -899,15 +899,10 @@ export default function FacultySubjectDetailsTab({
                               <select
                                 value={lesson.status}
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            status: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "status",
+                                    event.target.value,
                                   )
                                 }
                               >
@@ -924,15 +919,10 @@ export default function FacultySubjectDetailsTab({
                                 value={lesson.remarks}
                                 placeholder="Add remarks"
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            remarks: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "remarks",
+                                    event.target.value,
                                   )
                                 }
                               />

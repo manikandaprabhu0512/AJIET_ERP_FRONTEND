@@ -304,6 +304,29 @@ export async function getFacultySubjectRosterApi({
   return data.students || [];
 }
 
+export async function getFacultyAttendanceReportApi({
+  token,
+  subjectCode,
+  semester,
+  section,
+  academicYear,
+}) {
+  const params = new URLSearchParams({
+    subject_code: subjectCode,
+    semester: String(semester),
+    section,
+    academic_year: academicYear,
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/academic/faculty-attendance-report?${params.toString()}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const data = await res.json();
+  if (!res.ok)
+    throw new Error(data.message || "Failed to fetch attendance report.");
+  return data;
+}
+
 export async function submitFacultyAttendanceApi(token, payload) {
   const res = await fetch(`${API_BASE_URL}/academic/faculty-attendance`, {
     method: "POST",
@@ -631,5 +654,33 @@ export async function deleteFacultyFdpApi(id, token = "") {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to delete FDP record");
+  return data;
+}
+
+// 8. University Responsibility
+export async function addFacultyUniversityResponsibilityApi(payload, token = "") {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/university-responsibilities`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to add University Responsibility record");
+  return data.universityResponsibility;
+}
+
+export async function deleteFacultyUniversityResponsibilityApi(id, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-achievements/university-responsibilities/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete University Responsibility record");
   return data;
 }

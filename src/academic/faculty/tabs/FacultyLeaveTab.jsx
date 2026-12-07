@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { Check } from "lucide-react";
 
+const calculateInclusiveDays = (fromDate, toDate) => {
+  if (!fromDate || !toDate) return "";
+  const [fy, fm, fd] = String(fromDate).split("-").map(Number);
+  const [ty, tm, td] = String(toDate).split("-").map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return "";
+  const diffMs = Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd);
+  if (diffMs < 0) return "";
+  return String(Math.floor(diffMs / 86400000) + 1);
+};
+
 export default function FacultyLeaveTab({
   profileData,
   facultyDisplayName,
@@ -10,6 +20,7 @@ export default function FacultyLeaveTab({
     leaveType: "Casual Leave",
     fromDate: "",
     toDate: "",
+    numberOfDays: "",
     reason: "",
     alternateArrangement: "",
   });
@@ -23,7 +34,14 @@ export default function FacultyLeaveTab({
 
   const handleLeaveFieldChange = (event) => {
     const { name, value } = event.target;
-    setLeaveForm((previous) => ({ ...previous, [name]: value }));
+    setLeaveForm((previous) => {
+      const next = { ...previous, [name]: value };
+      if (name === "fromDate" || name === "toDate") {
+        const autoDays = calculateInclusiveDays(next.fromDate, next.toDate);
+        if (autoDays) next.numberOfDays = autoDays;
+      }
+      return next;
+    });
   };
 
   const handleLeaveSubmit = (event) => {
@@ -36,6 +54,11 @@ export default function FacultyLeaveTab({
       showToast("Leave end date cannot be earlier than the start date.");
       return;
     }
+    const parsedDays = Number(leaveForm.numberOfDays);
+    if (!Number.isFinite(parsedDays) || parsedDays <= 0) {
+      showToast("Specify a valid number of days for leave.");
+      return;
+    }
 
     const leaveRequest = {
       id: `LR-${Date.now()}`,
@@ -45,6 +68,7 @@ export default function FacultyLeaveTab({
       leaveType: leaveForm.leaveType,
       fromDate: leaveForm.fromDate,
       toDate: leaveForm.toDate,
+      numberOfDays: parsedDays,
       reason: leaveForm.reason.trim(),
       alternateArrangement: leaveForm.alternateArrangement.trim(),
       status: "Pending",
@@ -65,6 +89,7 @@ export default function FacultyLeaveTab({
       leaveType: "Casual Leave",
       fromDate: "",
       toDate: "",
+      numberOfDays: "",
       reason: "",
       alternateArrangement: "",
     });
@@ -84,66 +109,111 @@ export default function FacultyLeaveTab({
       <div className="leave-apply-layout">
         <form className="leave-apply-form" onSubmit={handleLeaveSubmit}>
           <div className="leave-form-grid">
-            <label>
-              Leave Type
+            <div className="pub-form-field">
+              <label className="pub-field-label" htmlFor="leaveType">
+                Leave Type <span className="req-star">*</span>
+              </label>
               <select
+                id="leaveType"
                 name="leaveType"
                 value={leaveForm.leaveType}
                 onChange={handleLeaveFieldChange}
+                className="pub-form-input pub-form-select"
               >
-                <option>Casual Leave</option>
-                <option>Sick Leave</option>
-                <option>Earned Leave</option>
-                <option>Duty Leave</option>
-                <option>On Duty</option>
+                <option value="Casual Leave">Casual Leave</option>
+                <option value="Medical Leave">Medical Leave</option>
+                <option value="Special Casual Leave">
+                  Special Casual Leave
+                </option>
+                <option value="Restricted Holidays">Restricted Holidays</option>
+                <option value="Earned Leave">Earned Leave</option>
               </select>
-            </label>
-            <label>
-              From Date
+            </div>
+
+            <div className="pub-form-field">
+              <label className="pub-field-label" htmlFor="leaveFromDate">
+                From Date <span className="req-star">*</span>
+              </label>
               <input
+                id="leaveFromDate"
                 type="date"
                 name="fromDate"
                 value={leaveForm.fromDate}
                 onChange={handleLeaveFieldChange}
+                className="pub-form-input"
                 required
               />
-            </label>
-            <label>
-              To Date
+            </div>
+
+            <div className="pub-form-field">
+              <label className="pub-field-label" htmlFor="leaveToDate">
+                To Date <span className="req-star">*</span>
+              </label>
               <input
+                id="leaveToDate"
                 type="date"
                 name="toDate"
                 value={leaveForm.toDate}
                 min={leaveForm.fromDate || undefined}
                 onChange={handleLeaveFieldChange}
+                className="pub-form-input"
                 required
               />
-            </label>
+            </div>
+
+            <div className="pub-form-field">
+              <label className="pub-field-label" htmlFor="leaveDaysCount">
+                Number of Days <span className="req-star">*</span>
+              </label>
+              <input
+                id="leaveDaysCount"
+                type="number"
+                name="numberOfDays"
+                min="0.5"
+                step="0.5"
+                value={leaveForm.numberOfDays}
+                onChange={handleLeaveFieldChange}
+                placeholder="e.g., 1, 2"
+                className="pub-form-input"
+                required
+              />
+            </div>
           </div>
-          <label>
-            Reason
+
+          <div className="pub-form-field">
+            <label className="pub-field-label" htmlFor="leaveReason">
+              Reason <span className="req-star">*</span>
+            </label>
             <textarea
+              id="leaveReason"
               name="reason"
               rows="4"
               value={leaveForm.reason}
               onChange={handleLeaveFieldChange}
               placeholder="Enter reason for leave"
+              className="pub-form-input"
               required
             />
-          </label>
-          <label>
-            Alternate Arrangement
+          </div>
+
+          <div className="pub-form-field">
+            <label className="pub-field-label" htmlFor="leaveAltArrangement">
+              Alternate Arrangement
+            </label>
             <input
+              id="leaveAltArrangement"
               name="alternateArrangement"
               value={leaveForm.alternateArrangement}
               onChange={handleLeaveFieldChange}
               placeholder="Name of alternate faculty or arrangement"
+              className="pub-form-input"
             />
-          </label>
+          </div>
+
           <div className="leave-form-actions">
-            <button type="submit" className="subject-submit-button">
-              <Check size={16} />
-              Submit Leave Request
+            <button type="submit" className="btn-primary-action">
+              <Check size={15} />
+              <span>Submit Leave Request</span>
             </button>
           </div>
         </form>
@@ -166,6 +236,9 @@ export default function FacultyLeaveTab({
                     <strong>{item.leaveType}</strong>
                     <span>
                       {item.fromDate} to {item.toDate}
+                      {item.numberOfDays
+                        ? ` • ${item.numberOfDays} ${Number(item.numberOfDays) === 1 ? "Day" : "Days"}`
+                        : ""}
                     </span>
                   </div>
                   <span

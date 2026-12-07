@@ -15,6 +15,7 @@ import FacultyMessageTab from "./faculty/tabs/FacultyMessageTab";
 import FacultyLeaveTab from "./faculty/tabs/FacultyLeaveTab";
 import FacultyEventsTab from "./faculty/tabs/FacultyEventsTab";
 import FacultySubjectDetailsTab from "./faculty/tabs/FacultySubjectDetailsTab";
+import FacultyReportsTab from "./faculty/tabs/FacultyReportsTab";
 import { getFacultyProfileApi } from "../services/apiService";
 import {
   User,
@@ -22,6 +23,7 @@ import {
   Award,
   Calendar,
   BookOpen,
+  FileSpreadsheet,
   GraduationCap,
   ShieldCheck,
   ChevronRight,
@@ -251,6 +253,7 @@ export default function FacultyDashboard({
             events: "Other Responsibilities",
             message: "Messages",
             leave: "Leave Requests",
+            reports: "Reports",
           }[activeTab]
         }
         onLogout={onLogout}
@@ -262,6 +265,58 @@ export default function FacultyDashboard({
         profilePhotoUrl={profileImage}
         currentDate={currentDate}
         currentTime={currentTime}
+        onHomeClick={() => setActiveTab("profile")}
+        searchPlaceholder="Search faculty workspace..."
+        searchItems={[
+          {
+            id: "profile",
+            label: "My Profile",
+            category: "Profile",
+            onSelect: () => setActiveTab("profile"),
+          },
+          {
+            id: "achievements",
+            label: "Achievements",
+            category: "Portfolio",
+            onSelect: () => setActiveTab("achievements"),
+          },
+          {
+            id: "timetable",
+            label: "Time Table",
+            category: "Schedule",
+            onSelect: () => setActiveTab("timetable"),
+          },
+          {
+            id: "courses",
+            label: "Subject Details",
+            category: "Academics",
+            onSelect: () => setActiveTab("courses"),
+          },
+          {
+            id: "events",
+            label: "Other Responsibilities",
+            category: "Events",
+            onSelect: () => setActiveTab("events"),
+          },
+          {
+            id: "message",
+            label: "Messages",
+            category: "Communication",
+            onSelect: () => setActiveTab("message"),
+          },
+          {
+            id: "leave",
+            label: "Leave Requests",
+            category: "Leave",
+            onSelect: () => setActiveTab("leave"),
+          },
+          {
+            id: "reports",
+            label: "Report",
+            category: "Reports",
+            onSelect: () => setActiveTab("reports"),
+          },
+        ]}
       />
 
       {/* Toast Notification */}
@@ -430,6 +485,22 @@ export default function FacultyDashboard({
                       <span className="nav-title">Leave apply</span>
                     </div>
                   </button>
+
+                  {/* 8. Report */}
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "reports" ? "active" : ""}`}
+                    aria-current={activeTab === "reports" ? "page" : undefined}
+                    onClick={() => selectFacultyTab("reports")}
+                    aria-label="Report"
+                  >
+                    <div className="nav-item-icon-box">
+                      <FileSpreadsheet size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Report</span>
+                    </div>
+                  </button>
                 </nav>
 
                 {/* Sidebar Footer Note */}
@@ -543,6 +614,20 @@ export default function FacultyDashboard({
                   </div>
                   <span className="mini-item-label">Leave</span>
                 </button>
+
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "reports" ? "active" : ""}`}
+                  aria-current={activeTab === "reports" ? "page" : undefined}
+                  onClick={() => selectFacultyTab("reports")}
+                  aria-label="Report"
+                  title="Report"
+                >
+                  <div className="mini-icon-wrap">
+                    <FileSpreadsheet size={19} />
+                  </div>
+                  <span className="mini-item-label">Report</span>
+                </button>
               </nav>
             )}
           </div>
@@ -630,6 +715,16 @@ export default function FacultyDashboard({
             <FacultyLeaveTab
               profileData={profileData}
               facultyDisplayName={facultyDisplayName}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === "reports" && (
+            <FacultyReportsTab
+              authToken={authToken}
+              profileLoading={profileLoading}
+              profileData={profileData}
+              currentUser={currentUser}
               showToast={showToast}
             />
           )}
