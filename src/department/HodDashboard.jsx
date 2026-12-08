@@ -877,6 +877,57 @@ export default function HodDashboard({
         displaySubtitle={`${hodDesignation} • Dept. of ${deptCode}`}
         currentDate={currentDate}
         currentTime={currentTime}
+        onHomeClick={() => {
+          setSelectedStudentProfile(null);
+          setActiveTab("profile");
+        }}
+        notificationCount={
+          iaSubmissions.filter((item) => item.status === "Pending").length +
+          leaveRequests.filter((item) => item.status === "Pending").length
+        }
+        notifications={[
+          ...(iaSubmissions.some((item) => item.status === "Pending")
+            ? [
+                {
+                  id: "pending-ia",
+                  title: "Pending IA Submissions",
+                  description: `${iaSubmissions.filter((item) => item.status === "Pending").length} waiting for review`,
+                  onClick: () => setActiveTab("approvals"),
+                },
+              ]
+            : []),
+          ...(leaveRequests.some((item) => item.status === "Pending")
+            ? [
+                {
+                  id: "pending-leave",
+                  title: "Pending Leave Requests",
+                  description: `${leaveRequests.filter((item) => item.status === "Pending").length} waiting for approval`,
+                  onClick: () => setActiveTab("leaveRequests"),
+                },
+              ]
+            : []),
+        ]}
+        searchPlaceholder="Search department portal..."
+        searchItems={[
+          {
+            id: "profile",
+            label: "My Profile",
+            category: "HOD Profile",
+            onSelect: () => {
+              setSelectedStudentProfile(null);
+              setActiveTab("profile");
+            },
+          },
+          ...sidebarItems.map((item) => ({
+            id: item.id,
+            label: item.label,
+            category: "Department Portal",
+            onSelect: () => {
+              setSelectedStudentProfile(null);
+              setActiveTab(item.id);
+            },
+          })),
+        ]}
       />
 
       {/* 2. Fullscreen Docked Workspace */}
@@ -991,6 +1042,87 @@ export default function HodDashboard({
               </div>
             </div>
           </section> */}
+
+          {activeTab === "profile" && (
+            <div className="erp-tab-content">
+              <div className="erp-card-container p-20">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "1rem",
+                    flexWrap: "wrap",
+                    paddingBottom: "1rem",
+                    borderBottom: "1px solid #e2e8f0",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  <div
+                    className="profile-initials-badge"
+                    style={{ width: 64, height: 64, fontSize: "1.35rem" }}
+                  >
+                    {hodInitials}
+                  </div>
+                  <div>
+                    <h2 className="content-heading" style={{ margin: 0 }}>
+                      {hodName}
+                    </h2>
+                    <p
+                      className="content-subheading"
+                      style={{ margin: "4px 0 0" }}
+                    >
+                      {hodDesignation} • Department of {deptName} ({deptCode})
+                    </p>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                    gap: "0.85rem",
+                  }}
+                >
+                  {[
+                    ["HOD ID / Username", currentUser?.username || "HOD"],
+                    ["Department", `${deptName} (${deptCode})`],
+                    ["Designation", hodDesignation],
+                    ["Academic Year", academicYear],
+                    ["Faculty Members", `${faculties.length}`],
+                    [
+                      "Department Students",
+                      `${studentTotal || departmentStudents.length}`,
+                    ],
+                  ].map(([label, val]) => (
+                    <div
+                      key={label}
+                      style={{
+                        padding: "0.85rem 1rem",
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "4px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "0.75rem",
+                          fontWeight: 600,
+                          color: "#64748b",
+                        }}
+                      >
+                        {label}
+                      </span>
+                      <strong style={{ fontSize: "0.94rem", color: "#0f172a" }}>
+                        {val}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {activeTab === "curriculum" && (
             <div className="erp-tab-content">

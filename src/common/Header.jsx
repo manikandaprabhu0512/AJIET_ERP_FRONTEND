@@ -7,7 +7,8 @@ import {
   User,
   LogOut,
   Menu,
-  ChevronDown,
+  Home,
+  Bell,
 } from "lucide-react";
 
 export default function Header({
@@ -24,14 +25,79 @@ export default function Header({
   workspaceLabel = "STUDENT WORKSPACE",
   showBrand = true,
   showMobileLogo = false,
+  onHomeClick = null,
+  onNotificationsClick = null,
+  notifications = [],
+  notificationCount = 0,
+  searchItems = [],
+  onSearch = null,
+  searchPlaceholder = "Search...",
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const searchRef = useRef(null);
+  const notifRef = useRef(null);
   const profileRef = useRef(null);
   const profileButtonRef = useRef(null);
   const logoutButtonRef = useRef(null);
   const logoutDialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!searchOpen && !notifOpen) return undefined;
+    const closeMenus = (event) => {
+      if (searchOpen && !searchRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+      }
+      if (notifOpen && !notifRef.current?.contains(event.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeMenus);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("pointerdown", closeMenus);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [searchOpen, notifOpen]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredSearchItems = normalizedQuery
+    ? searchItems.filter(
+        (item) =>
+          item.label?.toLowerCase().includes(normalizedQuery) ||
+          item.category?.toLowerCase().includes(normalizedQuery),
+      )
+    : [];
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    if (onSearch) {
+      onSearch(trimmed);
+      setSearchOpen(false);
+      return;
+    }
+    if (filteredSearchItems.length > 0) {
+      filteredSearchItems[0].onSelect?.();
+      setSearchQuery("");
+      setSearchOpen(false);
+    } else {
+      setSearchOpen(true);
+    }
+  };
+
+  const effectiveNotifCount =
+    notificationCount > 0 ? notificationCount : notifications.length;
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -118,27 +184,57 @@ export default function Header({
         </div>
       )}
 
-      {/* 2. Center Section: Search Bar matching uploaded UI */}
-      {/* <div className="header-search-wrapper">
-        <div className="header-search-pill">
+      {/* 2. Center Section: Search Bar before DateTime Pill */}
+      <div className="header-search-wrapper" ref={searchRef}>
+        <form className="header-search-pill" onSubmit={handleSearchSubmit}>
           <input
             type="text"
             className="search-text-input"
-            placeholder="Search..."
+            placeholder={searchPlaceholder}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => setSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSearchOpen(true);
+            }}
+            aria-label="Search dashboard sections"
           />
           <button
-            type="button"
+            type="submit"
             className="search-submit-btn"
             aria-label="Search"
           >
             <Search size={18} />
           </button>
-        </div>
-      </div> */}
+        </form>
+        {searchOpen && normalizedQuery && searchItems.length > 0 && (
+          <div className="header-search-dropdown" role="listbox" aria-label="Search results">
+            {filteredSearchItems.length === 0 ? (
+              <div className="header-search-empty">
+                No matching sections found.
+              </div>
+            ) : (
+              filteredSearchItems.map((item) => (
+                <button
+                  key={item.id || item.label}
+                  type="button"
+                  className="header-search-result-item"
+                  onClick={() => {
+                    item.onSelect?.();
+                    setSearchQuery("");
+                    setSearchOpen(false);
+                  }}
+                >
+                  <strong>{item.label}</strong>
+                  {item.category && <span>{item.category}</span>}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
 
-      {/* 3. Right Section: Quick Icons | Vertical Break | Profile */}
+      {/* 3. Right Section: DateTime | Quick Icons (Home, Notifications) | Vertical Break | Profile */}
       <div className="header-right-cluster">
         {/* DateTime Pill (shown only when date/time props are passed) */}
         {currentDate && currentTime && (
@@ -148,6 +244,80 @@ export default function Header({
             <span className="header-time-part">{currentTime}</span>
           </div>
         )}
+
+        {/* Quick Icons: Home (Profile) & Notifications */}
+        <div className="header-quick-icons">
+          <button
+            type="button"
+            className="quick-icon-btn"
+            onClick={onHomeClick || undefined}
+            title="Profile"
+            aria-label="Go to Profile"
+          >
+            <Home size={19} />
+          </button>
+
+          <div className="header-notif-container" ref={notifRef}>
+            <button
+              type="button"
+              className="quick-icon-btn"
+              onClick={() => {
+                if (onNotificationsClick) {
+                  onNotificationsClick();
+                } else {
+                  setNotifOpen((prev) => !prev);
+                }
+              }}
+              title="Notifications"
+              aria-label="Notifications"
+              aria-expanded={onNotificationsClick ? undefined : notifOpen}
+            >
+              <Bell size={19} />
+              {effectiveNotifCount > 0 && (
+                <span className="notif-count-badge">
+                  {effectiveNotifCount > 99 ? "99+" : effectiveNotifCount}
+                </span>
+              )}
+            </button>
+            {!onNotificationsClick && notifOpen && (
+              <div
+                className="header-notif-dropdown"
+                role="dialog"
+                aria-label="Notifications"
+              >
+                <div className="header-notif-head">
+                  <strong>Notifications</strong>
+                  <span>
+                    {effectiveNotifCount > 0
+                      ? `${effectiveNotifCount} unread`
+                      : "All caught up"}
+                  </span>
+                </div>
+                <div className="header-notif-list">
+                  {notifications.length === 0 ? (
+                    <p className="header-notif-empty">No new notifications.</p>
+                  ) : (
+                    notifications.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="header-notif-item"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          item.onClick?.();
+                        }}
+                      >
+                        <strong>{item.title}</strong>
+                        {item.description && <span>{item.description}</span>}
+                        {item.time && <small>{item.time}</small>}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Vertical Divider Line Break */}
         <div className="header-vertical-divider"></div>

@@ -1,4 +1,8 @@
-import { CLASS_SCHEDULE, attendanceClock, availableAttendancePeriods } from "../../../utils/attendancePeriods";
+import {
+  CLASS_SCHEDULE,
+  attendanceClock,
+  availableAttendancePeriods,
+} from "../../../utils/attendancePeriods";
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { Check, Download, Upload } from "lucide-react";
@@ -14,6 +18,12 @@ import {
   formatIaResult,
   readIaMark,
 } from "../../../utils/iaResults";
+import {
+  CLASS_SCHEDULE,
+  createDefaultLessonExecution,
+  loadLessonExecution,
+  saveLessonExecution,
+} from "../utils/lessonPlanStorage";
 
 const IA_MARK_COLUMNS = [
   { field: "ia1", label: "IA1", maximum: 25, editable: true },
@@ -30,8 +40,6 @@ const IA_MARK_COLUMNS = [
   { field: "gradeLetter", label: "Grade Letter" },
 ];
 const IA_TABLE_COLUMN_COUNT = IA_MARK_COLUMNS.length + 3;
-
-
 
 export default function FacultySubjectDetailsTab({
   authToken,
@@ -50,54 +58,60 @@ export default function FacultySubjectDetailsTab({
   const [subjectRosterError, setSubjectRosterError] = useState("");
   const [subjectAssessmentTab, setSubjectAssessmentTab] =
     useState("attendance");
-  const [attendanceDate, setAttendanceDate] = useState(() =>
-    attendanceClock().date,
+  const [attendanceDate, setAttendanceDate] = useState(
+    () => attendanceClock().date,
   );
   const [attendanceNow, setAttendanceNow] = useState(() => new Date());
   const [attendanceTime, setAttendanceTime] = useState(CLASS_SCHEDULE[0].time);
   const [attendancePeriod, setAttendancePeriod] = useState(1);
   const [dailyAttendanceStatus, setDailyAttendanceStatus] = useState({});
   const [isSubmittingAttendance, setIsSubmittingAttendance] = useState(false);
-  const [lessonExecution, setLessonExecution] = useState(() =>
-    Array.from({ length: CLASS_SCHEDULE.length }, (_, index) => ({
-      actualTopic: "",
-      status: "",
-      remarks: "",
-      plannedTopic:
-        [
-          "Introduction",
-          "Open-loop system",
-          "Closed-loop system",
-          "Feedback system",
-          "Applications",
-          "Revision",
-          "Tutorial / Practice",
-        ][index] || `Topic ${index + 1}`,
-    })),
+  const [lessonExecution, setLessonExecution] = useState(
+    createDefaultLessonExecution,
   );
+  const updateLessonExecutionField = (index, field, value) => {
+    setLessonExecution((current) => {
+      const updated = current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item,
+      );
+      if (selectedSubject) {
+        saveLessonExecution(facultyId, selectedSubject, updated);
+      }
+      return updated;
+    });
+  };
   const [iaMarksDraft, setIaMarksDraft] = useState({});
   const [isSubmittingIaMarks, setIsSubmittingIaMarks] = useState(false);
   const [iaExcelFileName, setIaExcelFileName] = useState("");
   const [subjectFormStatus, setSubjectStatus] = useState(null);
   const setSubjectFormStatus = (message, isError = false) =>
     setSubjectStatus(message ? { message, isError } : null);
-  const isAssessmentSubmitting =
-    isSubmittingAttendance || isSubmittingIaMarks;
+  const isAssessmentSubmitting = isSubmittingAttendance || isSubmittingIaMarks;
 
   const today = attendanceClock(attendanceNow).date;
-  const availablePeriods = availableAttendancePeriods(attendanceDate, attendanceNow);
-  const hasAvailablePeriod = availablePeriods.some((item) => item.classNo === attendancePeriod);
+  const availablePeriods = availableAttendancePeriods(
+    attendanceDate,
+    attendanceNow,
+  );
+  const hasAvailablePeriod = availablePeriods.some(
+    (item) => item.classNo === attendancePeriod,
+  );
 
   useEffect(() => {
     const refreshClock = () => setAttendanceNow(new Date());
     const timer = window.setInterval(refreshClock, 15000);
     window.addEventListener("focus", refreshClock);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshClock); };
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshClock);
+    };
   }, []);
 
   useEffect(() => {
     const periods = availableAttendancePeriods(attendanceDate, attendanceNow);
-    const selected = periods.find((item) => item.classNo === attendancePeriod) || periods.at(-1);
+    const selected =
+      periods.find((item) => item.classNo === attendancePeriod) ||
+      periods.at(-1);
     setAttendancePeriod(selected?.classNo || 0);
     setAttendanceTime(selected?.time || "");
   }, [attendanceDate, attendanceNow, attendancePeriod]);
@@ -146,9 +160,7 @@ export default function FacultySubjectDetailsTab({
 
   const availableSubjectYears = [
     ...new Set(
-      assignedSubjects
-        .map((subject) => subject.academic_year)
-        .filter(Boolean),
+      assignedSubjects.map((subject) => subject.academic_year).filter(Boolean),
     ),
   ].sort((a, b) => b.localeCompare(a));
 
@@ -283,7 +295,10 @@ export default function FacultySubjectDetailsTab({
       rows.forEach((row) => {
         const normalized = Object.fromEntries(
           Object.entries(row).map(([key, value]) => [
-            key.trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
+            key
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, ""),
             String(value).trim(),
           ]),
         );
@@ -298,7 +313,9 @@ export default function FacultySubjectDetailsTab({
         if (!student) return;
 
         const readMark = (keys) =>
-          keys.map((key) => normalized[key]).find((value) => value !== undefined);
+          keys
+            .map((key) => normalized[key])
+            .find((value) => value !== undefined);
         const draftKey = `${selectedSubject.id}-${student.studentId}`;
         const current = iaMarksDraft[draftKey] || {
           ia1: student.iaMarks?.ia1 ?? "",
@@ -370,8 +387,15 @@ export default function FacultySubjectDetailsTab({
     event.preventDefault();
     if (!selectedSubject || !authToken || subjectRoster.length === 0) return;
 
-    if (!availableAttendancePeriods(attendanceDate).some((period) => period.classNo === attendancePeriod)) {
-      setSubjectFormStatus("Select today or an earlier date and a period that has already started.", true);
+    if (
+      !availableAttendancePeriods(attendanceDate).some(
+        (period) => period.classNo === attendancePeriod,
+      )
+    ) {
+      setSubjectFormStatus(
+        "Select today or an earlier date and a period that has already started.",
+        true,
+      );
       return;
     }
 
@@ -392,6 +416,9 @@ export default function FacultySubjectDetailsTab({
     setIsSubmittingAttendance(true);
     setSubjectFormStatus("");
     try {
+      if (selectedSubject) {
+        saveLessonExecution(facultyId, selectedSubject, lessonExecution);
+      }
       await submitFacultyAttendanceApi(authToken, {
         subjectCode: selectedSubject.code,
         subjectName: selectedSubject.name,
@@ -491,17 +518,16 @@ export default function FacultySubjectDetailsTab({
             {assignedSubjectsError}
           </div>
         )}
-        {!loading && !assignedSubjectsError && assignedSubjects.length === 0 && (
-          <div className="subject-empty-state" role="status">
-            No subjects have been assigned to your faculty account by the HOD.
-          </div>
-        )}
+        {!loading &&
+          !assignedSubjectsError &&
+          assignedSubjects.length === 0 && (
+            <div className="subject-empty-state" role="status">
+              No subjects have been assigned to your faculty account by the HOD.
+            </div>
+          )}
         <div className="subject-selection-grid">
           <div className="pub-form-field">
-            <label
-              className="pub-field-label"
-              htmlFor="subject-academic-year"
-            >
+            <label className="pub-field-label" htmlFor="subject-academic-year">
               Academic Year
             </label>
             <select
@@ -579,7 +605,16 @@ export default function FacultySubjectDetailsTab({
                 !subjectSemester
               }
               onChange={(event) => {
-                setSelectedSubjectId(event.target.value);
+                const nextId = event.target.value;
+                setSelectedSubjectId(nextId);
+                const nextSubject = availableSubjects.find(
+                  (subj) => subj.id === nextId,
+                );
+                setLessonExecution(
+                  nextSubject
+                    ? loadLessonExecution(facultyId, nextSubject)
+                    : createDefaultLessonExecution(),
+                );
                 setSubjectAssessmentTab("attendance");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
@@ -689,7 +724,10 @@ export default function FacultySubjectDetailsTab({
             </div>
 
             {subjectAssessmentTab === "attendance" ? (
-              <form className="daily-entry-form" onSubmit={handleAttendanceSubmit}>
+              <form
+                className="daily-entry-form"
+                onSubmit={handleAttendanceSubmit}
+              >
                 <section className="subject-entry-section">
                   <div className="subject-entry-heading">
                     <div>
@@ -710,7 +748,10 @@ export default function FacultySubjectDetailsTab({
                         onChange={(event) => {
                           const date = event.target.value;
                           if (date > attendanceClock().date) {
-                            setSubjectFormStatus("Attendance cannot be entered for a future date.", true);
+                            setSubjectFormStatus(
+                              "Attendance cannot be entered for a future date.",
+                              true,
+                            );
                             return;
                           }
                           setAttendanceDate(date);
@@ -721,7 +762,10 @@ export default function FacultySubjectDetailsTab({
                       Time
                       <select
                         value={hasAvailablePeriod ? attendanceTime : ""}
-                        disabled={isAssessmentSubmitting || availablePeriods.length === 0}
+                        disabled={
+                          isAssessmentSubmitting ||
+                          availablePeriods.length === 0
+                        }
                         onChange={(event) => {
                           const period = CLASS_SCHEDULE.find(
                             (item) => item.time === event.target.value,
@@ -730,15 +774,20 @@ export default function FacultySubjectDetailsTab({
                           if (period) setAttendancePeriod(period.classNo);
                         }}
                       >
-                        {availablePeriods.length === 0 && <option value="">No periods available yet</option>}
+                        {availablePeriods.length === 0 && (
+                          <option value="">No periods available yet</option>
+                        )}
                         {availablePeriods.map((period) => (
                           <React.Fragment key={period.classNo}>
                             <option value={period.time}>{period.time}</option>
-                            {period.classNo === 4 && availablePeriods.some((item) => item.classNo === 5) && (
-                              <option disabled value="lunch-break">
-                                1:00pm - 2:00pm (Lunch Break)
-                              </option>
-                            )}
+                            {period.classNo === 4 &&
+                              availablePeriods.some(
+                                (item) => item.classNo === 5,
+                              ) && (
+                                <option disabled value="lunch-break">
+                                  1:00pm - 2:00pm (Lunch Break)
+                                </option>
+                              )}
                           </React.Fragment>
                         ))}
                       </select>
@@ -747,14 +796,19 @@ export default function FacultySubjectDetailsTab({
                       Period
                       <select
                         value={hasAvailablePeriod ? attendancePeriod : ""}
-                        disabled={isAssessmentSubmitting || availablePeriods.length === 0}
+                        disabled={
+                          isAssessmentSubmitting ||
+                          availablePeriods.length === 0
+                        }
                         onChange={(event) => {
                           const period = Number(event.target.value);
                           setAttendancePeriod(period);
                           setAttendanceTime(CLASS_SCHEDULE[period - 1].time);
                         }}
                       >
-                        {availablePeriods.length === 0 && <option value="">No periods available yet</option>}
+                        {availablePeriods.length === 0 && (
+                          <option value="">No periods available yet</option>
+                        )}
                         {availablePeriods.map((period) => (
                           <option key={period.classNo} value={period.classNo}>
                             Period {period.classNo}
@@ -771,8 +825,12 @@ export default function FacultySubjectDetailsTab({
                           <th>USN</th>
                           <th>Student Name</th>
                           <th>
-                            {hasAvailablePeriod ? `Period ${attendancePeriod}` : "No period available"}
-                            <small>{hasAvailablePeriod ? attendanceTime : ""}</small>
+                            {hasAvailablePeriod
+                              ? `Period ${attendancePeriod}`
+                              : "No period available"}
+                            <small>
+                              {hasAvailablePeriod ? attendanceTime : ""}
+                            </small>
                             <small>
                               {new Date(
                                 `${attendanceDate}T00:00:00`,
@@ -815,7 +873,9 @@ export default function FacultySubjectDetailsTab({
                             return (
                               <tr key={record.studentId}>
                                 <td>{index + 1}</td>
-                                <td className="cell-code">{record.studentId}</td>
+                                <td className="cell-code">
+                                  {record.studentId}
+                                </td>
                                 <td>{record.studentName}</td>
                                 <td>
                                   <button
@@ -882,12 +942,22 @@ export default function FacultySubjectDetailsTab({
                       <h3>Daily Delivery Report</h3>
                     </div>
                     <span className="delivery-period-pill">
-                      {hasAvailablePeriod ? `Period ${attendancePeriod} | ${attendanceTime}` : "No period has started yet"}
+                      {hasAvailablePeriod
+                        ? `Period ${attendancePeriod} | ${attendanceTime}`
+                        : "No period has started yet"}
                     </span>
                   </div>
                   <div className="lesson-plan-grid">
-                    {!hasAvailablePeriod && <p>Select a past date, or wait until today's first period starts at 9:00 AM.</p>}
-                    {(hasAvailablePeriod ? [lessonExecution[attendancePeriod - 1]] : []).map((lesson) => {
+                    {!hasAvailablePeriod && (
+                      <p>
+                        Select a past date, or wait until today's first period
+                        starts at 9:00 AM.
+                      </p>
+                    )}
+                    {(hasAvailablePeriod
+                      ? [lessonExecution[attendancePeriod - 1]]
+                      : []
+                    ).map((lesson) => {
                       const index = attendancePeriod - 1;
                       return (
                         <article className="lesson-plan-card" key={index}>
@@ -898,7 +968,9 @@ export default function FacultySubjectDetailsTab({
                           <div className="lesson-approved-plan">
                             <span>Planned Topic</span>
                             <strong>{lesson.plannedTopic}</strong>
-                            <small>Approved Lesson Plan: Unit {index + 1}</small>
+                            <small>
+                              Approved Lesson Plan: Unit {index + 1}
+                            </small>
                           </div>
                           <div className="lesson-entry-fields">
                             <label>
@@ -908,15 +980,10 @@ export default function FacultySubjectDetailsTab({
                                 value={lesson.actualTopic}
                                 placeholder="Enter topic covered"
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            actualTopic: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "actualTopic",
+                                    event.target.value,
                                   )
                                 }
                               />
@@ -926,15 +993,10 @@ export default function FacultySubjectDetailsTab({
                               <select
                                 value={lesson.status}
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            status: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "status",
+                                    event.target.value,
                                   )
                                 }
                               >
@@ -951,15 +1013,10 @@ export default function FacultySubjectDetailsTab({
                                 value={lesson.remarks}
                                 placeholder="Add remarks"
                                 onChange={(event) =>
-                                  setLessonExecution((current) =>
-                                    current.map((item, itemIndex) =>
-                                      itemIndex === index
-                                        ? {
-                                            ...item,
-                                            remarks: event.target.value,
-                                          }
-                                        : item,
-                                    ),
+                                  updateLessonExecutionField(
+                                    index,
+                                    "remarks",
+                                    event.target.value,
                                   )
                                 }
                               />
@@ -990,7 +1047,6 @@ export default function FacultySubjectDetailsTab({
                       Boolean(subjectRosterError)
                     }
                   >
-                   
                     {isSubmittingAttendance
                       ? "Saving Attendance..."
                       : "Submit Attendance & Report"}
