@@ -1,12 +1,5 @@
-export const CLASS_SCHEDULE = [
-  { classNo: 1, time: "9:00am - 9:55am" },
-  { classNo: 2, time: "9:55am - 10:50am" },
-  { classNo: 3, time: "11:10am - 12:05pm" },
-  { classNo: 4, time: "12:05pm - 1:00pm" },
-  { classNo: 5, time: "2:00pm - 2:55pm" },
-  { classNo: 6, time: "3:05pm - 4:00pm" },
-  { classNo: 7, time: "4:00pm - 4:55pm" },
-];
+import { CLASS_SCHEDULE } from "../../../utils/attendancePeriods";
+export { CLASS_SCHEDULE };
 
 const DEFAULT_PLANNED_TOPICS = [
   "Introduction",

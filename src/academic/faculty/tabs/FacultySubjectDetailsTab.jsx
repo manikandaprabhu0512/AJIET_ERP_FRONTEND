@@ -19,7 +19,6 @@ import {
   readIaMark,
 } from "../../../utils/iaResults";
 import {
-  CLASS_SCHEDULE,
   createDefaultLessonExecution,
   loadLessonExecution,
   saveLessonExecution,
