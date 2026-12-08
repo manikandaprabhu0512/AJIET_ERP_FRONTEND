@@ -1,0 +1,405 @@
+.portal-messaging {
+  color: #172b48;
+  font:
+    400 16px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  min-width: 0;
+}
+.portal-messaging *,
+.portal-message-dialog * {
+  box-sizing: border-box;
+}
+.portal-messaging-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 22px 26px;
+  border: 1px solid #dae5f1;
+  border-radius: 14px;
+  background: #fff;
+  margin-bottom: 18px;
+}
+.portal-messaging-banner h2 {
+  margin: 0 0 3px;
+  font-size: 23px;
+  font-weight: 700;
+  color: #042d57;
+}
+.portal-messaging-banner p {
+  margin: 0;
+  color: #60748e;
+  font-size: 14px;
+}
+.portal-messaging-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0369a1;
+  background: #edf7ff;
+  border: 1px solid #cbe7fb;
+  white-space: nowrap;
+}
+.portal-messaging-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 20px;
+  padding: 13px 16px;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1px solid #d6e6fb;
+  color: #315778;
+  font-size: 14px;
+}
+.portal-messaging-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.portal-messaging-panel {
+  padding: 24px;
+  border: 1px solid #dae5f1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 10px #102c4a05;
+  min-width: 0;
+}
+.portal-messaging-panel + .portal-messaging-panel {
+  margin-top: 20px;
+}
+.portal-messaging-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e6edf5;
+}
+.portal-messaging-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #042d57;
+}
+.portal-messaging-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.portal-messaging-field > label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.portal-messaging-field > label span {
+  color: #c82e39;
+}
+.portal-messaging-field small {
+  font-size: 12px;
+  color: #6b7e95;
+}
+.portal-messaging input:not([type="checkbox"]):not([type="radio"]),
+.portal-messaging select,
+.portal-messaging textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 13px;
+  border: 1px solid #b9cadd;
+  border-radius: 7px;
+  font: inherit;
+  color: #172b48;
+  background: #fff;
+}
+.portal-messaging textarea {
+  resize: vertical;
+  min-height: 165px;
+}
+.portal-messaging :focus-visible,
+.portal-message-dialog :focus-visible {
+  outline: 3px solid #88c7f3;
+  outline-offset: 2px;
+}
+.portal-messaging button,
+.portal-message-dialog button {
+  font: inherit;
+  cursor: pointer;
+}
+.portal-messaging button:disabled,
+.portal-message-dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.portal-messaging-primary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  min-height: 46px;
+  border: 1px solid #042d57;
+  border-radius: 7px;
+  background: #042d57;
+  color: #fff;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+.portal-messaging-secondary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  min-height: 42px;
+  border: 1px solid #bdcde0;
+  border-radius: 7px;
+  background: #fff;
+  color: #29486c;
+  font-size: 14px !important;
+}
+.portal-messaging-link {
+  border: 0;
+  background: transparent;
+  color: #0369a1;
+  padding: 4px 0;
+  font-size: 14px !important;
+}
+.portal-messaging-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e6edf5;
+}
+.portal-messaging-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 8px;
+  padding: 42px 20px;
+  color: #647a94;
+}
+.portal-messaging-empty h3 {
+  margin: 8px 0 0;
+  color: #29486c;
+  font-size: 18px;
+}
+.portal-messaging-empty p {
+  margin: 0 0 7px;
+  max-width: 440px;
+  font-size: 14px;
+}
+.portal-message-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 22px;
+  border: 1px solid #dce6f1;
+  border-radius: 11px;
+  background: #fff;
+  text-align: left;
+  font:
+    400 16px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  color: #172b48;
+}
+.portal-message-card.is-unread {
+  border-left: 4px solid #0369a1;
+  background: #f9fcff;
+}
+.portal-message-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  background: #edf5ff;
+  border-radius: 11px;
+  color: #0369a1;
+}
+.portal-message-content {
+  min-width: 0;
+  flex: 1;
+}
+.portal-message-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  font-size: 13px;
+}
+.portal-message-meta > strong {
+  font-weight: 600;
+  color: #476380;
+}
+.portal-message-meta time {
+  color: #72859b;
+  font-size: 12px;
+}
+.portal-message-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+}
+.portal-message-title-row h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: #042d57;
+  overflow-wrap: anywhere;
+}
+.portal-message-status {
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: #e1f0ff;
+  color: #0369a1;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.portal-message-status.is-read {
+  background: #eff3f7;
+  color: #64748b;
+}
+.portal-message-course {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4d6987;
+}
+.portal-message-class {
+  margin: 0;
+  font-size: 12px;
+  color: #71839a;
+}
+.portal-message-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 15px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #354c68;
+}
+.portal-message-body.is-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.portal-message-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-top: 14px;
+}
+.portal-message-card-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0369a1;
+  font:
+    600 13px "Segoe UI",
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.portal-message-dialog {
+  width: min(760px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #dce6f1;
+  border-radius: 14px;
+  background: #fff;
+  color: #172b48;
+  font:
+    400 16px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  box-shadow: 0 24px 70px #081a3a40;
+}
+.portal-message-dialog::backdrop {
+  background: #081a3a99;
+  backdrop-filter: blur(3px);
+}
+.portal-message-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #042d57;
+  color: white;
+}
+.portal-message-dialog-heading h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.portal-message-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #8197b0;
+  border-radius: 7px;
+  background: #ffffff12;
+  color: white;
+  flex-shrink: 0;
+}
+.portal-message-dialog-body {
+  padding: 24px;
+}
+.portal-message-dialog-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e6edf5;
+  font-size: 13px;
+  color: #657b93;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .portal-messaging-banner,
+  .portal-messaging-panel {
+    padding: 19px 16px;
+  }
+  .portal-messaging-banner h2 {
+    font-size: 21px;
+  }
+  .portal-message-card {
+    padding: 17px 14px;
+    gap: 10px;
+  }
+  .portal-message-avatar {
+    display: none;
+  }
+  .portal-message-dialog-body {
+    padding: 16px;
+  }
+  .portal-messaging-actions > button {
+    flex: 1;
+  }
+}

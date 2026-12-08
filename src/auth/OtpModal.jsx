@@ -8,6 +8,7 @@ export default function OtpModal({
   _identifier,
   recipientEmail,
   expectedOtp,
+  onVerifyOtp,
   onVerifySuccess,
   onResendOtp,
   title = 'Two-Factor Authentication'
@@ -17,6 +18,7 @@ export default function OtpModal({
   const [canResend, setCanResend] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const inputRefs = useRef([]);
 
   // Auto-focus first input box when modal opens
@@ -91,33 +93,33 @@ export default function OtpModal({
     }
   };
 
-  const handleVerify = (e) => {
+  const handleVerify = async (e) => {
     e?.preventDefault();
+    if (isVerifying || isResending) return;
     const entered = otpDigits.join('');
-    if (entered.length < 6) {
-      setErrorMsg('Please enter all 6 digits of the OTP.');
-      return;
-    }
-
+    if (entered.length !== 6) { setErrorMsg('Please enter all 6 digits.'); return; }
     setIsVerifying(true);
-    setTimeout(() => {
-      setIsVerifying(false);
-      if (entered === expectedOtp) {
-        onVerifySuccess();
-      } else {
-        setErrorMsg('Invalid OTP! Please check the demo code and try again.');
-      }
-    }, 400);
+    setErrorMsg('');
+    try {
+      if (onVerifyOtp) await onVerifyOtp(entered);
+      else if (entered !== expectedOtp) throw new Error('Invalid OTP. Please try again.');
+      onVerifySuccess();
+    } catch (error) { setErrorMsg(error.message || 'Unable to verify OTP.'); }
+    finally { setIsVerifying(false); }
   };
 
-  const handleResend = () => {
-    if (!canResend) return;
-    setOtpDigits(['', '', '', '', '', '']);
-    setTimer(60);
-    setCanResend(false);
+  const handleResend = async () => {
+    if (!canResend || isResending || isVerifying) return;
+    setIsResending(true);
     setErrorMsg('');
-    onResendOtp();
-    setTimeout(() => inputRefs.current[0]?.focus(), 50);
+    try {
+      await onResendOtp();
+      setOtpDigits(['', '', '', '', '', '']);
+      setTimer(60);
+      setCanResend(false);
+      inputRefs.current[0]?.focus();
+    } catch (error) { setErrorMsg(error.message || 'Unable to resend OTP.'); }
+    finally { setIsResending(false); }
   };
 
   // Mask email for realistic display
@@ -132,14 +134,14 @@ export default function OtpModal({
   };
 
   return (
-    <div className="otp-modal-backdrop" onClick={onClose}>
+    <div className="otp-modal-backdrop" onClick={() => { if (!isVerifying && !isResending) onClose(); }}>
       <div
         className="otp-modal-card"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <button className="otp-modal-close" onClick={onClose} title="Close">
+        <button className="otp-modal-close" onClick={onClose} disabled={isVerifying || isResending} title="Close">
           <X size={20} />
         </button>
 
@@ -151,12 +153,12 @@ export default function OtpModal({
           <p className="otp-modal-subtitle">
             A verification code has been dispatched to your college email:
             <br />
-            <strong className="otp-email-highlight">{maskEmail(recipientEmail)}</strong>
+            <strong className="otp-email-highlight">{onVerifyOtp ? recipientEmail : maskEmail(recipientEmail)}</strong>
           </p>
         </div>
 
         {/* Demo Helper Banner for Testing */}
-        <div className="demo-otp-banner">
+        {!onVerifyOtp && <div className="demo-otp-banner">
           <div className="demo-otp-left">
             <Sparkles size={16} className="sparkle-icon" />
             <span>Simulated OTP:</span>
@@ -170,7 +172,9 @@ export default function OtpModal({
           >
             Auto-fill
           </button>
-        </div>
+        </div>}
+
+        {onVerifyOtp && <p className="otp-modal-subtitle">The code expires in 5 minutes.</p>}
 
         {errorMsg && (
           <div className="otp-error-alert">
@@ -204,9 +208,10 @@ export default function OtpModal({
                 type="button"
                 className="otp-resend-btn active"
                 onClick={handleResend}
+                disabled={isResending || isVerifying}
               >
                 <RefreshCw size={15} />
-                <span>Resend OTP</span>
+                <span>{isResending ? "Sending..." : "Resend OTP"}</span>
               </button>
             ) : (
               <div className="otp-timer-pill">
@@ -221,13 +226,14 @@ export default function OtpModal({
               type="button"
               className="otp-btn-secondary"
               onClick={onClose}
+              disabled={isVerifying || isResending}
             >
               Cancel
             </button>
             <button
               type="submit"
               className="otp-btn-primary"
-              disabled={isVerifying || otpDigits.join('').length < 6}
+              disabled={isVerifying || isResending || otpDigits.join('').length < 6}
             >
               {isVerifying ? (
                 <>Verifying...</>

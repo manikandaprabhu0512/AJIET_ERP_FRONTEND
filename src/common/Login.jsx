@@ -3,6 +3,8 @@ import './Login.css';
 import ajietLogo from '../assets/ajiet-logo.png';
 import { Eye, EyeOff, RotateCw } from 'lucide-react';
 
+const CAPTCHA_ENABLED = import.meta.env.PROD;
+
 const createInitialCaptcha = () => {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghkmnpqrstuvwxyz';
   let code = '';
@@ -70,7 +72,7 @@ export default function Login({ onLogin = () => {} }) {
       return;
     }
 
-    if (userCaptcha.trim().toLowerCase() !== captchaCode.toLowerCase()) {
+    if (CAPTCHA_ENABLED && userCaptcha.trim().toLowerCase() !== captchaCode.toLowerCase()) {
       setErrorMessage('Invalid captcha. Please try again.');
       generateCaptcha();
       return;
@@ -139,6 +141,7 @@ export default function Login({ onLogin = () => {} }) {
               </button>
             </div>
 
+            {CAPTCHA_ENABLED && <>
             {/* Full-Width Captcha & Refresh Section */}
             <div className="captcha-display-row">
               <div className="canvas-box">
@@ -166,6 +169,8 @@ export default function Login({ onLogin = () => {} }) {
                 autoComplete="off"
               />
             </div>
+
+            </>}
 
             {/* Log In Button */}
             <button type="submit" className="login-btn">

@@ -15,6 +15,7 @@ export default function ChangePasswordModal({
   _role,
   onPasswordChangeSuccess,
   isMandatoryFirstTime = true,
+  submitLabel = "Update Password & Enter Dashboard",
 }) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -22,12 +23,12 @@ export default function ChangePasswordModal({
   const [showConfirm, setShowConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [isSuccess] = useState(false);
 
   if (!isOpen) return null;
 
   // Validation rules
-  const hasMinLength = newPassword.length >= 6;
+  const hasMinLength = newPassword.trim().length >= 8;
   const passwordsMatch =
     newPassword.length > 0 && newPassword === confirmPassword;
   const isDifferentFromDefault = newPassword !== identifier;
@@ -37,7 +38,7 @@ export default function ChangePasswordModal({
     setErrorMessage("");
 
     if (!hasMinLength) {
-      setErrorMessage("Password must be at least 6 characters long.");
+      setErrorMessage("Password must be at least 8 characters long.");
       return;
     }
 
@@ -55,13 +56,12 @@ export default function ChangePasswordModal({
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsSuccess(true);
-      setTimeout(() => {
-        onPasswordChangeSuccess(newPassword);
-      }, 900);
-    }, 500);
+    try {
+      await onPasswordChangeSuccess(newPassword);
+    } catch (error) {
+      setErrorMessage(error.message || "Unable to update password. Please try again.");
+    } finally { setIsSubmitting(false); }
+
   };
 
   return (
@@ -119,9 +119,10 @@ export default function ChangePasswordModal({
                 <input
                   type={showNew ? "text" : "password"}
                   className="pass-input"
-                  placeholder="Enter new password (min. 6 chars)"
+                  placeholder="Enter new password (min. 8 chars)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
+                  maxLength={72}
                   autoComplete="new-password"
                   required
                 />
@@ -146,6 +147,7 @@ export default function ChangePasswordModal({
                   placeholder="Re-enter new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
+                  maxLength={72}
                   autoComplete="new-password"
                   required
                 />
@@ -164,7 +166,7 @@ export default function ChangePasswordModal({
             <div className="pass-checklist">
               <div className={`check-item ${hasMinLength ? "valid" : ""}`}>
                 <CheckCircle2 size={14} />
-                <span>At least 6 characters</span>
+                <span>At least 8 characters</span>
               </div>
               <div
                 className={`check-item ${isDifferentFromDefault ? "valid" : ""}`}
@@ -194,7 +196,7 @@ export default function ChangePasswordModal({
               ) : (
                 <>
                   <Lock size={18} />
-                  <span>Update Password & Enter Dashboard</span>
+                  <span>{submitLabel}</span>
                 </>
               )}
             </button>

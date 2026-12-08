@@ -1,319 +1,623 @@
-import React, { useState, useEffect } from "react";
-import { Mail } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
+  Check,
+  Eye,
+  Loader2,
+  Mail,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
+import FacultyNotificationCard from "../../../common/FacultyNotificationCard";
+import {
+  notificationTime,
+  createMessagePreviewMeta,
+} from "../../../utils/messagePresentation";
+import {
+  getMessageClassesApi,
+  getMessageClassRosterApi,
   sendFacultyMessageApi,
   getFacultyMessagesApi,
 } from "../../../services/apiService";
-
-const SAMPLE_STUDENT_USNS = [
-  "4JK26CS001",
-  "4JK26CS002",
-  "4JK26CS003",
-  "4JK26CS004",
-  "4JK26CS005",
-  "4JK26CS006",
-  "4JK26CS007",
-  "4JK26CS008",
-];
+import "./FacultyMessageTab.css";
 
 export default function FacultyMessageTab({
-  profileData,
+  authToken,
   facultyDisplayName,
   showToast,
 }) {
-  const [messageRecipientMode, setMessageRecipientMode] = useState("all");
-  const [selectedMessageUsns, setSelectedMessageUsns] = useState([]);
-  const [messageUsnQuery, setMessageUsnQuery] = useState("");
-  const [isMessageUsnDropdownOpen, setIsMessageUsnDropdownOpen] =
-    useState(false);
-  const [messageSubject, setMessageSubject] = useState("");
-  const [messageBody, setMessageBody] = useState("");
-  const [sentMessages, setSentMessages] = useState([]);
-
+  const [classId, setClassId] = useState("");
+  const [mode, setMode] = useState("all");
+  const [selectedUsns, setSelectedUsns] = useState([]);
+  const [query, setQuery] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [classesState, setClassesState] = useState({
+    key: "",
+    items: [],
+    error: "",
+  });
+  const [classReload, setClassReload] = useState(0);
+  const [rosterState, setRosterState] = useState({
+    key: "",
+    students: [],
+    error: "",
+  });
+  const [rosterReload, setRosterReload] = useState(0);
+  const [historyState, setHistoryState] = useState({
+    key: "",
+    messages: [],
+    error: "",
+  });
+  const [historyReload, setHistoryReload] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const requestRef = useRef(null);
+  const classesKey = `${authToken}|${classReload}`;
+  const historyKey = `${authToken}|${historyReload}`;
+  const rosterKey = `${authToken}|${classId}|${rosterReload}`;
+  const classesLoading = classesState.key !== classesKey;
+  const classes = classesState.key === classesKey ? classesState.items : [];
+  const classesError =
+    classesState.key === classesKey ? classesState.error : "";
+  const historyLoading = historyState.key !== historyKey;
+  const sentMessages = historyState.messages;
+  const rosterLoading = Boolean(classId && rosterState.key !== rosterKey);
+  const rosterError = rosterState.key === rosterKey ? rosterState.error : "";
   useEffect(() => {
-    if (!profileData.facultyId) return;
-    getFacultyMessagesApi(profileData.facultyId)
-      .then((messages) =>
-        setSentMessages(
-          messages.map((message) => ({
-            ...message,
-            sentAt: message.sentAt
-              ? new Date(message.sentAt).toLocaleString()
-              : "",
-          })),
-        ),
-      )
-      .catch(() => setSentMessages([]));
-  }, [profileData.facultyId]);
-
-  const filteredMessageUsns = SAMPLE_STUDENT_USNS.filter(
-    (usn) =>
-      !selectedMessageUsns.includes(usn) &&
-      usn.toLowerCase().includes(messageUsnQuery.trim().toLowerCase()),
-  );
-
-  const handleSendMessage = async (event) => {
-    event.preventDefault();
-    const body = messageBody.trim();
-    if (!body) {
-      showToast("Enter a message before sending.");
-      return;
-    }
-    if (
-      messageRecipientMode === "selected" &&
-      selectedMessageUsns.length === 0
-    ) {
-      showToast("Select at least one student USN.");
-      return;
-    }
-
-    try {
-      await sendFacultyMessageApi({
-        facultyId: profileData.facultyId,
-        facultyName: facultyDisplayName,
-        department: profileData.department,
-        subject: messageSubject.trim(),
-        body,
-        recipientMode: messageRecipientMode,
-        recipients:
-          messageRecipientMode === "all" ? [] : [...selectedMessageUsns],
+    const controller = new AbortController();
+    getMessageClassesApi(authToken, controller.signal)
+      .then((items) => {
+        const mapped = items.map((item) => ({
+          ...item,
+          id: String(item.id),
+          code: item.subject_code,
+          name: item.subject_name,
+          academicYear: item.academic_year,
+        }));
+        setClassesState({ key: classesKey, items: mapped, error: "" });
+        setClassId((current) =>
+          mapped.some((item) => item.id === current) ? current : "",
+        );
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError")
+          setClassesState({ key: classesKey, items: [], error: error.message });
       });
-      const messages = await getFacultyMessagesApi(profileData.facultyId);
-      setSentMessages(
-        messages.map((message) => ({
-          ...message,
-          sentAt: message.sentAt
-            ? new Date(message.sentAt).toLocaleString()
-            : new Date().toLocaleString(),
-        })),
+    return () => controller.abort();
+  }, [authToken, classesKey]);
+  useEffect(() => {
+    if (!classId) return;
+    const controller = new AbortController();
+    getMessageClassRosterApi(classId, authToken, controller.signal)
+      .then((students) =>
+        setRosterState({ key: rosterKey, students, error: "" }),
+      )
+      .catch((error) => {
+        if (error.name !== "AbortError")
+          setRosterState({
+            key: rosterKey,
+            students: [],
+            error: error.message,
+          });
+      });
+    return () => controller.abort();
+  }, [authToken, classId, rosterKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    getFacultyMessagesApi(authToken, controller.signal)
+      .then((messages) =>
+        setHistoryState({ key: historyKey, messages, error: "" }),
+      )
+      .catch((error) => {
+        if (error.name !== "AbortError")
+          setHistoryState((current) => ({
+            ...current,
+            key: historyKey,
+            error: error.message,
+          }));
+      });
+    return () => controller.abort();
+  }, [authToken, historyKey]);
+  const dialog = useRef(null);
+  const activeClass = classes.find((item) => item.id === classId);
+  const roster =
+    activeClass && rosterState.key === rosterKey ? rosterState.students : [];
+  const filtered = roster.filter((student) =>
+    `${student.usn} ${student.name}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const recipients =
+    mode === "all"
+      ? roster
+      : roster.filter((student) => selectedUsns.includes(student.usn));
+  const toggle = (usn) =>
+    setSelectedUsns((current) =>
+      current.includes(usn)
+        ? current.filter((value) => value !== usn)
+        : [...current, usn],
+    );
+
+  const review = (event) => {
+    event.preventDefault();
+    if (!activeClass || !recipients.length || !body.trim()) return;
+    const fingerprint = JSON.stringify({
+      classId,
+      mode,
+      selected: mode === "all" ? [] : [...selectedUsns].sort(),
+      title: title.trim(),
+      body: body.trim(),
+    });
+    if (requestRef.current?.fingerprint !== fingerprint)
+      requestRef.current = { fingerprint, ...createMessagePreviewMeta() };
+    setSendError("");
+    setPreview({
+      ...requestRef.current,
+      allocationId: Number(classId),
+      faculty_name: facultyDisplayName || "Faculty",
+      subject: title.trim(),
+      body: body.trim(),
+      subject_code: activeClass.code,
+      subject_name: activeClass.name,
+      section: activeClass.section,
+      semester: activeClass.semester,
+      academic_year: activeClass.academicYear,
+      is_read: false,
+      recipients: [...recipients],
+      mode,
+    });
+    dialog.current.showModal();
+  };
+  const sendMessage = async () => {
+    if (sending || !preview) return;
+    setSending(true);
+    setSendError("");
+    try {
+      const result = await sendFacultyMessageApi(
+        {
+          allocationId: preview.allocationId,
+          requestId: preview.id,
+          subject: preview.subject,
+          body: preview.body,
+          recipientMode: preview.mode,
+          recipients:
+            preview.mode === "selected"
+              ? preview.recipients.map((student) => student.usn)
+              : [],
+        },
+        authToken,
       );
-      setMessageSubject("");
-      setMessageBody("");
-      setSelectedMessageUsns([]);
-      showToast("Message sent successfully.");
-    } catch (err) {
-      showToast(err.message || "Failed to send message.");
+      dialog.current.close();
+      setTitle("");
+      setBody("");
+      setSelectedUsns([]);
+      setPreview(null);
+      requestRef.current = null;
+      setHistoryReload((value) => value + 1);
+      showToast?.(result.message);
+    } catch (error) {
+      setSendError(
+        error.message ||
+          "Message delivery could not be confirmed. Retry to check the same request without sending a duplicate.",
+      );
+    } finally {
+      setSending(false);
     }
   };
 
   return (
-    <section className="erp-card-container faculty-message-page">
-      <div className="erp-card-toolbar">
+    <div className="portal-messaging faculty-messaging-ui">
+      <header className="portal-messaging-banner">
         <div>
-          <h2 className="toolbar-heading">Message Students</h2>
-          <p className="toolbar-subheading">
-            Compose a message for all students or selected USNs.
-          </p>
+          <h2>Message Students</h2>
+          <p>Share announcements with students in your allotted subjects.</p>
         </div>
-      </div>
-
-      <div className="message-page-content">
-        <form className="message-composer" onSubmit={handleSendMessage}>
-          <div className="message-section-heading">
-            <h3>Recipients</h3>
-            <span>Choose who should receive this message.</span>
-          </div>
-
-          <div className="message-recipient-modes">
-            <label
-              className={`message-recipient-mode ${messageRecipientMode === "all" ? "active" : ""}`}
-            >
-              <input
-                type="radio"
-                name="message-recipient-mode"
-                value="all"
-                checked={messageRecipientMode === "all"}
-                onChange={() => setMessageRecipientMode("all")}
-              />
+      </header>
+      {classesError ? (
+        <div className="portal-messaging-notice" role="alert">
+          <span>{classesError}</span>
+          <button
+            type="button"
+            className="portal-messaging-link"
+            onClick={() => setClassReload((value) => value + 1)}
+          >
+            Try Again
+          </button>
+        </div>
+      ) : !classesLoading && !classes.length ? (
+        <div className="portal-messaging-notice">
+          No subjects have been allotted to you yet. Ask your HOD to complete
+          subject allotment before messaging students.
+        </div>
+      ) : null}
+      <form className="portal-messaging-panel" onSubmit={review}>
+        <div className="portal-messaging-heading">
+          <h3>Compose a Message</h3>
+          <span className="portal-messaging-badge">
+            {recipients.length} recipients
+          </span>
+        </div>
+        <div className="portal-messaging-field">
+          <label htmlFor="faculty-message-class">
+            Allotted Subject &amp; Class <span>*</span>
+          </label>
+          <select
+            id="faculty-message-class"
+            required
+            value={classId}
+            disabled={classesLoading || !classes.length}
+            onChange={(event) => {
+              setClassId(event.target.value);
+              setSelectedUsns([]);
+              setQuery("");
+            }}
+          >
+            <option value="">
+              {classesLoading
+                ? "Loading allotted classes..."
+                : "Select an allotted subject and class"}
+            </option>
+            {classes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.code} - {item.name} | {item.section} | {item.academicYear}
+              </option>
+            ))}
+          </select>
+        </div>
+        {activeClass && (
+          <div className="faculty-message-class-summary">
+            <BookOpen size={18} />
+            <div>
+              <strong>{activeClass.name}</strong>
               <span>
-                <strong>All Students</strong>
-                <small>Send to the entire student body</small>
+                Semester {activeClass.semester} | {activeClass.section} |{" "}
+                {activeClass.academicYear}
               </span>
-            </label>
-
-            <label
-              className={`message-recipient-mode ${messageRecipientMode === "selected" ? "active" : ""}`}
-            >
-              <input
-                type="radio"
-                name="message-recipient-mode"
-                value="selected"
-                checked={messageRecipientMode === "selected"}
-                onChange={() => setMessageRecipientMode("selected")}
-              />
-              <span>
-                <strong>Select by USN</strong>
-                <small>Choose specific student recipients</small>
-              </span>
-            </label>
-          </div>
-
-          {messageRecipientMode === "selected" && (
-            <div className="message-usn-picker">
-              <div className="message-section-heading">
-                <h3>Student USNs</h3>
-                <span>{selectedMessageUsns.length} selected</span>
-              </div>
-              {selectedMessageUsns.length > 0 && (
-                <div className="message-selected-usns">
-                  {selectedMessageUsns.map((usn) => (
-                    <span className="message-selected-usn" key={usn}>
-                      {usn}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${usn}`}
-                        onClick={() =>
-                          setSelectedMessageUsns((previous) =>
-                            previous.filter(
-                              (selectedUsn) => selectedUsn !== usn,
-                            ),
-                          )
-                        }
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="message-usn-dropdown">
-                <input
-                  type="search"
-                  className="pub-form-input"
-                  role="combobox"
-                  aria-label="Search student USN"
-                  aria-autocomplete="list"
-                  aria-expanded={isMessageUsnDropdownOpen}
-                  aria-controls="faculty-message-usn-options"
-                  placeholder="Search or select a student USN"
-                  value={messageUsnQuery}
-                  onFocus={() => setIsMessageUsnDropdownOpen(true)}
-                  onBlur={() => setIsMessageUsnDropdownOpen(false)}
-                  onChange={(event) => setMessageUsnQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape")
-                      setIsMessageUsnDropdownOpen(false);
-                  }}
-                />
-                {isMessageUsnDropdownOpen && (
-                  <div
-                    className="message-usn-options"
-                    id="faculty-message-usn-options"
-                    role="listbox"
-                    aria-label="Available student USNs"
-                  >
-                    {filteredMessageUsns.length > 0 ? (
-                      filteredMessageUsns.map((usn) => (
-                        <button
-                          type="button"
-                          className="message-usn-option"
-                          role="option"
-                          aria-selected="false"
-                          key={usn}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => {
-                            setSelectedMessageUsns((previous) => [
-                              ...previous,
-                              usn,
-                            ]);
-                            setMessageUsnQuery("");
-                          }}
-                        >
-                          {usn}
-                        </button>
-                      ))
-                    ) : (
-                      <p className="message-usn-no-results">
-                        No matching USNs found.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-              <p className="message-sample-note">
-                Sample USNs are shown for now; student recipients will be loaded
-                from the roster later.
-              </p>
             </div>
-          )}
-
-          <div className="message-composer-fields">
-            <div className="pub-form-field">
-              <label
-                className="pub-field-label"
-                htmlFor="faculty-message-subject"
+            <span>{roster.length} students</span>
+          </div>
+        )}
+        {activeClass &&
+          (rosterLoading ? (
+            <div className="portal-messaging-notice" role="status">
+              <Loader2 size={17} className="animate-spin" />
+              Loading registered students...
+            </div>
+          ) : rosterError ? (
+            <div className="portal-messaging-notice" role="alert">
+              <span>{rosterError}</span>
+              <button
+                type="button"
+                className="portal-messaging-link"
+                onClick={() => setRosterReload((value) => value + 1)}
               >
-                Subject (optional)
-              </label>
+                Refresh Roster
+              </button>
+            </div>
+          ) : !roster.length ? (
+            <div className="portal-messaging-notice">
+              No registered students match this subject's semester, section and
+              academic year.
+            </div>
+          ) : null)}
+        <fieldset className="faculty-message-audience">
+          <legend>Who should receive this message?</legend>
+          <div className="faculty-message-modes">
+            <label className={mode === "all" ? "is-selected" : ""}>
               <input
-                id="faculty-message-subject"
-                type="text"
-                className="pub-form-input"
-                value={messageSubject}
-                onChange={(event) => setMessageSubject(event.target.value)}
-                placeholder="Enter a subject"
+                type="radio"
+                name="faculty-message-mode"
+                checked={mode === "all"}
+                onChange={() => setMode("all")}
               />
-            </div>
-
-            <div className="pub-form-field">
-              <label className="pub-field-label" htmlFor="faculty-message-body">
-                Message
-              </label>
-              <textarea
-                id="faculty-message-body"
-                className="pub-form-input"
-                rows={6}
-                required
-                value={messageBody}
-                onChange={(event) => setMessageBody(event.target.value)}
-                placeholder="Type your message to students..."
+              <div>
+                <strong>Entire Class</strong>
+                <small>All students in the selected subject and section</small>
+              </div>
+            </label>
+            <label className={mode === "selected" ? "is-selected" : ""}>
+              <input
+                type="radio"
+                name="faculty-message-mode"
+                checked={mode === "selected"}
+                onChange={() => setMode("selected")}
               />
-            </div>
+              <div>
+                <strong>Selected Students</strong>
+                <small>Choose students from the allotted class roster</small>
+              </div>
+            </label>
           </div>
-
-          <div className="message-composer-actions">
-            <span>Messages are sent through the AJIET ERP database.</span>
-            <button type="submit" className="btn-primary-action">
-              <Mail size={15} />
-              <span>Send Message</span>
+        </fieldset>
+        {mode === "selected" && (
+          <section
+            className="faculty-message-roster"
+            aria-label="Student recipients"
+          >
+            <div className="faculty-message-roster-heading">
+              <strong>Choose Students</strong>
+              <span>
+                {selectedUsns.length} of {roster.length} selected
+              </span>
+            </div>
+            <div className="faculty-message-search">
+              <Search size={17} />
+              <input
+                type="search"
+                aria-label="Search students by name or USN"
+                placeholder="Search by name or USN"
+                disabled={!activeClass || rosterLoading || !!rosterError}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            {activeClass ? (
+              <>
+                <div className="faculty-message-roster-actions">
+                  <button
+                    type="button"
+                    className="portal-messaging-link"
+                    disabled={!filtered.length}
+                    onClick={() =>
+                      setSelectedUsns((current) => [
+                        ...new Set([
+                          ...current,
+                          ...filtered.map((student) => student.usn),
+                        ]),
+                      ])
+                    }
+                  >
+                    Select {query.trim() ? "matching" : "all"}
+                  </button>
+                  <button
+                    type="button"
+                    className="portal-messaging-link"
+                    disabled={!selectedUsns.length}
+                    onClick={() => setSelectedUsns([])}
+                  >
+                    Clear selection
+                  </button>
+                </div>
+                <div className="faculty-message-students">
+                  {filtered.length ? (
+                    filtered.map((student) => (
+                      <label key={student.usn}>
+                        <input
+                          type="checkbox"
+                          checked={selectedUsns.includes(student.usn)}
+                          onChange={() => toggle(student.usn)}
+                        />
+                        <div>
+                          <strong>{student.name}</strong>
+                          <span>{student.usn}</span>
+                        </div>
+                        {selectedUsns.includes(student.usn) && (
+                          <Check size={17} aria-hidden="true" />
+                        )}
+                      </label>
+                    ))
+                  ) : (
+                    <p>No students match your search.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="faculty-message-roster-placeholder">
+                Select an allotted subject to see its student roster.
+              </p>
+            )}
+          </section>
+        )}
+        <div className="faculty-message-compose-fields">
+          <div className="portal-messaging-field">
+            <label htmlFor="faculty-message-title">
+              Message Title <small>(Optional)</small>
+            </label>
+            <input
+              id="faculty-message-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={160}
+              placeholder="e.g. IA 1 revision and preparation"
+            />
+            <small>{title.length}/160 characters</small>
+          </div>
+          <div className="portal-messaging-field">
+            <label htmlFor="faculty-message-body">
+              Message <span>*</span>
+            </label>
+            <textarea
+              id="faculty-message-body"
+              rows={7}
+              required
+              maxLength={4000}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              placeholder="Write your announcement or instructions..."
+            />
+            <small>
+              {body.length}/4,000 characters | Students receive this as a
+              notification and cannot reply.
+            </small>
+          </div>
+        </div>
+        <div className="faculty-message-recipient-summary">
+          <Users size={17} />
+          <span>
+            {!activeClass
+              ? "Choose an allotted subject and class to continue."
+              : mode === "all"
+                ? `To: all ${roster.length} students in ${activeClass.code}, ${activeClass.section}`
+                : `To: ${recipients.length} selected student${recipients.length === 1 ? "" : "s"} in ${activeClass.code}, ${activeClass.section}`}
+          </span>
+        </div>
+        <div className="portal-messaging-actions">
+          <button
+            type="button"
+            className="portal-messaging-secondary"
+            disabled={!title && !body}
+            onClick={() => {
+              setTitle("");
+              setBody("");
+            }}
+          >
+            Clear Draft
+          </button>
+          <button
+            type="submit"
+            className="portal-messaging-primary"
+            disabled={
+              !activeClass ||
+              rosterLoading ||
+              !!rosterError ||
+              !recipients.length ||
+              !body.trim()
+            }
+          >
+            <Eye size={17} />
+            Review Message
+          </button>
+        </div>
+      </form>
+      <section className="portal-messaging-panel">
+        <div className="portal-messaging-heading">
+          <h3>Sent Messages</h3>
+          <span className="portal-messaging-badge">{sentMessages.length}</span>
+        </div>
+        {historyLoading ? (
+          <div className="portal-messaging-empty" role="status">
+            <Loader2 size={24} className="animate-spin" />
+            Loading sent messages...
+          </div>
+        ) : historyState.error ? (
+          <div className="portal-messaging-empty" role="alert">
+            <p>{historyState.error}</p>
+            <button
+              type="button"
+              className="portal-messaging-secondary"
+              onClick={() => setHistoryReload((value) => value + 1)}
+            >
+              Refresh History
             </button>
           </div>
-        </form>
-
-        <section className="message-history">
-          <div className="message-section-heading">
-            <h3>Sent Messages</h3>
-            <span>{sentMessages.length}</span>
+        ) : sentMessages.length ? (
+          <div className="faculty-message-preview-history">
+            {sentMessages.map((item) => (
+              <article key={item.id}>
+                <div>
+                  <strong>{item.subject || "Message from faculty"}</strong>
+                  <time>{notificationTime(item.sent_at)}</time>
+                </div>
+                <p>
+                  {item.subject_code} | {item.section} | {item.academic_year} |{" "}
+                  {item.recipient_count} recipients
+                </p>
+                <p className="faculty-message-history-body">{item.body}</p>
+                <span className="portal-messaging-badge">
+                  {item.recipient_mode === "all"
+                    ? "Entire Class"
+                    : "Selected Students"}{" "}
+                  | {item.read_count}/{item.recipient_count} read
+                </span>
+                <details className="faculty-message-review-recipients">
+                  <summary>View recipients ({item.recipient_count})</summary>
+                  <ul>
+                    {item.recipients.map((student) => (
+                      <li key={student.usn}>
+                        {student.name} <span>{student.usn}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </article>
+            ))}
           </div>
-          {sentMessages.length ? (
-            <div className="message-history-list">
-              {sentMessages.map((message) => (
-                <article className="message-history-item" key={message.id}>
-                  <div className="message-history-meta">
-                    <strong>
-                      {message.recipientMode === "all"
-                        ? "All Students"
-                        : `${message.recipients.length} selected USN${message.recipients.length === 1 ? "" : "s"}`}
-                    </strong>
-                    <time>{message.sentAt}</time>
-                  </div>
-                  {message.subject && <h4>{message.subject}</h4>}
-                  <p>{message.body}</p>
-                  {message.recipientMode === "selected" && (
-                    <div className="message-history-usns">
-                      {message.recipients.join(", ")}
-                    </div>
-                  )}
-                </article>
-              ))}
+        ) : (
+          <div className="portal-messaging-empty">
+            <Mail size={30} />
+            <h3>No messages sent yet</h3>
+            <p>Sent notifications and their recipients will appear here.</p>
+          </div>
+        )}
+      </section>
+      <dialog
+        ref={dialog}
+        onCancel={(event) => {
+          if (sending) event.preventDefault();
+        }}
+        className="portal-message-dialog"
+        aria-labelledby="faculty-review-title"
+      >
+        <header className="portal-message-dialog-heading">
+          <h2 id="faculty-review-title">Review Student Notification</h2>
+          <button
+            type="button"
+            className="portal-message-close"
+            onClick={() => dialog.current.close()}
+            aria-label="Close preview"
+            disabled={sending}
+          >
+            <X size={21} />
+          </button>
+        </header>
+        {preview && (
+          <>
+            <div className="portal-message-dialog-body">
+              <p className="faculty-message-review-audience">
+                <strong>
+                  {preview.mode === "all"
+                    ? "Entire class"
+                    : "Selected students"}
+                </strong>{" "}
+                | {preview.recipients.length} recipient
+                {preview.recipients.length === 1 ? "" : "s"} | {preview.section}
+              </p>
+              {sendError && (
+                <p className="faculty-message-send-error" role="alert">
+                  {sendError}
+                </p>
+              )}
+              <FacultyNotificationCard message={preview} expanded preview />
+              <details className="faculty-message-review-recipients">
+                <summary>View recipients ({preview.recipients.length})</summary>
+                <ul>
+                  {preview.recipients.map((student) => (
+                    <li key={student.usn}>
+                      {student.name} <span>{student.usn}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </div>
-          ) : (
-            <p className="message-history-empty">
-              No messages have been composed yet.
-            </p>
-          )}
-        </section>
-      </div>
-    </section>
+            <footer className="portal-message-dialog-footer">
+              <span>
+                Students receive an in-app notification and cannot reply.
+              </span>
+              <div className="faculty-message-review-actions">
+                <button
+                  type="button"
+                  className="portal-messaging-secondary"
+                  onClick={() => dialog.current.close()}
+                  disabled={sending}
+                >
+                  Back to Edit
+                </button>
+                <button
+                  type="button"
+                  className="portal-messaging-primary"
+                  onClick={sendMessage}
+                  disabled={sending}
+                >
+                  {sending ? "Sending..." : "Send Message"}
+                </button>
+              </div>
+            </footer>
+          </>
+        )}
+      </dialog>
+    </div>
   );
 }

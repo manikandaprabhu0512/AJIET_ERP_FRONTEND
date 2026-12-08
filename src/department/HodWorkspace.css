@@ -129,9 +129,14 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  flex: 1;
+  flex: 0 0 auto;
+  white-space: nowrap;
   border-left: 1px solid #e0e7f1;
   padding-left: 20px;
+}
+.hod-workspace-container .header-search-wrapper {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .hod-workspace-container .header-workspace-context > span {
   font-size: 11px;

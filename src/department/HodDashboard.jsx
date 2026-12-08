@@ -48,6 +48,7 @@ const subjectCategories = [
   "Non-Credit",
 ];
 const semesterOptions = Array.from({ length: 8 }, (_, index) => index + 1);
+const allotmentSectionOptions = ["Section A", "Section B", "Section C"];
 const getPaginationItems = (currentPage, totalPages) => {
   if (totalPages <= 5) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
@@ -629,7 +630,7 @@ export default function HodDashboard({
         section: allotmentSection.trim(),
         curriculumSubjectId: Number(selectedSubjectCode),
         allocatedBy: currentUser?.username || `HOD_${deptCode}`,
-      });
+      }, authToken);
       setSelectedSubjectCode("");
       try {
         const rows = await getSubjectAllotmentsApi(deptCode, academicYear);
@@ -1732,18 +1733,21 @@ export default function HodDashboard({
 
                     <label className="allotment-form-field">
                       <span>Section</span>
-                      <input
+                      <select
                         className="erp-select-input"
-                        type="text"
-                        maxLength={20}
                         value={allotmentSection}
                         onChange={(event) => {
                           setAllotmentSection(event.target.value);
                           setSaveStatus(null);
                         }}
-                        placeholder="e.g. Section A"
                         required
-                      />
+                      >
+                        {allotmentSectionOptions.map((section) => (
+                          <option key={section} value={section}>
+                            {section}
+                          </option>
+                        ))}
+                      </select>
                     </label>
 
                     <label className="allotment-form-field">

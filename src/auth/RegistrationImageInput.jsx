@@ -5,7 +5,7 @@ import "./RegistrationImageInput.css";
 const acceptedTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxBytes = 2 * 1024 * 1024;
 
-export default function RegistrationImageInput({ id, label, file, onChange }) {
+export default function RegistrationImageInput({ id, label, file, onChange, required = true, disabled = false }) {
   const [error, setError] = useState("");
   const isSignature = /signature/i.test(label);
   const Icon = isSignature ? PenLine : Camera;
@@ -27,13 +27,14 @@ export default function RegistrationImageInput({ id, label, file, onChange }) {
 
   return (
     <div className="registration-image-input form-field-group">
-      <label className="form-label" htmlFor={id}>{label} <span className="text-danger" aria-hidden="true">*</span></label>
+      <label className="form-label" htmlFor={id}>{label} {required ? <span className="text-danger" aria-hidden="true">*</span> : <small>(Optional)</small>}</label>
       <label className="registration-image-upload-bar" htmlFor={id}>
         <input
           id={id}
           type="file"
           accept={acceptedTypes.join(",")}
-          aria-required="true"
+          aria-required={required}
+          disabled={disabled}
           aria-describedby={`${id}-hint`}
           onChange={selectFile}
         />
@@ -45,11 +46,12 @@ export default function RegistrationImageInput({ id, label, file, onChange }) {
           {file ? "Attached" : "Browse"}
         </span>
       </label>
-      <small id={`${id}-hint`}>Required. JPEG, PNG, or WebP up to 2 MB</small>
+      <small id={`${id}-hint`}>{required ? 'Required. ' : ''}JPEG, PNG, or WebP up to 2 MB</small>
       {file && (
         <div className="registration-image-selection">
           <button
             type="button"
+            disabled={disabled}
             onClick={() => { onChange(null); setError(""); }}
             aria-label={`Remove ${label.toLowerCase()}`}
           >

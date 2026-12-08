@@ -703,6 +703,7 @@ export default function FacultyDashboard({
 
           {activeTab === "message" && (
             <FacultyMessageTab
+              authToken={authToken}
               profileData={profileData}
               facultyDisplayName={facultyDisplayName}
               showToast={showToast}

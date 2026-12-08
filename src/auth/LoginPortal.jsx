@@ -20,14 +20,18 @@ import {
 import OtpModal from "./OtpModal";
 import ChangePasswordModal from "./ChangePasswordModal";
 import ForgotPasswordModal from "./ForgotPasswordModal";
+import HodProfileSetupModal from "./HodProfileSetupModal";
 import {
   initMockStore,
   attemptLogin,
   generateRandomOtp,
   updatePassword,
 } from "../services/authService";
-import { loginUserApi, updatePasswordApi } from "../services/apiService";
+import { loginUserApi, updatePasswordApi, resendFirstLoginOtpApi, verifyFirstLoginOtpApi, completeFirstLoginApi } from "../services/apiService";
 import { saveSession } from "../utils/sessionManager";
+
+// Vite enables CAPTCHA only for production builds.
+const CAPTCHA_ENABLED = import.meta.env.PROD;
 
 const createRandomCaptchaCode = () => {
   const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghkmnpqrstuvwxyz";
@@ -73,9 +77,15 @@ export default function LoginPortal({
   // Active transaction context
   const [pendingUser, setPendingUser] = useState(null);
   const [currentOtp, setCurrentOtp] = useState("");
+  const [firstLoginChallenge, setFirstLoginChallenge] = useState(null);
+  const [passwordToken, setPasswordToken] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isForgotRecovery, setIsForgotRecovery] = useState(false);
   const [selectedDeptRole, setSelectedDeptRole] = useState("HOD");
   const [selectedInstRole, setSelectedInstRole] = useState("Principal");
+  const [hodSetup, setHodSetup] = useState(null);
+  const isHod = selectedRole.category === "department" && selectedDeptRole === "HOD";
+  const usesRealAuth = isStudent || isFaculty || isHod || username.toUpperCase().startsWith("HOD");
 
   const canvasRef = useRef(null);
 
@@ -139,11 +149,12 @@ export default function LoginPortal({
   // Login form submission
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isLoggingIn) return;
     setErrorMessage("");
     setInfoMessage("");
 
     const cleanUsername = username.trim().toUpperCase();
-    const cleanPassword = password.trim();
+    const cleanPassword = password;
 
     if (!cleanUsername) {
       setErrorMessage(
@@ -165,16 +176,35 @@ export default function LoginPortal({
     }
 
     // Verify Captcha
-    if (userCaptcha.trim().toLowerCase() !== captchaCode.toLowerCase()) {
+    if (CAPTCHA_ENABLED && userCaptcha.trim().toLowerCase() !== captchaCode.toLowerCase()) {
       setErrorMessage("Invalid captcha code. Please try again.");
       refreshCaptcha();
       return;
     }
 
+    setIsLoggingIn(true);
+    setFirstLoginChallenge(null);
+    setPasswordToken("");
     // Try backend MySQL API authentication first
     loginUserApi(cleanUsername, cleanPassword)
       .then((data) => {
-        // Save token and logged in user to both localStorage and Cookie
+        if (data.requiresProfileCompletion) {
+          setHodSetup(data);
+          setPassword("");
+          return;
+        }
+        if (data.challengeToken) {
+          setFirstLoginChallenge(data);
+          setPendingUser({ username: cleanUsername, role: data.role || selectedRole.category });
+          setCurrentOtp("");
+          setIsForgotRecovery(false);
+          setOtpModalOpen(true);
+          return;
+        }
+        if (data.requiresFirstTimeFlow && usesRealAuth) {
+          throw new Error("The server needs the email verification update. Please contact the administrator.");
+        }
+        // Save only fully authenticated sessions.
         if (data.token) {
           saveSession(data.user, data.token);
         }
@@ -195,6 +225,11 @@ export default function LoginPortal({
         }
       })
       .catch((backendErr) => {
+        if (usesRealAuth) {
+          setErrorMessage(backendErr.message || "Login failed. Please try again.");
+          refreshCaptcha();
+          return;
+        }
         console.warn(
           "Backend login error, attempting fallback mock auth:",
           backendErr.message,
@@ -235,7 +270,7 @@ export default function LoginPortal({
             onLoginSuccess(authUser);
           }
         }
-      });
+      }).finally(() => setIsLoggingIn(false));
   };
 
   // OTP Verified handler
@@ -246,14 +281,42 @@ export default function LoginPortal({
   };
 
   // Resend OTP handler
-  const handleResendOtp = () => {
+  const handleResendOtp = async () => {
+    if (firstLoginChallenge && !isForgotRecovery) {
+      const data = await resendFirstLoginOtpApi(firstLoginChallenge.challengeToken);
+      setFirstLoginChallenge(data);
+      return;
+    }
     const newOtp = generateRandomOtp();
     setCurrentOtp(newOtp);
+  };
+
+  const handleVerifyEmailOtp = async (otp) => {
+    const result = await verifyFirstLoginOtpApi(firstLoginChallenge.challengeToken, otp);
+    setPasswordToken(result.passwordToken);
   };
 
   // Password successfully updated
   const handlePasswordUpdated = async (newPassword) => {
     if (pendingUser) {
+      if (firstLoginChallenge && !isForgotRecovery) {
+        const data = await completeFirstLoginApi(firstLoginChallenge.challengeToken, passwordToken, newPassword);
+        if (data.requiresProfileCompletion) {
+          setChangePassModalOpen(false);
+          setFirstLoginChallenge(null);
+          setPasswordToken("");
+          setPassword("");
+          setHodSetup(data);
+          return;
+        }
+        saveSession(data.user, data.token);
+        setChangePassModalOpen(false);
+        setFirstLoginChallenge(null);
+        setPasswordToken("");
+        onLoginSuccess?.({ ...data.user, token: data.token });
+        return;
+      }
+      if (usesRealAuth) throw new Error("Password recovery is not yet available. Please contact the administrator.");
       // 1. Try updating in backend MySQL database
       try {
         await updatePasswordApi(pendingUser.username, newPassword);
@@ -290,9 +353,18 @@ export default function LoginPortal({
     }
   };
 
+  const finishHodSetup = (message) => {
+    setHodSetup(null);
+    setPendingUser(null);
+    setPassword("");
+    refreshCaptcha();
+    setInfoMessage(message || "Profile completed. Please log in with your new password.");
+  };
+
   // Forgot password initiated
   const handleForgotOtpRequested = ({ identifier, email, otp }) => {
     setForgotModalOpen(false);
+    setFirstLoginChallenge(null);
     const subRoleForgot =
       selectedRole.category === "department"
         ? selectedDeptRole
@@ -408,7 +480,7 @@ export default function LoginPortal({
             {/* Username / Identifier */}
             <div className="field-group">
               <label className="field-label">
-                {isStudent ? "Student USN" : `${selectedRole.subRole} Staff ID`}
+                {isStudent ? "Student USN" : isHod ? "HOD Login ID" : `${selectedRole.subRole} Staff ID`}
               </label>
               <div className="input-box">
                 <span className="input-icon">
@@ -420,7 +492,7 @@ export default function LoginPortal({
                   placeholder={
                     isStudent
                       ? "e.g. 4JK26AB123"
-                      : `e.g. ${selectedRole.exampleId || (isFaculty ? "EC0001" : "ABCDE12345")}`
+                      : `e.g. ${isHod ? "HODCSE" : selectedRole.exampleId || (isFaculty ? "EC0001" : "ABCDE12345")}`
                   }
                   maxLength={isFaculty ? 6 : 10}
                   minLength={isFaculty ? 6 : undefined}
@@ -463,7 +535,10 @@ export default function LoginPortal({
                 <button
                   type="button"
                   className="forgot-link-btn"
-                  onClick={() => setForgotModalOpen(true)}
+                  onClick={() => {
+                    if (usesRealAuth) setInfoMessage("Password recovery will be available soon. Please contact the administrator for assistance.");
+                    else setForgotModalOpen(true);
+                  }}
                 >
                   Forgot Password?
                 </button>
@@ -544,8 +619,8 @@ export default function LoginPortal({
               </div>
             )}
 
-            {/* Captcha Box */}
-            <div className="field-group">
+            {/* Captcha is shown and validated only in production. */}
+            {CAPTCHA_ENABLED && <div className="field-group">
               <label className="field-label" htmlFor="login-captcha-input">
                 Security Verification
               </label>
@@ -583,11 +658,11 @@ export default function LoginPortal({
                   />
                 </div>
               </div>
-            </div>
+            </div>}
 
             {/* Submit Action */}
-            <button type="submit" className="portal-submit-btn">
-              <span>Sign In as {selectedRole.subRole}</span>
+            <button type="submit" className="portal-submit-btn" disabled={isLoggingIn} aria-busy={isLoggingIn}>
+              <span>{isLoggingIn ? "Signing in..." : `Sign In as ${selectedRole.subRole}`}</span>
               <ArrowRight size={18} />
             </button>
 
@@ -624,10 +699,12 @@ export default function LoginPortal({
 
       {/* 1. OTP Verification Modal */}
       <OtpModal
+        key={firstLoginChallenge?.challengeToken || `demo-${otpModalOpen}`}
         isOpen={otpModalOpen}
         onClose={() => setOtpModalOpen(false)}
         _identifier={pendingUser?.username}
-        recipientEmail={pendingUser?.email}
+        recipientEmail={firstLoginChallenge?.maskedEmail || pendingUser?.email}
+        onVerifyOtp={firstLoginChallenge && !isForgotRecovery ? handleVerifyEmailOtp : undefined}
         expectedOtp={currentOtp}
         onVerifySuccess={handleOtpVerified}
         onResendOtp={handleResendOtp}
@@ -640,12 +717,16 @@ export default function LoginPortal({
 
       {/* 2. Mandatory / Reset Change Password Modal */}
       <ChangePasswordModal
+        key={`${pendingUser?.username}-${firstLoginChallenge?.challengeToken || "legacy"}`}
+        submitLabel={pendingUser?.role === "hod" || isHod ? "Update Password & Complete Profile" : undefined}
         isOpen={changePassModalOpen}
         identifier={pendingUser?.username}
         _role={pendingUser?.role}
         onPasswordChangeSuccess={handlePasswordUpdated}
         isMandatoryFirstTime={!isForgotRecovery}
       />
+
+      {hodSetup && <HodProfileSetupModal setup={hodSetup} onComplete={finishHodSetup} onCancel={() => finishHodSetup("Your password is changed. Log in with your new password to finish your HOD profile.")} />}
 
       {/* 3. Forgot Password Modal */}
       <ForgotPasswordModal

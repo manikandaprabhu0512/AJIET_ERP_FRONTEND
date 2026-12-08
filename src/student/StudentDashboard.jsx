@@ -6,11 +6,12 @@ import Header from "../common/Header";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import Toast from "../common/Toast";
+import StudentNotificationsTab from "./StudentNotificationsTab";
+import { notificationIsRead } from "../utils/messagePresentation";
 import {
   calculateIaResults,
   calculateSemesterGpa,
   calculateCumulativeCgpa,
-  formatIaResult,
 } from "../utils/iaResults";
 import {
   getProfileApi,
@@ -122,11 +123,15 @@ function StudentProfileDocument({
 }) {
   const isPostgraduate = studentData.programType === "PG";
   const branchName = studentData.branch || "";
-  const degree = studentData.programType === "UG"
-    ? "B.E."
-    : branchName.match(/\((MBA|MCA)\)/i)?.[1] || "";
-  const departmentName = branchName.replace(/^B\.E\.\s+in\s+/i, "")
-    .replace(/^Master of\s+/i, "").replace(/\s*\((MBA|MCA)\)$/i, "").trim();
+  const degree =
+    studentData.programType === "UG"
+      ? "B.E."
+      : branchName.match(/\((MBA|MCA)\)/i)?.[1] || "";
+  const departmentName = branchName
+    .replace(/^B\.E\.\s+in\s+/i, "")
+    .replace(/^Master of\s+/i, "")
+    .replace(/\s*\((MBA|MCA)\)$/i, "")
+    .trim();
   const isDiplomaLateralEntry =
     studentData.programType === "UG" &&
     studentData.admissionQuota === "Diploma - Lateral Entry";
@@ -144,8 +149,13 @@ function StudentProfileDocument({
       <header className="student-record-header">
         <div>
           <h2>{studentData.fullName || "Student Profile"}</h2>
-          <p className="student-record-number">{studentData.usn || "USN not provided"}</p>
-          <p>{degree ? `${degree} ` : ""}{departmentName || "Department not provided"}</p>
+          <p className="student-record-number">
+            {studentData.usn || "USN not provided"}
+          </p>
+          <p>
+            {degree ? `${degree} ` : ""}
+            {departmentName || "Department not provided"}
+          </p>
         </div>
       </header>
 
@@ -309,35 +319,49 @@ function StudentProfileDocument({
 
         <StudentProfileSection title="Parent & Guardian Information">
           <StudentProfileField
-            label={studentData.parentContactType === "Guardian" ? "Guardian's Name" : "Father's Name"}
+            label={
+              studentData.parentContactType === "Guardian"
+                ? "Guardian's Name"
+                : "Father's Name"
+            }
             value={studentData.fatherName}
           />
           <StudentProfileField
-            label={studentData.parentContactType === "Guardian" ? "Guardian's Occupation" : "Father's Occupation"}
+            label={
+              studentData.parentContactType === "Guardian"
+                ? "Guardian's Occupation"
+                : "Father's Occupation"
+            }
             value={studentData.fatherOccupation}
           />
           <StudentProfileField
-            label={studentData.parentContactType === "Guardian" ? "Guardian's Contact Number" : "Father's Contact Number"}
+            label={
+              studentData.parentContactType === "Guardian"
+                ? "Guardian's Contact Number"
+                : "Father's Contact Number"
+            }
             value={`${studentData.fatherMobileCountryCode} ${studentData.fatherMobile}`.trim()}
           />
-          {studentData.parentContactType !== "Guardian" && <>
-          <StudentProfileField
-            label="Mother's Name"
-            value={studentData.motherName}
-          />
-          <StudentProfileField
-            label="Mother's Occupation"
-            value={studentData.motherOccupation}
-          />
-          <StudentProfileField
-            label="Mother's Contact Number"
-            value={
-              studentData.motherMobile
-                ? `${studentData.motherMobileCountryCode} ${studentData.motherMobile}`
-                : ""
-            }
-          />
-          </>}
+          {studentData.parentContactType !== "Guardian" && (
+            <>
+              <StudentProfileField
+                label="Mother's Name"
+                value={studentData.motherName}
+              />
+              <StudentProfileField
+                label="Mother's Occupation"
+                value={studentData.motherOccupation}
+              />
+              <StudentProfileField
+                label="Mother's Contact Number"
+                value={
+                  studentData.motherMobile
+                    ? `${studentData.motherMobileCountryCode} ${studentData.motherMobile}`
+                    : ""
+                }
+              />
+            </>
+          )}
         </StudentProfileSection>
       </div>
     </article>
@@ -420,6 +444,8 @@ export default function StudentDashboard({
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [studentNotifications, setStudentNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
+  const [notificationsReloadKey, setNotificationsReloadKey] = useState(0);
 
   useEffect(() => {
     if (!isProfilePreviewOpen) return undefined;
@@ -708,23 +734,61 @@ export default function StudentDashboard({
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
 
+    if (!authToken) return;
+    const controller = new AbortController();
+    let isCurrent = true;
     const loadNotifications = () => {
       setNotificationsLoading(true);
-      getStudentMessagesApi(usn)
-        .then(setStudentNotifications)
-        .catch(() => setStudentNotifications([]))
-        .finally(() => setNotificationsLoading(false));
+      setNotificationsError("");
+      getStudentMessagesApi(authToken, controller.signal)
+        .then((messages) => {
+          if (isCurrent)
+            setStudentNotifications((previous) => {
+              const readIds = new Set(
+                previous
+                  .filter(notificationIsRead)
+                  .map((message) => message.id),
+              );
+              return messages.map((message) =>
+                readIds.has(message.id)
+                  ? { ...message, is_read: true }
+                  : message,
+              );
+            });
+        })
+        .catch((error) => {
+          if (isCurrent && error.name !== "AbortError")
+            setNotificationsError(
+              error.message ||
+                "Please try again to retrieve your faculty notifications.",
+            );
+        })
+        .finally(() => {
+          if (isCurrent) setNotificationsLoading(false);
+        });
     };
 
     loadNotifications();
     const interval = window.setInterval(loadNotifications, 30000);
-    return () => window.clearInterval(interval);
-  }, [studentData.usn, currentUser?.username]);
+    window.addEventListener("focus", loadNotifications);
+    return () => {
+      isCurrent = false;
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", loadNotifications);
+    };
+  }, [
+    studentData.usn,
+    currentUser?.username,
+    authToken,
+    notificationsReloadKey,
+    activeTab,
+  ]);
 
   const handleMarkNotificationRead = async (messageId) => {
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
-    await markStudentMessageReadApi(usn, messageId).catch(() => {});
+    await markStudentMessageReadApi(messageId, authToken);
     setStudentNotifications((previous) =>
       previous.map((message) =>
         message.id === messageId ? { ...message, is_read: true } : message,
@@ -1277,7 +1341,9 @@ export default function StudentDashboard({
                     facultyAssessments.length > 0
                       ? facultyAssessments
                       : records;
-                  const sgpaStats = calculateSemesterGpa(activeSemesterSubjects);
+                  const sgpaStats = calculateSemesterGpa(
+                    activeSemesterSubjects,
+                  );
                   const semesterGroupsForCgpa =
                     availableSems.length > 0
                       ? availableSems.map((sem) => {
@@ -1644,9 +1710,12 @@ export default function StudentDashboard({
                                           Total Credits:{" "}
                                           {sgpaStats.eligibleCount > 0
                                             ? Number(
-                                                sgpaStats.totalCredits.toFixed(2),
+                                                sgpaStats.totalCredits.toFixed(
+                                                  2,
+                                                ),
                                               )
-                                            : (registeredSemesterCredits ?? "—")}
+                                            : (registeredSemesterCredits ??
+                                              "—")}
                                         </span>
                                         <span className="tfoot-pill">
                                           Total (Credits × Grade Pt):{" "}
@@ -1916,68 +1985,13 @@ export default function StudentDashboard({
           )}
 
           {activeTab === "notifications" && (
-            <div className="tab-pane-container student-notifications-pane">
-              <div className="pane-header-banner">
-                <div>
-                  <h2>Notifications</h2>
-                  <p>Messages sent by faculty members</p>
-                </div>
-                <span className="notification-count">
-                  {
-                    studentNotifications.filter((message) => !message.is_read)
-                      .length
-                  }{" "}
-                  unread
-                </span>
-              </div>
-
-              {notificationsLoading ? (
-                <div className="student-notifications-empty">
-                  <Loader2 size={20} className="animate-spin" />
-                  Loading notifications...
-                </div>
-              ) : studentNotifications.length === 0 ? (
-                <div className="student-notifications-empty">
-                  <Bell size={22} />
-                  No faculty messages received.
-                </div>
-              ) : (
-                <div className="student-notifications-list">
-                  {studentNotifications.map((message) => (
-                    <article
-                      className={`student-notification-card ${message.is_read ? "" : "unread"}`}
-                      key={message.id}
-                    >
-                      <div className="student-notification-icon">
-                        <Bell size={17} />
-                      </div>
-                      <div className="student-notification-content">
-                        <div className="student-notification-meta">
-                          <strong>{message.faculty_name || "Faculty"}</strong>
-                          <time>
-                            {message.sent_at
-                              ? new Date(message.sent_at).toLocaleString()
-                              : ""}
-                          </time>
-                        </div>
-                        {message.subject && <h3>{message.subject}</h3>}
-                        <p>{message.body}</p>
-                        {!message.is_read && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleMarkNotificationRead(message.id)
-                            }
-                          >
-                            Mark as read
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
+            <StudentNotificationsTab
+              messages={studentNotifications}
+              loading={notificationsLoading}
+              error={notificationsError}
+              onRetry={() => setNotificationsReloadKey((value) => value + 1)}
+              onMarkRead={handleMarkNotificationRead}
+            />
           )}
 
           {/* =========================================================
@@ -2110,7 +2124,8 @@ export default function StudentDashboard({
                             5. Workshop / Training (Bootcamps, FDP)
                           </option>
                           <option value="Technical Activities">
-                            6. Technical Activities (Projects, Exhibitions, Technical Competitions)
+                            6. Technical Activities (Projects, Exhibitions,
+                            Technical Competitions)
                           </option>
                           <option value="Hackathons">
                             7. Hackathons (Coding, Innovation, Problem Solving)
