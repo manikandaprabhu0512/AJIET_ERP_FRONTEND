@@ -6,6 +6,8 @@ import Header from "../common/Header";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import Toast from "../common/Toast";
+import StudentNotificationsTab from "./StudentNotificationsTab";
+import { notificationIsRead } from "../utils/messagePresentation";
 import { calculateIaResults, formatIaResult } from "../utils/iaResults";
 import {
   getProfileApi,
@@ -414,6 +416,8 @@ export default function StudentDashboard({
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [studentNotifications, setStudentNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
+  const [notificationsReloadKey, setNotificationsReloadKey] = useState(0);
 
   useEffect(() => {
     if (!isProfilePreviewOpen) return undefined;
@@ -637,23 +641,33 @@ export default function StudentDashboard({
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
 
+    if (!authToken) return;
+    const controller = new AbortController();
+    let isCurrent = true;
     const loadNotifications = () => {
       setNotificationsLoading(true);
-      getStudentMessagesApi(usn)
-        .then(setStudentNotifications)
-        .catch(() => setStudentNotifications([]))
-        .finally(() => setNotificationsLoading(false));
+      setNotificationsError("");
+      getStudentMessagesApi(authToken, controller.signal)
+        .then(messages => {
+          if (isCurrent) setStudentNotifications(previous => {
+            const readIds = new Set(previous.filter(notificationIsRead).map(message => message.id));
+            return messages.map(message => readIds.has(message.id) ? { ...message, is_read: true } : message);
+          });
+        })
+        .catch(error => { if (isCurrent && error.name !== "AbortError") setNotificationsError(error.message || "Please try again to retrieve your faculty notifications."); })
+        .finally(() => { if (isCurrent) setNotificationsLoading(false); });
     };
 
     loadNotifications();
     const interval = window.setInterval(loadNotifications, 30000);
-    return () => window.clearInterval(interval);
-  }, [studentData.usn, currentUser?.username]);
+    window.addEventListener("focus", loadNotifications);
+    return () => { isCurrent = false; controller.abort(); window.clearInterval(interval); window.removeEventListener("focus", loadNotifications); };
+  }, [studentData.usn, currentUser?.username, authToken, notificationsReloadKey, activeTab]);
 
   const handleMarkNotificationRead = async (messageId) => {
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
-    await markStudentMessageReadApi(usn, messageId).catch(() => {});
+    await markStudentMessageReadApi(messageId, authToken);
     setStudentNotifications((previous) =>
       previous.map((message) =>
         message.id === messageId ? { ...message, is_read: true } : message,
@@ -1754,68 +1768,7 @@ export default function StudentDashboard({
           )}
 
           {activeTab === "notifications" && (
-            <div className="tab-pane-container student-notifications-pane">
-              <div className="pane-header-banner">
-                <div>
-                  <h2>Notifications</h2>
-                  <p>Messages sent by faculty members</p>
-                </div>
-                <span className="notification-count">
-                  {
-                    studentNotifications.filter((message) => !message.is_read)
-                      .length
-                  }{" "}
-                  unread
-                </span>
-              </div>
-
-              {notificationsLoading ? (
-                <div className="student-notifications-empty">
-                  <Loader2 size={20} className="animate-spin" />
-                  Loading notifications...
-                </div>
-              ) : studentNotifications.length === 0 ? (
-                <div className="student-notifications-empty">
-                  <Bell size={22} />
-                  No faculty messages received.
-                </div>
-              ) : (
-                <div className="student-notifications-list">
-                  {studentNotifications.map((message) => (
-                    <article
-                      className={`student-notification-card ${message.is_read ? "" : "unread"}`}
-                      key={message.id}
-                    >
-                      <div className="student-notification-icon">
-                        <Bell size={17} />
-                      </div>
-                      <div className="student-notification-content">
-                        <div className="student-notification-meta">
-                          <strong>{message.faculty_name || "Faculty"}</strong>
-                          <time>
-                            {message.sent_at
-                              ? new Date(message.sent_at).toLocaleString()
-                              : ""}
-                          </time>
-                        </div>
-                        {message.subject && <h3>{message.subject}</h3>}
-                        <p>{message.body}</p>
-                        {!message.is_read && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleMarkNotificationRead(message.id)
-                            }
-                          >
-                            Mark as read
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
+            <StudentNotificationsTab messages={studentNotifications} loading={notificationsLoading} error={notificationsError} onRetry={() => setNotificationsReloadKey(value => value + 1)} onMarkRead={handleMarkNotificationRead} />
           )}
 
           {/* =========================================================

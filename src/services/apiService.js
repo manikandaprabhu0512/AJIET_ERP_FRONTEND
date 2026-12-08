@@ -311,10 +311,10 @@ export async function getSubjectAllotmentsApi(
   return data.allotments || [];
 }
 
-export async function createSubjectAllotmentApi(payload) {
+export async function createSubjectAllotmentApi(payload, token) {
   const res = await fetch(`${API_BASE_URL}/academic/subject-allotments`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
   });
   const data = await res.json();
@@ -452,47 +452,32 @@ export async function addStudentActivityApi(usn, payload, token = "") {
   return data;
 }
 
-export async function sendFacultyMessageApi(payload) {
-  const res = await fetch(`${API_BASE_URL}/academic/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+async function messageRequest(path, token, { method = "GET", body, signal } = {}) {
+  const res = await fetch(`${API_BASE_URL}/academic/messages${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store", signal,
   });
   const data = await res.json();
-  if (!res.ok)
-    throw new Error(data.message || "Failed to send faculty message.");
+  if (!res.ok) throw new Error(data.message || "Unable to complete the messaging request.");
   return data;
 }
-
-export async function getFacultyMessagesApi(facultyId) {
-  const res = await fetch(
-    `${API_BASE_URL}/academic/messages/faculty/${encodeURIComponent(facultyId)}`,
-  );
-  const data = await res.json();
-  if (!res.ok)
-    throw new Error(data.message || "Failed to fetch sent messages.");
-  return data.messages || [];
+export async function getMessageClassesApi(token, signal) {
+  return (await messageRequest("/classes", token, { signal })).classes || [];
 }
-
-export async function getStudentMessagesApi(usn) {
-  const res = await fetch(
-    `${API_BASE_URL}/academic/messages/student/${encodeURIComponent(usn)}`,
-  );
-  const data = await res.json();
-  if (!res.ok)
-    throw new Error(data.message || "Failed to fetch notifications.");
-  return data.messages || [];
+export async function getMessageClassRosterApi(allocationId, token, signal) {
+  return (await messageRequest(`/classes/${encodeURIComponent(allocationId)}/students`, token, { signal })).students || [];
 }
-
-export async function markStudentMessageReadApi(usn, messageId) {
-  const res = await fetch(
-    `${API_BASE_URL}/academic/messages/${messageId}/read/${encodeURIComponent(usn)}`,
-    { method: "POST" },
-  );
-  const data = await res.json();
-  if (!res.ok)
-    throw new Error(data.message || "Failed to update notification.");
-  return data;
+export function sendFacultyMessageApi(payload, token) {
+  return messageRequest("", token, { method: "POST", body: payload });
+}
+export async function getFacultyMessagesApi(token, signal) {
+  return (await messageRequest("/sent", token, { signal })).messages || [];
+}
+export async function getStudentMessagesApi(token, signal) {
+  return (await messageRequest("/inbox", token, { signal })).messages || [];
+}
+export function markStudentMessageReadApi(messageId, token) {
+  return messageRequest(`/${encodeURIComponent(messageId)}/read`, token, { method: "POST" });
 }
 
 /* ====================================================
@@ -735,5 +720,29 @@ export async function deleteFacultyUniversityResponsibilityApi(id, token = "") {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to delete University Responsibility record");
+  return data;
+}
+
+async function firstLoginRequest(action, body) {
+  const response = await fetch(`${API_BASE_URL}/auth/first-login/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), cache: "no-store",
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to complete email verification.");
+  return data;
+}
+export const resendFirstLoginOtpApi = challengeToken => firstLoginRequest("resend", { challengeToken });
+export const verifyFirstLoginOtpApi = (challengeToken, otp) => firstLoginRequest("verify", { challengeToken, otp });
+export const completeFirstLoginApi = (challengeToken, passwordToken, newPassword) => firstLoginRequest("complete", { challengeToken, passwordToken, newPassword });
+
+export async function completeHodProfileApi(profileToken, fields, photo, signature) {
+  const body = new FormData();
+  body.append("profile", JSON.stringify({ ...fields, profileToken }));
+  if (photo) body.append("profilePhoto", photo);
+  if (signature) body.append("signature", signature);
+  const response = await fetch(`${API_BASE_URL}/auth/hod/complete-profile`, { method: "POST", body, cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to complete your HOD profile.");
   return data;
 }

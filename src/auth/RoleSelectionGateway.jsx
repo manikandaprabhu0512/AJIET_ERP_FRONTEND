@@ -38,7 +38,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
       subRole: "Department",
       title: "Department Login",
       identifierType: "Staff ID",
-      exampleId: "HODCS12345",
+      exampleId: "HODCSE",
     });
   };
 
@@ -119,7 +119,7 @@ export default function RoleSelectionGateway({ onSelectRole }) {
               <Landmark size={26} />
             </div>
             <div className="btn-text-content">
-              <span className="btn-primary-title">Institutional</span>
+              <span className="btn-primary-title">Institution</span>
               <span className="btn-action-line">Portal</span>
             </div>
           </button>

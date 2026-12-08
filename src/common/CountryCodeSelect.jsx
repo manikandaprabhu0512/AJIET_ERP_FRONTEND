@@ -24,6 +24,7 @@ export default function CountryCodeSelect({
   onChange,
   onBlur,
   label = "Country calling code",
+  disabled = false,
 }) {
   const [selectedCode, setSelectedCode] = useState("IN");
   const [open, setOpen] = useState(false);
@@ -118,6 +119,7 @@ export default function CountryCodeSelect({
     <div className="country-calling-code">
       <button
         type="button"
+        disabled={disabled}
         ref={triggerRef}
         className="country-calling-code-trigger"
         aria-label={`${label}: ${selected?.name || ""} ${value}`}
