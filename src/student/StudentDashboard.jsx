@@ -835,6 +835,38 @@ export default function StudentDashboard({
         }
         profilePhotoUrl={studentData.profilePhotoUrl}
         displaySubtitle={studentData.usn}
+        onHomeClick={() => selectStudentTab("profile")}
+        onNotificationsClick={() => selectStudentTab("notifications")}
+        notificationCount={
+          studentNotifications.filter((message) => !message.is_read).length
+        }
+        searchPlaceholder="Search student portal..."
+        searchItems={[
+          {
+            id: "profile",
+            label: "My Profile",
+            category: "Profile",
+            onSelect: () => selectStudentTab("profile"),
+          },
+          {
+            id: "academics",
+            label: "Academics",
+            category: "Courses & Marks",
+            onSelect: () => selectStudentTab("academics"),
+          },
+          {
+            id: "extracurricular",
+            label: "Achievements",
+            category: "Co-Curricular",
+            onSelect: () => selectStudentTab("extracurricular"),
+          },
+          {
+            id: "notifications",
+            label: "Notifications",
+            category: "Inbox",
+            onSelect: () => selectStudentTab("notifications"),
+          },
+        ]}
       />
 
       {/* 2. Main Workspace with Sidebar & Content */}

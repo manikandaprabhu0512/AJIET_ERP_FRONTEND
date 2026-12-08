@@ -1,4 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
+import AcademicYearPicker from "../components/AcademicYearPicker";
+import AchievementFilterReportBar from "../components/AchievementFilterReportBar";
+import {
+  getDefaultAcademicYear,
+  matchesAcademicYearFilter,
+} from "../utils/academicYearUtils";
+import {
+  achievementDateExtractors,
+  exportAchievementSectionReport,
+  matchesDateRange,
+} from "../utils/achievementReportUtils";
 import {
   getFacultyAchievementsApi,
   addFacultyPublicationApi,
@@ -15,6 +26,8 @@ import {
   deleteFacultyWorkshopApi,
   addFacultyFdpApi,
   deleteFacultyFdpApi,
+  addFacultyUniversityResponsibilityApi,
+  deleteFacultyUniversityResponsibilityApi,
 } from "../../../services/apiService";
 import {
   Award,
@@ -35,6 +48,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+
+const DEFAULT_ACADEMIC_YEAR = getDefaultAcademicYear();
 
 const calculateInclusiveDays = (fromDate, toDate) => {
   if (!fromDate || !toDate) return "";
@@ -79,16 +94,49 @@ export default function FacultyAchievementsTab({
   const [awardsList, setAwardsList] = useState([]);
   const [workshopsList, setWorkshopsList] = useState([]);
   const [fdpList, setFdpList] = useState([]);
+  const [universityResponsibilitiesList, setUniversityResponsibilitiesList] = useState([]);
   const [achievementsLoading, setAchievementsLoading] = useState(true);
 
   // Consolidated View Academic Year Filter
   const [viewFilterYear, setViewFilterYear] = useState("All");
 
+  // Date-range state (From Date / To Date) for each Achievements subtab
+  const [sectionDateRanges, setSectionDateRanges] = useState({
+    publication: { fromDate: "", toDate: "" },
+    patent: { fromDate: "", toDate: "" },
+    funding: { fromDate: "", toDate: "" },
+    research: { fromDate: "", toDate: "" },
+    awards: { fromDate: "", toDate: "" },
+    workshops: { fromDate: "", toDate: "" },
+    fdp: { fromDate: "", toDate: "" },
+    universityResponsibility: { fromDate: "", toDate: "" },
+  });
+
+  const updateSectionDate = (sectionKey, field, value) => {
+    setSectionDateRanges((prev) => ({
+      ...prev,
+      [sectionKey]: { ...prev[sectionKey], [field]: value },
+    }));
+  };
+
+  const resetSectionFilters = (sectionKey, setYearFilter) => {
+    setYearFilter("All");
+    setSectionDateRanges((prev) => ({
+      ...prev,
+      [sectionKey]: { fromDate: "", toDate: "" },
+    }));
+  };
+
+  const hasSectionFilters = (sectionKey, yearFilter) => {
+    const range = sectionDateRanges[sectionKey];
+    return yearFilter !== "All" || Boolean(range.fromDate || range.toDate);
+  };
+
   // 1. Publication Form & Handlers
   const [pubFilterYear, setPubFilterYear] = useState("All");
   const [showAddPubForm, setShowAddPubForm] = useState(false);
   const initialPubFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     author: "",
     coAuthor: "",
     titleOfPaper: "",
@@ -101,12 +149,21 @@ export default function FacultyAchievementsTab({
     qFactor: "Q1",
     citations: 0,
     year: 2026,
+    documentName: "",
   };
   const [pubFormData, setPubFormData] = useState(initialPubFormState);
 
   const handlePubFormChange = (e) => {
     const { name, value } = e.target;
     setPubFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handlePubDocumentUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPubFormData((prev) => ({ ...prev, documentName: file.name }));
+      showToast(`Selected document: ${file.name}`);
+    }
   };
 
   const handlePubFormSubmit = async (e) => {
@@ -127,6 +184,7 @@ export default function FacultyAchievementsTab({
     try {
       const payload = {
         ...pubFormData,
+        documentName: pubFormData.documentName || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyPublicationApi(payload, authToken);
@@ -158,7 +216,7 @@ export default function FacultyAchievementsTab({
   const [patentFilterYear, setPatentFilterYear] = useState("All");
   const [showAddPatentForm, setShowAddPatentForm] = useState(false);
   const initialPatentFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     applicantName: "",
     coApplicantName: "",
     title: "",
@@ -234,7 +292,7 @@ export default function FacultyAchievementsTab({
   const [showAddFundingForm, setShowAddFundingForm] = useState(false);
   const [fundingFilterYear, setFundingFilterYear] = useState("All");
   const initialFundingFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     submissionDate: "",
     projectTitle: "",
     pi: "",
@@ -318,18 +376,27 @@ export default function FacultyAchievementsTab({
   const [researchFilterYear, setResearchFilterYear] = useState("All");
   const [showAddResearchForm, setShowAddResearchForm] = useState(false);
   const initialResearchFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     candidateName: "",
     usn: "",
     researchTitle: "",
-    status: "Course File Completion",
+    status: "Course Work Completion",
     researchDate: "",
+    documentName: "",
   };
   const [researchFormData, setResearchFormData] = useState(initialResearchFormState);
 
   const handleResearchFormChange = (e) => {
     const { name, value } = e.target;
     setResearchFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleResearchDocumentUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setResearchFormData((prev) => ({ ...prev, documentName: file.name }));
+      showToast(`Selected document: ${file.name}`);
+    }
   };
 
   const handleResearchFormSubmit = async (e) => {
@@ -354,6 +421,7 @@ export default function FacultyAchievementsTab({
     try {
       const payload = {
         ...researchFormData,
+        documentName: researchFormData.documentName || "",
         category: "PhD Scholar",
         scholarName: researchFormData.candidateName,
         researchArea: researchFormData.researchTitle,
@@ -385,7 +453,7 @@ export default function FacultyAchievementsTab({
   const [awardFilterYear, setAwardFilterYear] = useState("All");
   const [showAddAwardForm, setShowAddAwardForm] = useState(false);
   const initialAwardFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     awardName: "",
     awardAgency: "",
     awardDate: "",
@@ -454,7 +522,7 @@ export default function FacultyAchievementsTab({
   const [workshopFilterYear, setWorkshopFilterYear] = useState("All");
   const [showAddWorkshopForm, setShowAddWorkshopForm] = useState(false);
   const initialWorkshopFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     workshopTitle: "",
     fromDate: "",
     toDate: "",
@@ -530,7 +598,7 @@ export default function FacultyAchievementsTab({
   const [fdpFilterYear, setFdpFilterYear] = useState("All");
   const [showAddFdpForm, setShowAddFdpForm] = useState(false);
   const initialFdpFormState = {
-    academicYear: "2026-27",
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     fdpTitle: "",
     fromDate: "",
     toDate: "",
@@ -602,6 +670,95 @@ export default function FacultyAchievementsTab({
     }
   };
 
+  // 8. University Responsibility Form & Handlers
+  const [univRespFilterYear, setUnivRespFilterYear] = useState("All");
+  const [showAddUnivRespForm, setShowAddUnivRespForm] = useState(false);
+  const initialUnivRespFormState = {
+    academicYear: DEFAULT_ACADEMIC_YEAR,
+    responsibility: "BOI",
+    customResponsibility: "",
+    fromDate: "",
+    toDate: "",
+    documentName: "",
+  };
+  const [univRespFormData, setUnivRespFormData] = useState(
+    initialUnivRespFormState,
+  );
+
+  const handleUnivRespFormChange = (e) => {
+    const { name, value } = e.target;
+    setUnivRespFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleUnivRespDocumentUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUnivRespFormData((prev) => ({ ...prev, documentName: file.name }));
+      showToast(`Selected document: ${file.name}`);
+    }
+  };
+
+  const handleUnivRespFormSubmit = async (e) => {
+    e.preventDefault();
+    const resolvedResponsibility =
+      univRespFormData.responsibility === "Other"
+        ? univRespFormData.customResponsibility.trim()
+        : univRespFormData.responsibility.trim();
+
+    if (!resolvedResponsibility) {
+      showToast("Please specify Responsibility");
+      return;
+    }
+    if (!univRespFormData.fromDate || !univRespFormData.toDate) {
+      showToast("Please select From Date and To Date");
+      return;
+    }
+    if (!calculateInclusiveDays(univRespFormData.fromDate, univRespFormData.toDate)) {
+      showToast("To Date must be on or after From Date");
+      return;
+    }
+
+    try {
+      const payload = {
+        academicYear: univRespFormData.academicYear,
+        responsibility: resolvedResponsibility,
+        fromDate: univRespFormData.fromDate,
+        toDate: univRespFormData.toDate,
+        documentName: univRespFormData.documentName || "",
+        facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
+      };
+      const created = await addFacultyUniversityResponsibilityApi(
+        payload,
+        authToken,
+      );
+      setUniversityResponsibilitiesList((prev) => [created, ...prev]);
+      showToast("University Responsibility saved to database!");
+      setUnivRespFormData(initialUnivRespFormState);
+      setShowAddUnivRespForm(false);
+    } catch (err) {
+      showToast(`Failed to save University Responsibility: ${err.message}`);
+    }
+  };
+
+  const handleDeleteUnivResp = async (urId) => {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this University Responsibility record from the database?",
+      )
+    ) {
+      return;
+    }
+    try {
+      await deleteFacultyUniversityResponsibilityApi(urId, authToken);
+      setUniversityResponsibilitiesList((prev) =>
+        prev.filter((item) => item.id !== urId),
+      );
+      showToast("University Responsibility removed from database.");
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`);
+    }
+  };
+
   // Dynamic fetch of all 7 achievements pill tabs from MySQL database
   useEffect(() => {
     if (profileLoading && !profileData.facultyId && !currentUser?.username) {
@@ -626,6 +783,9 @@ export default function FacultyAchievementsTab({
           setAwardsList(data.awards || []);
           setWorkshopsList(data.workshops || []);
           setFdpList(data.fdp || []);
+          setUniversityResponsibilitiesList(
+            data.universityResponsibilities || [],
+          );
         }
       } catch (err) {
         console.error("Failed to load achievements from database:", err);
@@ -648,128 +808,150 @@ export default function FacultyAchievementsTab({
     setFundingFormData((prev) => (prev.pi ? prev : { ...prev, pi: facultyDisplayName }));
   }, [facultyDisplayName]);
 
-  // Filtered Publications by Academic Year
-  const filteredPublications = publicationsList.filter((pub) => {
-    const matchesYear =
-      pubFilterYear === "All" || pub.academicYear === pubFilterYear;
-    return matchesYear;
-  });
+  // Filtered Publications by Academic Year & Date Range
+  const filteredPublications = publicationsList.filter(
+    (pub) =>
+      matchesAcademicYearFilter(pub.academicYear, pubFilterYear) &&
+      matchesDateRange(
+        pub,
+        achievementDateExtractors.publication,
+        sectionDateRanges.publication.fromDate,
+        sectionDateRanges.publication.toDate,
+      ),
+  );
 
-  // Filtered Patents by Academic Year
-  const filteredPatents = patentsList.filter((pat) => {
-    const matchesYear =
-      patentFilterYear === "All" || pat.academicYear === patentFilterYear;
-    return matchesYear;
-  });
+  // Filtered Patents by Academic Year & Date Range
+  const filteredPatents = patentsList.filter(
+    (pat) =>
+      matchesAcademicYearFilter(pat.academicYear, patentFilterYear) &&
+      matchesDateRange(
+        pat,
+        achievementDateExtractors.patent,
+        sectionDateRanges.patent.fromDate,
+        sectionDateRanges.patent.toDate,
+      ),
+  );
 
-  // Filtered Funding by Academic Year
-  const filteredFunding = fundingList.filter((fund) => {
-    const matchesYear =
-      fundingFilterYear === "All" || fund.academicYear === fundingFilterYear;
-    return matchesYear;
-  });
+  // Filtered Funding by Academic Year & Date Range
+  const filteredFunding = fundingList.filter(
+    (fund) =>
+      matchesAcademicYearFilter(fund.academicYear, fundingFilterYear) &&
+      matchesDateRange(
+        fund,
+        achievementDateExtractors.funding,
+        sectionDateRanges.funding.fromDate,
+        sectionDateRanges.funding.toDate,
+      ),
+  );
 
-  // Filtered Research by Academic Year
-  const filteredResearch = researchList.filter((resItem) => {
-    const matchesYear =
-      researchFilterYear === "All" || resItem.academicYear === researchFilterYear;
-    return matchesYear;
-  });
+  // Filtered Research by Academic Year & Date Range
+  const filteredResearch = researchList.filter(
+    (resItem) =>
+      matchesAcademicYearFilter(resItem.academicYear, researchFilterYear) &&
+      matchesDateRange(
+        resItem,
+        achievementDateExtractors.research,
+        sectionDateRanges.research.fromDate,
+        sectionDateRanges.research.toDate,
+      ),
+  );
 
-  // Filtered Awards by Academic Year
-  const filteredAwards = awardsList.filter((awd) => {
-    const matchesYear =
-      awardFilterYear === "All" || awd.academicYear === awardFilterYear;
-    return matchesYear;
-  });
+  // Filtered Awards by Academic Year & Date Range
+  const filteredAwards = awardsList.filter(
+    (awd) =>
+      matchesAcademicYearFilter(awd.academicYear, awardFilterYear) &&
+      matchesDateRange(
+        awd,
+        achievementDateExtractors.awards,
+        sectionDateRanges.awards.fromDate,
+        sectionDateRanges.awards.toDate,
+      ),
+  );
 
-  // Filtered Workshops by Academic Year
-  const filteredWorkshops = workshopsList.filter((ws) => {
-    const matchesYear =
-      workshopFilterYear === "All" || ws.academicYear === workshopFilterYear;
-    return matchesYear;
-  });
+  // Filtered Workshops by Academic Year & Date Range
+  const filteredWorkshops = workshopsList.filter(
+    (ws) =>
+      matchesAcademicYearFilter(ws.academicYear, workshopFilterYear) &&
+      matchesDateRange(
+        ws,
+        achievementDateExtractors.workshops,
+        sectionDateRanges.workshops.fromDate,
+        sectionDateRanges.workshops.toDate,
+      ),
+  );
 
-  // Filtered FDP by Academic Year
-  const filteredFdp = fdpList.filter((fdp) => {
-    const matchesYear =
-      fdpFilterYear === "All" || fdp.academicYear === fdpFilterYear;
-    return matchesYear;
-  });
+  // Filtered FDP by Academic Year & Date Range
+  const filteredFdp = fdpList.filter(
+    (fdp) =>
+      matchesAcademicYearFilter(fdp.academicYear, fdpFilterYear) &&
+      matchesDateRange(
+        fdp,
+        achievementDateExtractors.fdp,
+        sectionDateRanges.fdp.fromDate,
+        sectionDateRanges.fdp.toDate,
+      ),
+  );
 
-  // Available academic years for View page (dynamically merges DB records)
-  const availableAcademicYears = useMemo(() => {
-    const set = new Set([
-      "2026-27",
-      "2025-26",
-      "2024-25",
-      "2023-24",
-      "2022-23",
-    ]);
-    [
-      ...publicationsList,
-      ...patentsList,
-      ...fundingList,
-      ...researchList,
-      ...awardsList,
-      ...workshopsList,
-      ...fdpList,
-    ].forEach((item) => {
-      if (item && item.academicYear) set.add(item.academicYear);
-    });
-    return Array.from(set).sort().reverse();
-  }, [
-    publicationsList,
-    patentsList,
-    fundingList,
-    researchList,
-    awardsList,
-    workshopsList,
-    fdpList,
-  ]);
+  // Filtered University Responsibilities by Academic Year & Date Range
+  const filteredUniversityResponsibilities = universityResponsibilitiesList.filter(
+    (item) =>
+      matchesAcademicYearFilter(item.academicYear, univRespFilterYear) &&
+      matchesDateRange(
+        item,
+        achievementDateExtractors.universityResponsibility,
+        sectionDateRanges.universityResponsibility.fromDate,
+        sectionDateRanges.universityResponsibility.toDate,
+      ),
+  );
 
   // Filtered lists for the Consolidated View page
   const viewPublications = useMemo(() => {
-    return publicationsList.filter(
-      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+    return publicationsList.filter((p) =>
+      matchesAcademicYearFilter(p.academicYear, viewFilterYear),
     );
   }, [publicationsList, viewFilterYear]);
 
   const viewPatents = useMemo(() => {
-    return patentsList.filter(
-      (p) => viewFilterYear === "All" || p.academicYear === viewFilterYear
+    return patentsList.filter((p) =>
+      matchesAcademicYearFilter(p.academicYear, viewFilterYear),
     );
   }, [patentsList, viewFilterYear]);
 
   const viewFunding = useMemo(() => {
-    return fundingList.filter(
-      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+    return fundingList.filter((f) =>
+      matchesAcademicYearFilter(f.academicYear, viewFilterYear),
     );
   }, [fundingList, viewFilterYear]);
 
   const viewResearch = useMemo(() => {
-    return researchList.filter(
-      (r) => viewFilterYear === "All" || r.academicYear === viewFilterYear
+    return researchList.filter((r) =>
+      matchesAcademicYearFilter(r.academicYear, viewFilterYear),
     );
   }, [researchList, viewFilterYear]);
 
   const viewAwards = useMemo(() => {
-    return awardsList.filter(
-      (a) => viewFilterYear === "All" || a.academicYear === viewFilterYear
+    return awardsList.filter((a) =>
+      matchesAcademicYearFilter(a.academicYear, viewFilterYear),
     );
   }, [awardsList, viewFilterYear]);
 
   const viewWorkshops = useMemo(() => {
-    return workshopsList.filter(
-      (w) => viewFilterYear === "All" || w.academicYear === viewFilterYear
+    return workshopsList.filter((w) =>
+      matchesAcademicYearFilter(w.academicYear, viewFilterYear),
     );
   }, [workshopsList, viewFilterYear]);
 
   const viewFdp = useMemo(() => {
-    return fdpList.filter(
-      (f) => viewFilterYear === "All" || f.academicYear === viewFilterYear
+    return fdpList.filter((f) =>
+      matchesAcademicYearFilter(f.academicYear, viewFilterYear),
     );
   }, [fdpList, viewFilterYear]);
+
+  const viewUniversityResponsibilities = useMemo(() => {
+    return universityResponsibilitiesList.filter((item) =>
+      matchesAcademicYearFilter(item.academicYear, viewFilterYear),
+    );
+  }, [universityResponsibilitiesList, viewFilterYear]);
 
   return (
     <>
@@ -827,6 +1009,13 @@ export default function FacultyAchievementsTab({
                 </button>
                 <button
                   type="button"
+                  className={`achievements-pill-btn ${achievementsSubTab === "university-responsibility" ? "active" : ""}`}
+                  onClick={() => setAchievementsSubTab("university-responsibility")}
+                >
+                  <span>University Responsibility</span>
+                </button>
+                <button
+                  type="button"
                   className={`achievements-pill-btn achievements-view-btn ${achievementsSubTab === "view" ? "active" : ""}`}
                   onClick={() => setAchievementsSubTab("view")}
                   title="View Consolidated Achievements &amp; Google Scholar Profile"
@@ -866,29 +1055,54 @@ export default function FacultyAchievementsTab({
 
                     {/* Academic year filter (shown only when viewing table) */}
                     {!showAddPubForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="filterAcademicYear"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="filterAcademicYear"
-                            className="pub-filter-select"
-                            value={pubFilterYear}
-                            onChange={(e) => setPubFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27 (Current)</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="pubFilter"
+                        sectionLabel="Publications"
+                        yearFilter={pubFilterYear}
+                        onYearChange={setPubFilterYear}
+                        fromDate={sectionDateRanges.publication.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("publication", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.publication.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("publication", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("publication", setPubFilterYear)
+                        }
+                        recordCount={filteredPublications.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Publication",
+                            sheetName: "Publications",
+                            fileNamePrefix: "Publications_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: pubFilterYear,
+                            fromDate: sectionDateRanges.publication.fromDate,
+                            toDate: sectionDateRanges.publication.toDate,
+                            rows: filteredPublications,
+                            showToast,
+                            mapRow: (pub) => ({
+                              "Academic Year": pub.academicYear || "",
+                              Author: pub.author || "",
+                              "Co-Authors": pub.coAuthor || "",
+                              "Title of Paper": pub.titleOfPaper || "",
+                              "Journal / Conference":
+                                pub.journalConferenceName || "",
+                              Scope: pub.nationalOrInternational || "",
+                              "Publication Type": pub.publicationType || "",
+                              "ISSN / ISBN": pub.issnIsbn || "",
+                              "DOI Link": pub.doiLink || "",
+                              Indexing: pub.indexing || "",
+                              "Q Factor": pub.qFactor || "",
+                              "Publication Document": pub.documentName || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {/* Add Publication Form Card */}
@@ -923,25 +1137,21 @@ export default function FacultyAchievementsTab({
                           <div className="pub-form-grid">
                             {/* 1. Academic Year Dropdown */}
                             <div className="pub-form-field">
-                              <label className="pub-field-label">
+                              <label className="pub-field-label" htmlFor="pubAcademicYear">
                                 Academic Year{" "}
                                 <span className="req-star">*</span>
                               </label>
-                              <select
-                                name="academicYear"
+                              <AcademicYearPicker
+                                id="pubAcademicYear"
                                 value={pubFormData.academicYear}
-                                onChange={handlePubFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">
-                                  2026-27 (Current)
-                                </option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setPubFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             {/* 2. Author */}
@@ -1098,7 +1308,7 @@ export default function FacultyAchievementsTab({
                                   SCI (Science Citation Index)
                                 </option>
                                 <option value="UGC-CARE">
-                                  UGC-CARE / ABC List
+                                  ABC List
                                 </option>
                                 <option value="Web of Science">
                                   Web of Science (WoS)
@@ -1142,6 +1352,33 @@ export default function FacultyAchievementsTab({
                                 </option>
                               </select>
                             </div>
+
+                            {/* 12. Upload Publication Document */}
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="pubDocumentFile"
+                              >
+                                Publication Document
+                              </label>
+                              <label
+                                htmlFor="pubDocumentFile"
+                                className="pat-upload-box"
+                              >
+                                <Upload size={14} className="text-primary" />
+                                <span className="pat-upload-text">
+                                  {pubFormData.documentName ||
+                                    "Choose Publication Document"}
+                                </span>
+                                <input
+                                  id="pubDocumentFile"
+                                  type="file"
+                                  onChange={handlePubDocumentUpload}
+                                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                  style={{ display: "none" }}
+                                />
+                              </label>
+                            </div>
                           </div>
 
                           {/* Form Footer Action Buttons */}
@@ -1179,15 +1416,20 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <FileText size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            {pubFilterYear === "All"
+                            {!hasSectionFilters("publication", pubFilterYear)
                               ? 'No publications added yet. Click "Add Publication" above to add one.'
-                              : `No publications found for Academic Year ${pubFilterYear}.`}
+                              : "No publications found for the selected filters."}
                           </p>
-                          {pubFilterYear !== "All" && (
+                          {hasSectionFilters("publication", pubFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setPubFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "publication",
+                                  setPubFilterYear,
+                                )
+                              }
                             >
                               Clear Filter
                             </button>
@@ -1294,29 +1536,51 @@ export default function FacultyAchievementsTab({
 
                     {/* Academic year filter (shown only when viewing table) */}
                     {!showAddPatentForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="filterPatentYear"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="filterPatentYear"
-                            className="pub-filter-select"
-                            value={patentFilterYear}
-                            onChange={(e) => setPatentFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27 (Current)</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="patentFilter"
+                        sectionLabel="Patents"
+                        yearFilter={patentFilterYear}
+                        onYearChange={setPatentFilterYear}
+                        fromDate={sectionDateRanges.patent.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("patent", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.patent.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("patent", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("patent", setPatentFilterYear)
+                        }
+                        recordCount={filteredPatents.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Patent",
+                            sheetName: "Patents",
+                            fileNamePrefix: "Patents_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: patentFilterYear,
+                            fromDate: sectionDateRanges.patent.fromDate,
+                            toDate: sectionDateRanges.patent.toDate,
+                            rows: filteredPatents,
+                            showToast,
+                            mapRow: (pat) => ({
+                              "Academic Year": pat.academicYear || "",
+                              "Applicant Name": pat.applicantName || "",
+                              "Co-Applicant Name": pat.coApplicantName || "",
+                              "Patent Title": pat.title || "",
+                              "Application Number": pat.applicationNumber || "",
+                              "Filed Date": pat.filedDate || "",
+                              "Published Date": pat.publishedDate || "",
+                              Status: pat.status || "",
+                              "Patent Type": pat.patentType || "",
+                              Certificate: pat.certificateName || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {/* Add Patent Form Card */}
@@ -1352,25 +1616,21 @@ export default function FacultyAchievementsTab({
                           <div className="pub-form-grid">
                             {/* 1. Academic Year Dropdown */}
                             <div className="pub-form-field">
-                              <label className="pub-field-label">
+                              <label className="pub-field-label" htmlFor="patentAcademicYear">
                                 Academic Year{" "}
                                 <span className="req-star">*</span>
                               </label>
-                              <select
-                                name="academicYear"
+                              <AcademicYearPicker
+                                id="patentAcademicYear"
                                 value={patentFormData.academicYear}
-                                onChange={handlePatentFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">
-                                  2026-27 (Current)
-                                </option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setPatentFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             {/* 2. Applicant Name */}
@@ -1567,15 +1827,20 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <ShieldCheck size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            {patentFilterYear === "All"
+                            {!hasSectionFilters("patent", patentFilterYear)
                               ? 'No patents added yet. Click "Add Patent" above to add one.'
-                              : `No patents found for Academic Year ${patentFilterYear}.`}
+                              : "No patents found for the selected filters."}
                           </p>
-                          {patentFilterYear !== "All" && (
+                          {hasSectionFilters("patent", patentFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setPatentFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "patent",
+                                  setPatentFilterYear,
+                                )
+                              }
                             >
                               Clear Filter
                             </button>
@@ -1684,38 +1949,50 @@ export default function FacultyAchievementsTab({
                     </div>
 
                     {!showAddFundingForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="fundAcademicYearFilter"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="fundAcademicYearFilter"
-                            className="pub-filter-select"
-                            value={fundingFilterYear}
-                            onChange={(e) => setFundingFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                        {fundingFilterYear !== "All" && (
-                          <button
-                            type="button"
-                            className="pub-reset-filter-btn"
-                            onClick={() => setFundingFilterYear("All")}
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="fundingFilter"
+                        sectionLabel="Funding"
+                        yearFilter={fundingFilterYear}
+                        onYearChange={setFundingFilterYear}
+                        fromDate={sectionDateRanges.funding.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("funding", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.funding.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("funding", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("funding", setFundingFilterYear)
+                        }
+                        recordCount={filteredFunding.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Funding",
+                            sheetName: "Funding",
+                            fileNamePrefix: "Funding_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: fundingFilterYear,
+                            fromDate: sectionDateRanges.funding.fromDate,
+                            toDate: sectionDateRanges.funding.toDate,
+                            rows: filteredFunding,
+                            showToast,
+                            mapRow: (fund) => ({
+                              "Academic Year": fund.academicYear || "",
+                              "Submission Date": fund.submissionDate || "",
+                              "Project Title": fund.projectTitle || "",
+                              "Principal Investigator": fund.pi || "",
+                              "Co-PI": fund.coPi || "",
+                              "Funding Agency": fund.agency || "",
+                              "Fund Amount": fund.fundAmount || "",
+                              Status: fund.status || "",
+                              "Uploaded Document": fund.documentName || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {showAddFundingForm && (
@@ -1774,22 +2051,17 @@ export default function FacultyAchievementsTab({
                                 Academic Year{" "}
                                 <span className="req-star">*</span>
                               </label>
-                              <select
+                              <AcademicYearPicker
                                 id="fundAcademicYear"
-                                name="academicYear"
                                 value={fundingFormData.academicYear}
-                                onChange={handleFundingFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">
-                                  2026-27 (Current)
-                                </option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setFundingFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             <div className="pub-form-field">
@@ -1959,15 +2231,20 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <TrendingUp size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            {fundingFilterYear === "All"
+                            {!hasSectionFilters("funding", fundingFilterYear)
                               ? 'No funding records added yet. Click "Add Funding Details" above to add one.'
-                              : `No funding records found for Academic Year ${fundingFilterYear}.`}
+                              : "No funding records found for the selected filters."}
                           </p>
-                          {fundingFilterYear !== "All" && (
+                          {hasSectionFilters("funding", fundingFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setFundingFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "funding",
+                                  setFundingFilterYear,
+                                )
+                              }
                             >
                               Clear Filter
                             </button>
@@ -2082,38 +2359,54 @@ export default function FacultyAchievementsTab({
                     </div>
 
                     {!showAddResearchForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="resAcademicYearFilter"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="resAcademicYearFilter"
-                            className="pub-filter-select"
-                            value={researchFilterYear}
-                            onChange={(e) => setResearchFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                        {researchFilterYear !== "All" && (
-                          <button
-                            type="button"
-                            className="pub-reset-filter-btn"
-                            onClick={() => setResearchFilterYear("All")}
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="researchFilter"
+                        sectionLabel="Research"
+                        yearFilter={researchFilterYear}
+                        onYearChange={setResearchFilterYear}
+                        fromDate={sectionDateRanges.research.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("research", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.research.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("research", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("research", setResearchFilterYear)
+                        }
+                        recordCount={filteredResearch.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Research",
+                            sheetName: "Research Guidance",
+                            fileNamePrefix: "Research_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: researchFilterYear,
+                            fromDate: sectionDateRanges.research.fromDate,
+                            toDate: sectionDateRanges.research.toDate,
+                            rows: filteredResearch,
+                            showToast,
+                            mapRow: (resItem) => ({
+                              "Academic Year": resItem.academicYear || "",
+                              "Candidate Name":
+                                resItem.candidateName ||
+                                resItem.scholarName ||
+                                "",
+                              USN: resItem.usn || "",
+                              "Research Title":
+                                resItem.researchTitle ||
+                                resItem.researchArea ||
+                                "",
+                              "Completion Status": resItem.status || "",
+                              Date: resItem.researchDate || resItem.year || "",
+                              "Uploaded Document": resItem.documentName || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {showAddResearchForm && (
@@ -2140,20 +2433,17 @@ export default function FacultyAchievementsTab({
                               <label className="pub-field-label" htmlFor="resAcademicYear">
                                 Academic Year <span className="req-star">*</span>
                               </label>
-                              <select
+                              <AcademicYearPicker
                                 id="resAcademicYear"
-                                name="academicYear"
                                 value={researchFormData.academicYear}
-                                onChange={handleResearchFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">2026-27 (Current)</option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setResearchFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             <div className="pub-form-field">
@@ -2216,12 +2506,12 @@ export default function FacultyAchievementsTab({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="Course File Completion">Course File Completion</option>
-                                <option value="Progress 1 Completion">Progress 1 Completion</option>
-                                <option value="Progress 2 Completion">Progress 2 Completion</option>
+                                <option value="Course Work Completion">Course Work Completion</option>
+                                <option value="Progress Report">Progress Report</option>
                                 <option value="Colloquium">Colloquium</option>
-                                <option value="Pre Synopsis">Pre Synopsis</option>
+                                <option value="Pre-Synopsis">Pre-Synopsis</option>
                                 <option value="Thesis Submission">Thesis Submission</option>
+                                <option value="Awards">Awards</option>
                               </select>
                             </div>
 
@@ -2238,6 +2528,29 @@ export default function FacultyAchievementsTab({
                                 className="pub-form-input"
                                 required
                               />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="resDocumentFile">
+                                Upload Document
+                              </label>
+                              <label
+                                htmlFor="resDocumentFile"
+                                className="pat-upload-box"
+                              >
+                                <Upload size={14} className="text-primary" />
+                                <span className="pat-upload-text">
+                                  {researchFormData.documentName ||
+                                    "Choose Research Document"}
+                                </span>
+                                <input
+                                  id="resDocumentFile"
+                                  type="file"
+                                  onChange={handleResearchDocumentUpload}
+                                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                  style={{ display: "none" }}
+                                />
+                              </label>
                             </div>
                           </div>
 
@@ -2269,13 +2582,18 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <Sparkles size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No research records found for the selected Academic Year.
+                            No research records found for the selected filters.
                           </p>
-                          {researchFilterYear !== "All" && (
+                          {hasSectionFilters("research", researchFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setResearchFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "research",
+                                  setResearchFilterYear,
+                                )
+                              }
                             >
                               Clear Filter
                             </button>
@@ -2312,19 +2630,20 @@ export default function FacultyAchievementsTab({
                                     </span>
                                   </td>
                                   <td>{resItem.researchTitle || resItem.researchArea}</td>
-                                  <td>
-                                    <span
-                                      className={`status-badge ${
-                                        resItem.status.toLowerCase().includes("completion") ||
-                                        resItem.status.toLowerCase().includes("submission") ||
-                                        resItem.status.toLowerCase().includes("completed")
-                                          ? "completed"
-                                          : "upcoming"
-                                      }`}
-                                    >
-                                      {resItem.status}
-                                    </span>
-                                  </td>
+                                    <td>
+                                      <span
+                                        className={`status-badge ${
+                                          resItem.status.toLowerCase().includes("completion") ||
+                                          resItem.status.toLowerCase().includes("submission") ||
+                                          resItem.status.toLowerCase().includes("award") ||
+                                          resItem.status.toLowerCase().includes("completed")
+                                            ? "completed"
+                                            : "upcoming"
+                                        }`}
+                                      >
+                                        {resItem.status}
+                                      </span>
+                                    </td>
                                   <td>{resItem.researchDate || resItem.year || "-"}</td>
                                   <td>
                                     <div className="achievement-row-actions">
@@ -2389,38 +2708,48 @@ export default function FacultyAchievementsTab({
                     </div>
 
                     {!showAddAwardForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="awdAcademicYearFilter"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="awdAcademicYearFilter"
-                            className="pub-filter-select"
-                            value={awardFilterYear}
-                            onChange={(e) => setAwardFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                        {awardFilterYear !== "All" && (
-                          <button
-                            type="button"
-                            className="pub-reset-filter-btn"
-                            onClick={() => setAwardFilterYear("All")}
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="awardsFilter"
+                        sectionLabel="Awards"
+                        yearFilter={awardFilterYear}
+                        onYearChange={setAwardFilterYear}
+                        fromDate={sectionDateRanges.awards.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("awards", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.awards.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("awards", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("awards", setAwardFilterYear)
+                        }
+                        recordCount={filteredAwards.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Awards",
+                            sheetName: "Awards",
+                            fileNamePrefix: "Awards_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: awardFilterYear,
+                            fromDate: sectionDateRanges.awards.fromDate,
+                            toDate: sectionDateRanges.awards.toDate,
+                            rows: filteredAwards,
+                            showToast,
+                            mapRow: (awd) => ({
+                              "Academic Year": awd.academicYear || "",
+                              "Name of the Award":
+                                awd.awardName || awd.awardTitle || "",
+                              "Award Agency":
+                                awd.awardAgency || awd.conferringBody || "",
+                              Date: awd.awardDate || "",
+                              "Uploaded File": awd.certificateName || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {showAddAwardForm && (
@@ -2447,20 +2776,17 @@ export default function FacultyAchievementsTab({
                               <label className="pub-field-label" htmlFor="awdAcademicYear">
                                 Academic Year <span className="req-star">*</span>
                               </label>
-                              <select
+                              <AcademicYearPicker
                                 id="awdAcademicYear"
-                                name="academicYear"
                                 value={awardFormData.academicYear}
-                                onChange={handleAwardFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">2026-27 (Current)</option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setAwardFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             <div className="pub-form-field">
@@ -2563,13 +2889,15 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <Award size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No awards found for the selected Academic Year.
+                            No awards found for the selected filters.
                           </p>
-                          {awardFilterYear !== "All" && (
+                          {hasSectionFilters("awards", awardFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setAwardFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters("awards", setAwardFilterYear)
+                              }
                             >
                               Clear Filter
                             </button>
@@ -2670,38 +2998,54 @@ export default function FacultyAchievementsTab({
                     </div>
 
                     {!showAddWorkshopForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="wsAcademicYearFilter"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="wsAcademicYearFilter"
-                            className="pub-filter-select"
-                            value={workshopFilterYear}
-                            onChange={(e) => setWorkshopFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                        {workshopFilterYear !== "All" && (
-                          <button
-                            type="button"
-                            className="pub-reset-filter-btn"
-                            onClick={() => setWorkshopFilterYear("All")}
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="workshopsFilter"
+                        sectionLabel="Workshops"
+                        yearFilter={workshopFilterYear}
+                        onYearChange={setWorkshopFilterYear}
+                        fromDate={sectionDateRanges.workshops.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("workshops", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.workshops.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("workshops", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters(
+                            "workshops",
+                            setWorkshopFilterYear,
+                          )
+                        }
+                        recordCount={filteredWorkshops.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "Workshops",
+                            sheetName: "Workshops",
+                            fileNamePrefix: "Workshops_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: workshopFilterYear,
+                            fromDate: sectionDateRanges.workshops.fromDate,
+                            toDate: sectionDateRanges.workshops.toDate,
+                            rows: filteredWorkshops,
+                            showToast,
+                            mapRow: (ws) => ({
+                              "Academic Year": ws.academicYear || "",
+                              "Title of the Workshop": ws.workshopTitle || "",
+                              "From Date": ws.fromDate || "",
+                              "To Date": ws.toDate || "",
+                              "Total Days": formatTotalDaysDisplay(
+                                ws.totalDays,
+                                ws.durationDates,
+                              ),
+                              "Conducted By":
+                                ws.conductedBy || ws.organizingInstitute || "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {showAddWorkshopForm && (
@@ -2728,20 +3072,17 @@ export default function FacultyAchievementsTab({
                               <label className="pub-field-label" htmlFor="wsAcademicYear">
                                 Academic Year <span className="req-star">*</span>
                               </label>
-                              <select
+                              <AcademicYearPicker
                                 id="wsAcademicYear"
-                                name="academicYear"
                                 value={workshopFormData.academicYear}
-                                onChange={handleWorkshopFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">2026-27 (Current)</option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setWorkshopFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             <div className="pub-form-field">
@@ -2856,13 +3197,18 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <Users size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No workshops found for the selected Academic Year.
+                            No workshops found for the selected filters.
                           </p>
-                          {workshopFilterYear !== "All" && (
+                          {hasSectionFilters("workshops", workshopFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setWorkshopFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "workshops",
+                                  setWorkshopFilterYear,
+                                )
+                              }
                             >
                               Clear Filter
                             </button>
@@ -2960,38 +3306,53 @@ export default function FacultyAchievementsTab({
                     </div>
 
                     {!showAddFdpForm && (
-                      <div className="pub-filters-bar">
-                        <div className="pub-filter-group">
-                          <label
-                            className="pub-filter-label"
-                            htmlFor="fdpAcademicYearFilter"
-                          >
-                            Academic Year:
-                          </label>
-                          <select
-                            id="fdpAcademicYearFilter"
-                            className="pub-filter-select"
-                            value={fdpFilterYear}
-                            onChange={(e) => setFdpFilterYear(e.target.value)}
-                          >
-                            <option value="All">All Academic Years</option>
-                            <option value="2026-27">2026-27</option>
-                            <option value="2025-26">2025-26</option>
-                            <option value="2024-25">2024-25</option>
-                            <option value="2023-24">2023-24</option>
-                            <option value="2022-23">2022-23</option>
-                          </select>
-                        </div>
-                        {fdpFilterYear !== "All" && (
-                          <button
-                            type="button"
-                            className="pub-reset-filter-btn"
-                            onClick={() => setFdpFilterYear("All")}
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
+                      <AchievementFilterReportBar
+                        idPrefix="fdpFilter"
+                        sectionLabel="FDP"
+                        yearFilter={fdpFilterYear}
+                        onYearChange={setFdpFilterYear}
+                        fromDate={sectionDateRanges.fdp.fromDate}
+                        onFromDateChange={(val) =>
+                          updateSectionDate("fdp", "fromDate", val)
+                        }
+                        toDate={sectionDateRanges.fdp.toDate}
+                        onToDateChange={(val) =>
+                          updateSectionDate("fdp", "toDate", val)
+                        }
+                        onReset={() =>
+                          resetSectionFilters("fdp", setFdpFilterYear)
+                        }
+                        recordCount={filteredFdp.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "FDP",
+                            sheetName: "FDP",
+                            fileNamePrefix: "FDP_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: fdpFilterYear,
+                            fromDate: sectionDateRanges.fdp.fromDate,
+                            toDate: sectionDateRanges.fdp.toDate,
+                            rows: filteredFdp,
+                            showToast,
+                            mapRow: (fdp) => ({
+                              "Academic Year": fdp.academicYear || "",
+                              "Title of the FDP": fdp.fdpTitle || "",
+                              "From Date": fdp.fromDate || "",
+                              "To Date": fdp.toDate || "",
+                              "Total Days": formatTotalDaysDisplay(
+                                fdp.totalDays,
+                                fdp.durationDates,
+                              ),
+                              "Conducted By":
+                                fdp.conductedBy ||
+                                fdp.organizingInstitute ||
+                                "",
+                            }),
+                          })
+                        }
+                      />
                     )}
 
                     {showAddFdpForm && (
@@ -3018,20 +3379,17 @@ export default function FacultyAchievementsTab({
                               <label className="pub-field-label" htmlFor="fdpAcademicYear">
                                 Academic Year <span className="req-star">*</span>
                               </label>
-                              <select
+                              <AcademicYearPicker
                                 id="fdpAcademicYear"
-                                name="academicYear"
                                 value={fdpFormData.academicYear}
-                                onChange={handleFdpFormChange}
-                                className="pub-form-input pub-form-select"
-                                required
-                              >
-                                <option value="2026-27">2026-27 (Current)</option>
-                                <option value="2025-26">2025-26</option>
-                                <option value="2024-25">2024-25</option>
-                                <option value="2023-24">2023-24</option>
-                                <option value="2022-23">2022-23</option>
-                              </select>
+                                onChange={(year) =>
+                                  setFdpFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
                             </div>
 
                             <div className="pub-form-field">
@@ -3146,13 +3504,15 @@ export default function FacultyAchievementsTab({
                         <div className="empty-state-box">
                           <GraduationCap size={32} className="text-muted" />
                           <p className="empty-state-text">
-                            No FDP records found for the selected Academic Year.
+                            No FDP records found for the selected filters.
                           </p>
-                          {fdpFilterYear !== "All" && (
+                          {hasSectionFilters("fdp", fdpFilterYear) && (
                             <button
                               type="button"
                               className="btn-secondary-action"
-                              onClick={() => setFdpFilterYear("All")}
+                              onClick={() =>
+                                resetSectionFilters("fdp", setFdpFilterYear)
+                              }
                             >
                               Clear Filter
                             </button>
@@ -3226,7 +3586,386 @@ export default function FacultyAchievementsTab({
                 </div>
               )}
 
-              {/* ---------------- 8. SCHOLAR CONSOLIDATED ACHIEVEMENTS VIEW ---------------- */}
+              {/* ---------------- 8. UNIVERSITY RESPONSIBILITY ---------------- */}
+              {achievementsSubTab === "university-responsibility" && (
+                <div>
+                  <div className="erp-card-container">
+                    <div className="erp-card-toolbar">
+                      <div>
+                        <h2 className="toolbar-heading">
+                          University Responsibility
+                        </h2>
+                        <p className="toolbar-subheading">
+                          University committees, boards, and appointment records stored in database
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary-action"
+                        onClick={() => setShowAddUnivRespForm((prev) => !prev)}
+                      >
+                        {showAddUnivRespForm ? (
+                          <X size={15} />
+                        ) : (
+                          <Plus size={15} />
+                        )}
+                        <span>
+                          {showAddUnivRespForm
+                            ? "Close Form"
+                            : "Add Responsibility"}
+                        </span>
+                      </button>
+                    </div>
+
+                    {!showAddUnivRespForm && (
+                      <AchievementFilterReportBar
+                        idPrefix="univRespFilter"
+                        sectionLabel="University Responsibility"
+                        yearFilter={univRespFilterYear}
+                        onYearChange={setUnivRespFilterYear}
+                        fromDate={
+                          sectionDateRanges.universityResponsibility.fromDate
+                        }
+                        onFromDateChange={(val) =>
+                          updateSectionDate(
+                            "universityResponsibility",
+                            "fromDate",
+                            val,
+                          )
+                        }
+                        toDate={
+                          sectionDateRanges.universityResponsibility.toDate
+                        }
+                        onToDateChange={(val) =>
+                          updateSectionDate(
+                            "universityResponsibility",
+                            "toDate",
+                            val,
+                          )
+                        }
+                        onReset={() =>
+                          resetSectionFilters(
+                            "universityResponsibility",
+                            setUnivRespFilterYear,
+                          )
+                        }
+                        recordCount={filteredUniversityResponsibilities.length}
+                        onDownload={() =>
+                          exportAchievementSectionReport({
+                            sectionLabel: "University Responsibility",
+                            sheetName: "University Responsibility",
+                            fileNamePrefix: "University_Responsibility_Report",
+                            facultyId:
+                              profileData.facultyId || currentUser?.username,
+                            facultyProfile: profileData,
+                            yearFilter: univRespFilterYear,
+                            fromDate:
+                              sectionDateRanges.universityResponsibility
+                                .fromDate,
+                            toDate:
+                              sectionDateRanges.universityResponsibility.toDate,
+                            rows: filteredUniversityResponsibilities,
+                            showToast,
+                            mapRow: (item) => ({
+                              "Academic Year": item.academicYear || "",
+                              Responsibility: item.responsibility || "",
+                              "From Date": item.fromDate || "",
+                              "To Date": item.toDate || "",
+                              "Supporting Document": item.documentName || "",
+                            }),
+                          })
+                        }
+                      />
+                    )}
+
+                    {showAddUnivRespForm && (
+                      <div className="pub-form-card">
+                        <div className="pub-form-header">
+                          <div className="pub-form-title-group">
+                            <div>
+                              <h3 className="pub-form-title">
+                                Enter University Responsibility Details
+                              </h3>
+                              <p className="pub-form-desc">
+                                Select academic year, responsibility, tenure dates, and upload supporting appointment letter
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="pub-form-close-btn"
+                            onClick={() => setShowAddUnivRespForm(false)}
+                            aria-label="Close form"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+
+                        <form
+                          onSubmit={handleUnivRespFormSubmit}
+                          className="pub-form-body"
+                        >
+                          <div className="pub-form-grid">
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="univRespAcademicYear"
+                              >
+                                Academic Year{" "}
+                                <span className="req-star">*</span>
+                              </label>
+                              <AcademicYearPicker
+                                id="univRespAcademicYear"
+                                value={univRespFormData.academicYear}
+                                onChange={(year) =>
+                                  setUnivRespFormData((prev) => ({
+                                    ...prev,
+                                    academicYear: year,
+                                  }))
+                                }
+                                variant="form"
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="univRespSelect"
+                              >
+                                Responsibility{" "}
+                                <span className="req-star">*</span>
+                              </label>
+                              <select
+                                id="univRespSelect"
+                                name="responsibility"
+                                value={univRespFormData.responsibility}
+                                onChange={handleUnivRespFormChange}
+                                className="pub-form-input pub-form-select"
+                                required
+                              >
+                                <option value="BOI">BOI</option>
+                                <option value="BOS">BOS</option>
+                                <option value="Academic Senate">
+                                  Academic Senate
+                                </option>
+                                <option value="EC Number">EC Number</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </div>
+
+                            {univRespFormData.responsibility === "Other" && (
+                              <div className="pub-form-field">
+                                <label
+                                  className="pub-field-label"
+                                  htmlFor="univRespCustom"
+                                >
+                                  Specify Responsibility{" "}
+                                  <span className="req-star">*</span>
+                                </label>
+                                <input
+                                  id="univRespCustom"
+                                  type="text"
+                                  name="customResponsibility"
+                                  value={univRespFormData.customResponsibility}
+                                  onChange={handleUnivRespFormChange}
+                                  placeholder="Enter university responsibility"
+                                  className="pub-form-input"
+                                  required
+                                />
+                              </div>
+                            )}
+
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="univRespFromDate"
+                              >
+                                From Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="univRespFromDate"
+                                type="date"
+                                name="fromDate"
+                                value={univRespFormData.fromDate}
+                                onChange={handleUnivRespFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="univRespToDate"
+                              >
+                                To Date <span className="req-star">*</span>
+                              </label>
+                              <input
+                                id="univRespToDate"
+                                type="date"
+                                name="toDate"
+                                value={univRespFormData.toDate}
+                                min={univRespFormData.fromDate || undefined}
+                                onChange={handleUnivRespFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            <div className="pub-form-field">
+                              <label
+                                className="pub-field-label"
+                                htmlFor="univRespDocumentFile"
+                              >
+                                Supporting Document (Letter / Appointment Letter)
+                              </label>
+                              <label
+                                htmlFor="univRespDocumentFile"
+                                className="pat-upload-box"
+                              >
+                                <Upload size={14} className="text-primary" />
+                                <span className="pat-upload-text">
+                                  {univRespFormData.documentName ||
+                                    "Choose Letter / Appointment Letter"}
+                                </span>
+                                <input
+                                  id="univRespDocumentFile"
+                                  type="file"
+                                  onChange={handleUnivRespDocumentUpload}
+                                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                  style={{ display: "none" }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="pub-form-actions">
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
+                              <span>Save Responsibility</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() =>
+                                setUnivRespFormData(initialUnivRespFormState)
+                              }
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() => setShowAddUnivRespForm(false)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
+                    <div className="p-20">
+                      {filteredUniversityResponsibilities.length === 0 ? (
+                        <div className="empty-state-box">
+                          <ShieldCheck size={32} className="text-muted" />
+                          <p className="empty-state-text">
+                            No university responsibility records found for the selected filters.
+                          </p>
+                          {hasSectionFilters(
+                            "universityResponsibility",
+                            univRespFilterYear,
+                          ) && (
+                            <button
+                              type="button"
+                              className="btn-secondary-action"
+                              onClick={() =>
+                                resetSectionFilters(
+                                  "universityResponsibility",
+                                  setUnivRespFilterYear,
+                                )
+                              }
+                            >
+                              Clear Filter
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="erp-table-responsive achievements-table-wrap">
+                          <table className="erp-data-table achievements-data-table">
+                            <thead>
+                              <tr>
+                                <th style={{ width: "50px" }}>#</th>
+                                <th>Academic Year</th>
+                                <th>Responsibility</th>
+                                <th>From Date</th>
+                                <th>To Date</th>
+                                <th>Supporting Document</th>
+                                <th style={{ width: "140px" }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredUniversityResponsibilities.map(
+                                (item, idx) => (
+                                  <tr key={item.id}>
+                                    <td className="cell-idx">{idx + 1}</td>
+                                    <td>
+                                      <strong>{item.academicYear}</strong>
+                                    </td>
+                                    <td>
+                                      <strong>{item.responsibility}</strong>
+                                    </td>
+                                    <td>{item.fromDate || "-"}</td>
+                                    <td>{item.toDate || "-"}</td>
+                                    <td>{item.documentName || "-"}</td>
+                                    <td>
+                                      <div className="achievement-row-actions">
+                                        <button
+                                          type="button"
+                                          className="achievement-action-btn achievement-view-btn"
+                                          title="View responsibility details"
+                                          aria-label="View responsibility details"
+                                          onClick={() =>
+                                            setAchievementViewRecord({
+                                              type: "University Responsibility",
+                                              data: item,
+                                            })
+                                          }
+                                        >
+                                          View
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="achievement-action-btn"
+                                          title="Delete responsibility record from DB"
+                                          aria-label="Delete responsibility record"
+                                          style={{
+                                            color: "#ef4444",
+                                            borderColor: "#fca5a5",
+                                          }}
+                                          onClick={() =>
+                                            handleDeleteUnivResp(item.id)
+                                          }
+                                        >
+                                          <Trash2 size={13} />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ),
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ---------------- 9. SCHOLAR CONSOLIDATED ACHIEVEMENTS VIEW ---------------- */}
               {(achievementsSubTab === "view" || achievementsSubTab === "reports") && (
                 <div className="scholar-profile-page">
                   {/* Faculty Profile Header Card matching Profile Tab */}
@@ -3298,20 +4037,14 @@ export default function FacultyAchievementsTab({
                           <div className="scholar-head-filter-actions">
                             <div className="scholar-inline-year-filter">
                               <span className="scholar-filter-label">Academic Year:</span>
-                              <select
+                              <AcademicYearPicker
                                 id="scholar-year-select"
-                                className="scholar-year-select"
                                 value={viewFilterYear}
-                                onChange={(e) => setViewFilterYear(e.target.value)}
+                                onChange={setViewFilterYear}
+                                allowAll
+                                variant="inline"
                                 title="Filter by Academic Year"
-                              >
-                                <option value="All">All Academic Years</option>
-                                {availableAcademicYears.map((yr) => (
-                                  <option key={yr} value={yr}>
-                                    {yr}
-                                  </option>
-                                ))}
-                              </select>
+                              />
                             </div>
                             <span className="scholar-count-badge">
                               {viewPublications.length} {viewPublications.length === 1 ? "Article" : "Articles"}
@@ -3663,6 +4396,9 @@ export default function FacultyAchievementsTab({
                                 <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#64748b", display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                                   <span>Academic Year: <strong>{resItem.academicYear || "—"}</strong></span>
                                   <span>• Date: <strong>{resItem.researchDate || resItem.year || "—"}</strong></span>
+                                  {resItem.documentName && (
+                                    <span>• Document: <strong>{resItem.documentName}</strong></span>
+                                  )}
                                   <span className="status-badge completed" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
                                     {resItem.status}
                                   </span>
@@ -3871,6 +4607,100 @@ export default function FacultyAchievementsTab({
                         </div>
                       </div>
 
+                      {/* Section 7: University Responsibilities */}
+                      <div
+                        id="scholar-university-responsibility"
+                        className="scholar-section-card"
+                      >
+                        <div className="scholar-section-head">
+                          <div className="scholar-section-title-wrap">
+                            <ShieldCheck
+                              size={18}
+                              className="scholar-sec-icon"
+                            />
+                            <div>
+                              <h3 className="scholar-section-title">
+                                University Responsibility
+                              </h3>
+                              <span className="scholar-section-sub">
+                                University board memberships, academic governance, and committee appointments
+                              </span>
+                            </div>
+                          </div>
+                          <span className="scholar-count-badge">
+                            {viewUniversityResponsibilities.length} Records
+                          </span>
+                        </div>
+
+                        <div className="scholar-items-list">
+                          {viewUniversityResponsibilities.length === 0 ? (
+                            <div
+                              className="scholar-item-card"
+                              style={{ textAlign: "center", padding: "1.5rem" }}
+                            >
+                              <p
+                                className="text-muted"
+                                style={{ margin: "0 0 0.5rem" }}
+                              >
+                                {viewFilterYear === "All"
+                                  ? "No university responsibility records logged yet."
+                                  : `No university responsibility records found for Academic Year ${viewFilterYear}.`}
+                              </p>
+                              {viewFilterYear !== "All" && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary-action scholar-empty-reset-btn"
+                                  onClick={() => setViewFilterYear("All")}
+                                >
+                                  Show All Academic Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            viewUniversityResponsibilities.map((item) => (
+                              <div key={item.id} className="scholar-item-card">
+                                <div className="scholar-item-header">
+                                  <h4
+                                    style={{
+                                      cursor: "pointer",
+                                      color: "#1a0dab",
+                                    }}
+                                    title="Click to view full university responsibility details"
+                                    onClick={() =>
+                                      setAchievementViewRecord({
+                                        type: "University Responsibility",
+                                        data: item,
+                                      })
+                                    }
+                                  >
+                                    {item.responsibility}
+                                  </h4>
+                                  <span className="pub-year-badge">
+                                    {item.academicYear}
+                                  </span>
+                                </div>
+                                <div className="scholar-item-meta">
+                                  <span>
+                                    Duration:{" "}
+                                    <strong>
+                                      {item.fromDate && item.toDate
+                                        ? `${item.fromDate} to ${item.toDate}`
+                                        : item.fromDate || item.toDate || "—"}
+                                    </strong>
+                                  </span>
+                                  {item.documentName && (
+                                    <span>
+                                      • Supporting Document:{" "}
+                                      <strong>{item.documentName}</strong>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
                       {/* Accreditation Compliance Reports Strip */}
                       <div className="scholar-section-card scholar-reports-strip">
                         <div className="scholar-section-head">
@@ -3972,6 +4802,10 @@ export default function FacultyAchievementsTab({
                     ["Indexing", achievementViewRecord.data.indexing],
                     ["Q Factor", achievementViewRecord.data.qFactor],
                     ["Citations", achievementViewRecord.data.citations || 0],
+                    [
+                      "Publication Document",
+                      achievementViewRecord.data.documentName,
+                    ],
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
@@ -4102,6 +4936,10 @@ export default function FacultyAchievementsTab({
                       achievementViewRecord.data.researchDate ||
                         achievementViewRecord.data.year,
                     ],
+                    [
+                      "Uploaded Document",
+                      achievementViewRecord.data.documentName,
+                    ],
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
                       <span>{label}</span>
@@ -4193,6 +5031,28 @@ export default function FacultyAchievementsTab({
                     [
                       "Uploaded File",
                       achievementViewRecord.data.certificateName,
+                    ],
+                  ].map(([label, value]) => (
+                    <div className="achievement-detail-item" key={label}>
+                      <span>{label}</span>
+                      <strong>{value || "-"}</strong>
+                    </div>
+                  ))}
+                </>
+              )}
+              {achievementViewRecord.type === "University Responsibility" && (
+                <>
+                  {[
+                    ["Academic Year", achievementViewRecord.data.academicYear],
+                    [
+                      "Responsibility",
+                      achievementViewRecord.data.responsibility,
+                    ],
+                    ["From Date", achievementViewRecord.data.fromDate],
+                    ["To Date", achievementViewRecord.data.toDate],
+                    [
+                      "Supporting Document",
+                      achievementViewRecord.data.documentName,
                     ],
                   ].map(([label, value]) => (
                     <div className="achievement-detail-item" key={label}>
