@@ -64,8 +64,8 @@ export const achievementDateExtractors = {
     fallbackYear: pub?.year || pub?.academicYear || "",
   }),
   patent: (pat) => ({
-    start: pat?.filedDate || pat?.publishedDate || pat?.createdAt || "",
-    end: pat?.publishedDate || pat?.filedDate || pat?.createdAt || "",
+    start: pat?.filedDate || pat?.publishedDate || pat?.grantedDate || pat?.createdAt || "",
+    end: pat?.grantedDate || pat?.publishedDate || pat?.filedDate || pat?.createdAt || "",
     fallbackYear: pat?.academicYear || "",
   }),
   funding: (fund) => ({

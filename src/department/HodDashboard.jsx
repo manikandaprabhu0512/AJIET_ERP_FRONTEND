@@ -16,6 +16,7 @@ import {
   getCurriculumSchemesApi,
   getCurriculumSubjectsApi,
   createCurriculumSubjectApi,
+  updateCurriculumSubjectApi,
   getSubjectAllotmentsApi,
   createSubjectAllotmentApi,
 } from "../services/apiService";
@@ -29,6 +30,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Plus,
+  Pencil,
   Calendar,
   MessageSquare,
   ClipboardCheck,
@@ -250,6 +252,7 @@ export default function HodDashboard({
   const [selectedFacultyId, setSelectedFacultyId] = useState("");
   const [selectedSubjectCode, setSelectedSubjectCode] = useState("");
   const [isAddingSchema, setIsAddingSchema] = useState(false);
+  const [editingSubject, setEditingSubject] = useState(null);
   const [newSchemeYear, setNewSchemeYear] = useState("");
   const [newSchemeSemester, setNewSchemeSemester] = useState("1");
   const [manualSubjectCode, setManualSubjectCode] = useState("");
@@ -656,6 +659,31 @@ export default function HodDashboard({
     }
   };
 
+  const startEditCurriculumSubject = (subject) => {
+    setEditingSubject(subject);
+    setNewSchemeYear(String(subject.scheme_year || ""));
+    setNewSchemeSemester(String(subject.semester || "1"));
+    setManualSubjectCode(String(subject.subject_code || ""));
+    setSubjectName(String(subject.subject_name || ""));
+    setSubjectCategory(subject.subject_category || subjectCategories[0]);
+    setSubjectTeachingHours(String(subject.teaching_hours ?? ""));
+    setSubjectCredits(String(subject.credits ?? ""));
+    setIsAddingSchema(true);
+    setCurriculumStatus(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const resetCurriculumEditor = (closeForm = true) => {
+    setEditingSubject(null);
+    setManualSubjectCode("");
+    setSubjectName("");
+    setSubjectCategory(subjectCategories[0]);
+    setSubjectTeachingHours("");
+    setSubjectCredits("");
+    setCurriculumStatus(null);
+    if (closeForm) setIsAddingSchema(false);
+  };
+
   const handleAddCurriculumSubject = async (event) => {
     event.preventDefault();
     const hours = Number(subjectTeachingHours);
@@ -701,19 +729,71 @@ export default function HodDashboard({
       return;
     }
 
+    const payload = {
+      deptCode,
+      schemeYear: newSchemeYear,
+      semester: Number(newSchemeSemester),
+      subjectCode: manualSubjectCode.trim().toUpperCase(),
+      subjectName: subjectName.trim(),
+      subjectCategory,
+      teachingHours: hours,
+      credits,
+    };
+
     try {
       setCurriculumSaving(true);
       setCurriculumStatus(null);
-      const { subject } = await createCurriculumSubjectApi({
-        deptCode,
-        schemeYear: newSchemeYear,
-        semester: Number(newSchemeSemester),
-        subjectCode: manualSubjectCode.trim().toUpperCase(),
-        subjectName: subjectName.trim(),
-        subjectCategory,
-        teachingHours: hours,
-        credits,
-      });
+
+      if (editingSubject) {
+        const { subject } = await updateCurriculumSubjectApi(
+          editingSubject.id,
+          payload,
+        );
+        setCurriculumSchemes((current) =>
+          current.includes(subject.scheme_year)
+            ? current
+            : [...current, subject.scheme_year].sort((a, b) =>
+                b.localeCompare(a),
+              ),
+        );
+        setViewSchemeYear(subject.scheme_year);
+        setViewSemester(String(subject.semester));
+        setAllotmentSchemeYear(subject.scheme_year);
+        setAllotmentSemester(String(subject.semester));
+        setViewSubjects((current) => {
+          const matchesView =
+            subject.scheme_year === viewSchemeYear &&
+            String(subject.semester) === String(viewSemester);
+          const remaining = current.filter((item) => item.id !== subject.id);
+          if (!matchesView) return remaining;
+          return [...remaining, subject].sort(
+            (a, b) => a.subject_number - b.subject_number,
+          );
+        });
+        setAllotmentSubjects((current) => {
+          const remaining = current.filter((item) => item.id !== subject.id);
+          const matchesAllot =
+            subject.scheme_year === allotmentSchemeYear &&
+            String(subject.semester) === String(allotmentSemester);
+          if (!matchesAllot) return remaining;
+          return [...remaining, subject].sort(
+            (a, b) => a.subject_number - b.subject_number,
+          );
+        });
+        if (isValidAcademicYear(academicYear)) {
+          getSubjectAllotmentsApi(deptCode, academicYear)
+            .then(setSubjectAllotments)
+            .catch(() => {});
+        }
+        resetCurriculumEditor(true);
+        setCurriculumStatus({
+          type: "success",
+          text: `${subject.subject_code} updated in Scheme ${subject.scheme_year}, Semester ${subject.semester}.`,
+        });
+        return;
+      }
+
+      const { subject } = await createCurriculumSubjectApi(payload);
       setCurriculumSchemes((current) =>
         current.includes(newSchemeYear)
           ? current
@@ -746,10 +826,14 @@ export default function HodDashboard({
         text: `${subject.subject_code} added to Scheme ${subject.scheme_year}, Semester ${subject.semester}.`,
       });
     } catch (err) {
-      console.error("Failed to add curriculum subject:", err);
+      console.error("Failed to save curriculum subject:", err);
       setCurriculumStatus({
         type: "error",
-        text: err.message || "Failed to add curriculum subject.",
+        text:
+          err.message ||
+          (editingSubject
+            ? "Failed to update curriculum subject."
+            : "Failed to add curriculum subject."),
       });
     } finally {
       setCurriculumSaving(false);
@@ -1138,10 +1222,7 @@ export default function HodDashboard({
                   <button
                     type="button"
                     className="btn-erp-secondary"
-                    onClick={() => {
-                      setIsAddingSchema(false);
-                      setCurriculumStatus(null);
-                    }}
+                    onClick={() => resetCurriculumEditor(true)}
                   >
                     View Subjects
                   </button>
@@ -1150,10 +1231,10 @@ export default function HodDashboard({
                     type="button"
                     className="btn-erp-primary"
                     onClick={() => {
+                      resetCurriculumEditor(false);
                       setNewSchemeYear(viewSchemeYear);
                       setNewSchemeSemester(viewSemester);
                       setIsAddingSchema(true);
-                      setCurriculumStatus(null);
                     }}
                   >
                     <Plus size={16} />
@@ -1167,11 +1248,14 @@ export default function HodDashboard({
                   <div className="erp-card-toolbar">
                     <div>
                       <h3 className="content-heading">
-                        Add a Subject to a Scheme
+                        {editingSubject
+                          ? `Edit Subject (${editingSubject.subject_code})`
+                          : "Add a Subject to a Scheme"}
                       </h3>
                       <p className="content-subheading">
-                        Enter a scheme year, semester, subject code and subject
-                        details.
+                        {editingSubject
+                          ? "Update scheme year, semester, subject code, name, category, teaching hours, or credits."
+                          : "Enter a scheme year, semester, subject code and subject details."}
                       </p>
                     </div>
                   </div>
@@ -1322,23 +1406,44 @@ export default function HodDashboard({
                         Enter the subject code exactly as specified in the
                         curriculum.
                       </span>
-                      <button
-                        type="submit"
-                        className="btn-erp-primary"
-                        disabled={curriculumSaving}
-                      >
-                        {curriculumSaving ? (
-                          <>
-                            <RefreshCw size={16} className="animate-spin" />
-                            <span>Adding Subject...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus size={16} />
-                            <span>Add Subject</span>
-                          </>
+                      <div className="curriculum-form-action-btns">
+                        {editingSubject && (
+                          <button
+                            type="button"
+                            className="btn-erp-secondary"
+                            disabled={curriculumSaving}
+                            onClick={() => resetCurriculumEditor(true)}
+                          >
+                            Cancel Edit
+                          </button>
                         )}
-                      </button>
+                        <button
+                          type="submit"
+                          className="btn-erp-primary"
+                          disabled={curriculumSaving}
+                        >
+                          {curriculumSaving ? (
+                            <>
+                              <RefreshCw size={16} className="animate-spin" />
+                              <span>
+                                {editingSubject
+                                  ? "Saving Changes..."
+                                  : "Adding Subject..."}
+                              </span>
+                            </>
+                          ) : editingSubject ? (
+                            <>
+                              <Pencil size={15} />
+                              <span>Save Changes</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus size={16} />
+                              <span>Add Subject</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </form>
                 </div>
@@ -1417,18 +1522,19 @@ export default function HodDashboard({
                         <th>Subject Category</th>
                         <th>Teaching Hours</th>
                         <th>Credits</th>
+                        <th style={{ width: "100px" }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {viewSubjectsLoading ? (
                         <tr>
-                          <td colSpan="6" className="table-empty-notice">
+                          <td colSpan="7" className="table-empty-notice">
                             Loading scheme subjects...
                           </td>
                         </tr>
                       ) : viewSubjects.length === 0 ? (
                         <tr>
-                          <td colSpan="6" className="table-empty-notice">
+                          <td colSpan="7" className="table-empty-notice">
                             {viewSchemeYear
                               ? "No subjects have been added for this scheme and semester."
                               : "Add a schema and its first subject to begin."}
@@ -1450,6 +1556,17 @@ export default function HodDashboard({
                               <span className="erp-credit-badge">
                                 {subject.credits} Credits
                               </span>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-erp-secondary btn-erp-table-action"
+                                onClick={() => startEditCurriculumSubject(subject)}
+                                title={`Edit ${subject.subject_code}`}
+                              >
+                                <Pencil size={13} />
+                                <span>Edit</span>
+                              </button>
                             </td>
                           </tr>
                         ))

@@ -677,7 +677,7 @@ export default function StudentSignup({ onBackToLogin }) {
         />
       )}
       {/* 1. Official Institutional Masthead Banner */}
-      <InstitutionalHeader />
+      <InstitutionalHeader onLogoClick={goBack} />
 
       {/* 2. Main Body Container */}
       <main className="signup-main-content">
@@ -689,9 +689,19 @@ export default function StudentSignup({ onBackToLogin }) {
                 <span>STUDENT ADMISSIONS &amp; ENROLLMENT PORTAL</span>
               </div>
               <div className="signup-intro-body">
-                <h2 className="intro-title">
-                  New Student Enrollment & Account Registration
-                </h2>
+                <div className="signup-intro-heading-row">
+                  <h2 className="intro-title">
+                    New Student Enrollment & Account Registration
+                  </h2>
+                  <button
+                    type="button"
+                    className="btn-secondary signup-top-back-btn"
+                    onClick={goBack}
+                  >
+                    <ArrowLeft size={16} />
+                    <span>Back to Login</span>
+                  </button>
+                </div>
                 <p className="intro-description">
                   Please provide accurate academic, personal, and communication
                   credentials. The details entered here will be verified against
@@ -1858,13 +1868,6 @@ export default function StudentSignup({ onBackToLogin }) {
                 </div>
 
                 <div className="toolbar-right">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={goBack}
-                  >
-                    <span>Back to Login</span>
-                  </button>
                   <button
                     type="button"
                     className="btn-secondary"

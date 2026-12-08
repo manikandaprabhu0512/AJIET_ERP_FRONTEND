@@ -1164,6 +1164,25 @@
   background: #f1f5f9;
 }
 
+.btn-erp-table-action {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #042d57;
+  border-color: #cbd5e1;
+}
+
+.btn-erp-table-action:hover {
+  background: #eff6ff;
+  border-color: #0d5c9c;
+}
+
+.curriculum-form-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .curriculum-page-header .btn-erp-primary,
 .curriculum-page-header .btn-erp-secondary {
   flex-shrink: 0;

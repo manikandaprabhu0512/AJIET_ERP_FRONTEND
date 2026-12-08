@@ -5,13 +5,27 @@ import {
 } from "../../../utils/attendancePeriods";
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { Check, Download, Upload } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileText,
+  Pencil,
+  Send,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import Toast from "../../../common/Toast";
 import {
   getFacultyAssignedSubjectsApi,
+  getFacultyLessonPlanApi,
   getFacultySubjectRosterApi,
   submitFacultyAttendanceApi,
   submitFacultyIaMarksApi,
+  submitFacultyLessonPlanApi,
 } from "../../../services/apiService";
 import {
   calculateIaResults,
@@ -19,10 +33,28 @@ import {
   readIaMark,
 } from "../../../utils/iaResults";
 import {
+  clearGeneratedLessonPlan,
   createDefaultLessonExecution,
+  loadGeneratedLessonPlan,
   loadLessonExecution,
+  saveGeneratedLessonPlan,
   saveLessonExecution,
 } from "../utils/lessonPlanStorage";
+import { generateLessonPlanFromFile } from "../utils/lessonPlanGenerator";
+
+const getStartTimeLabel = (timeSlot) =>
+  String(timeSlot || "").split(" - ")[0].trim();
+
+const isTheoryAndLabSubject = (category, name) => {
+  const cat = String(category || "").trim().toUpperCase();
+  const title = String(name || "").trim().toUpperCase();
+  return (
+    cat === "IPCC" ||
+    cat.includes("INTEGRATED") ||
+    (cat.includes("THEORY") && cat.includes("LAB")) ||
+    (title.includes("THEORY") && title.includes("LAB"))
+  );
+};
 
 const IA_MARK_COLUMNS = [
   { field: "ia1", label: "IA1", maximum: 25, editable: true },
@@ -60,6 +92,8 @@ export default function FacultySubjectDetailsTab({
   const [attendanceDate, setAttendanceDate] = useState(
     () => attendanceClock().date,
   );
+  const [attendanceSessionType, setAttendanceSessionType] = useState("Theory");
+  const [attendanceLabHours, setAttendanceLabHours] = useState(1);
   const [attendanceNow, setAttendanceNow] = useState(() => new Date());
   const [attendanceTime, setAttendanceTime] = useState(CLASS_SCHEDULE[0].time);
   const [attendancePeriod, setAttendancePeriod] = useState(1);
@@ -68,6 +102,19 @@ export default function FacultySubjectDetailsTab({
   const [lessonExecution, setLessonExecution] = useState(
     createDefaultLessonExecution,
   );
+  const [lessonSessionType, setLessonSessionType] = useState("Theory");
+  const [lessonSyllabusFile, setLessonSyllabusFile] = useState(null);
+  const [lessonSyllabusFileName, setLessonSyllabusFileName] = useState("");
+  const [lessonTotalHours, setLessonTotalHours] = useState("40");
+  const [generatedLessonPlan, setGeneratedLessonPlan] = useState(null);
+  const [selectedPlannedHourNo, setSelectedPlannedHourNo] = useState(1);
+  const [editingLectureNo, setEditingLectureNo] = useState(null);
+  const [editingTopicDraft, setEditingTopicDraft] = useState("");
+  const [isGeneratingLessonPlan, setIsGeneratingLessonPlan] = useState(false);
+  const [isSubmittingLessonPlan, setIsSubmittingLessonPlan] = useState(false);
+  const [isLessonPlanExpanded, setIsLessonPlanExpanded] = useState(true);
+  const [lessonGeneratorNotice, setLessonGeneratorNotice] = useState(null);
+
   const updateLessonExecutionField = (index, field, value) => {
     setLessonExecution((current) => {
       const updated = current.map((item, itemIndex) =>
@@ -78,6 +125,30 @@ export default function FacultySubjectDetailsTab({
       }
       return updated;
     });
+
+    if (generatedLessonPlan?.entries?.length > 0 && selectedSubject) {
+      setGeneratedLessonPlan((currentPlan) => {
+        if (!currentPlan?.entries?.length) return currentPlan;
+        const nextEntries = currentPlan.entries.map((entry) =>
+          entry.hourNo === selectedPlannedHourNo
+            ? {
+                ...entry,
+                ...(field === "actualTopic" ? { actualTopic: value } : {}),
+                ...(field === "status" ? { status: value } : {}),
+                ...(field === "remarks" ? { remarks: value } : {}),
+              }
+            : entry,
+        );
+        const updatedPlan = { ...currentPlan, entries: nextEntries };
+        saveGeneratedLessonPlan(
+          facultyId,
+          selectedSubject,
+          currentPlan.sessionType,
+          updatedPlan,
+        );
+        return updatedPlan;
+      });
+    }
   };
   const [iaMarksDraft, setIaMarksDraft] = useState({});
   const [isSubmittingIaMarks, setIsSubmittingIaMarks] = useState(false);
@@ -85,7 +156,8 @@ export default function FacultySubjectDetailsTab({
   const [subjectFormStatus, setSubjectStatus] = useState(null);
   const setSubjectFormStatus = (message, isError = false) =>
     setSubjectStatus(message ? { message, isError } : null);
-  const isAssessmentSubmitting = isSubmittingAttendance || isSubmittingIaMarks;
+  const isAssessmentSubmitting =
+    isSubmittingAttendance || isSubmittingIaMarks || isSubmittingLessonPlan;
 
   const today = attendanceClock(attendanceNow).date;
   const availablePeriods = availableAttendancePeriods(
@@ -196,6 +268,26 @@ export default function FacultySubjectDetailsTab({
     selectedSubject?.subject_category ??
     selectedSubject?.subject_type ??
     selectedSubject?.subjectType;
+  const hasTheoryAndLab = isTheoryAndLabSubject(
+    selectedSubjectCategory,
+    selectedSubject?.name,
+  );
+  const isLabSession = hasTheoryAndLab && attendanceSessionType === "Lab";
+  const isLabOnlySubject =
+    String(selectedSubjectCategory || "").trim().toUpperCase() === "LAB";
+  const activeLessonSessionType = hasTheoryAndLab
+    ? lessonSessionType
+    : isLabOnlySubject
+      ? "Lab"
+      : "Theory";
+  const generatedEntries = generatedLessonPlan?.entries || [];
+  const activePlannedEntry =
+    generatedEntries.find((entry) => entry.hourNo === selectedPlannedHourNo) ||
+    generatedEntries[0] ||
+    null;
+  const completedPlannedHours = generatedEntries.filter(
+    (entry) => entry.status === "Completed",
+  ).length;
   const selectedSubjectCredits =
     selectedSubject?.credits ?? selectedSubject?.credit_count;
   const selectedSubjectTeachingHours =
@@ -264,6 +356,82 @@ export default function FacultySubjectDetailsTab({
     selectedSubjectSection,
     selectedSubjectAcademicYear,
     attendanceDate,
+    facultyId,
+    authToken,
+  ]);
+
+  useEffect(() => {
+    if (
+      !selectedSubjectCode ||
+      !selectedSubjectSemester ||
+      !selectedSubjectSection ||
+      !selectedSubjectAcademicYear ||
+      !facultyId ||
+      !authToken
+    ) {
+      return undefined;
+    }
+
+    let isCurrent = true;
+    getFacultyLessonPlanApi({
+      token: authToken,
+      subjectCode: selectedSubjectCode,
+      semester: selectedSubjectSemester,
+      section: selectedSubjectSection,
+      academicYear: selectedSubjectAcademicYear,
+      sessionType: activeLessonSessionType,
+    })
+      .then((remotePlan) => {
+        if (!isCurrent || !remotePlan) return;
+        const subjectKey = {
+          subject_code: selectedSubjectCode,
+          semester: selectedSubjectSemester,
+          section: selectedSubjectSection,
+          academic_year: selectedSubjectAcademicYear,
+        };
+        const localPlan = loadGeneratedLessonPlan(
+          facultyId,
+          subjectKey,
+          activeLessonSessionType,
+        );
+        if (!localPlan) {
+          saveGeneratedLessonPlan(
+            facultyId,
+            subjectKey,
+            activeLessonSessionType,
+            remotePlan,
+          );
+          setGeneratedLessonPlan(remotePlan);
+          setLessonTotalHours(String(remotePlan.totalHours || remotePlan.entries.length));
+          setLessonSyllabusFileName(remotePlan.fileName || "");
+        } else if (remotePlan.hodStatus && !localPlan.hodStatus) {
+          const syncedPlan = {
+            ...localPlan,
+            hodStatus: remotePlan.hodStatus,
+            submittedAt: remotePlan.submittedAt,
+          };
+          saveGeneratedLessonPlan(
+            facultyId,
+            subjectKey,
+            activeLessonSessionType,
+            syncedPlan,
+          );
+          setGeneratedLessonPlan(syncedPlan);
+        }
+      })
+      .catch(() => {
+        // Ignore silent fetch failures when offline; local plan remains usable
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    selectedSubjectCode,
+    selectedSubjectSemester,
+    selectedSubjectSection,
+    selectedSubjectAcademicYear,
+    activeLessonSessionType,
     facultyId,
     authToken,
   ]);
@@ -382,6 +550,211 @@ export default function FacultySubjectDetailsTab({
     XLSX.writeFile(workbook, `${selectedSubject.code}_IA_Marks_Template.xlsx`);
   };
 
+  const applyLoadedGeneratedPlan = (subject, sessionType) => {
+    const savedPlan = subject
+      ? loadGeneratedLessonPlan(facultyId, subject, sessionType)
+      : null;
+    setGeneratedLessonPlan(savedPlan);
+    setLessonSyllabusFile(null);
+    setLessonSyllabusFileName(savedPlan?.fileName || "");
+    setLessonTotalHours(
+      savedPlan?.totalHours
+        ? String(savedPlan.totalHours)
+        : sessionType === "Lab"
+          ? "12"
+          : "40",
+    );
+    const nextPending =
+      savedPlan?.entries?.find((entry) => entry.status !== "Completed") ||
+      savedPlan?.entries?.[0];
+    setSelectedPlannedHourNo(nextPending?.hourNo || 1);
+    setEditingLectureNo(null);
+    setEditingTopicDraft("");
+    setIsLessonPlanExpanded(true);
+    setLessonGeneratorNotice(null);
+  };
+
+  const handleLessonSyllabusUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLessonSyllabusFile(file);
+    setLessonSyllabusFileName(file.name);
+    setLessonGeneratorNotice(null);
+    event.target.value = "";
+  };
+
+  const handleGenerateLessonPlan = async () => {
+    if (!selectedSubject) return;
+    if (!lessonSyllabusFile) {
+      setLessonGeneratorNotice({
+        message: "Please upload a syllabus file before generating the lesson plan.",
+        isError: true,
+      });
+      return;
+    }
+
+    const parsedHours = Math.round(Number(lessonTotalHours));
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 120) {
+      setLessonGeneratorNotice({
+        message: "Enter a valid number of hours between 1 and 120.",
+        isError: true,
+      });
+      return;
+    }
+
+    setIsGeneratingLessonPlan(true);
+    setLessonGeneratorNotice(null);
+    try {
+      const result = await generateLessonPlanFromFile({
+        file: lessonSyllabusFile,
+        totalHours: parsedHours,
+        sessionType: activeLessonSessionType,
+        subjectName: selectedSubject.name,
+      });
+
+      const nextPlan = {
+        sessionType: activeLessonSessionType,
+        totalHours: result.entries.length,
+        fileName: lessonSyllabusFile.name,
+        generatedAt: result.generatedAt,
+        entries: result.entries,
+      };
+
+      saveGeneratedLessonPlan(
+        facultyId,
+        selectedSubject,
+        activeLessonSessionType,
+        nextPlan,
+      );
+      setGeneratedLessonPlan(nextPlan);
+      setSelectedPlannedHourNo(1);
+      setEditingLectureNo(null);
+      setEditingTopicDraft("");
+      setIsLessonPlanExpanded(true);
+      setLessonGeneratorNotice({
+        message: result.usedFallback
+          ? `Generated ${result.entries.length}-hour ${activeLessonSessionType} lesson plan from ${lessonSyllabusFile.name}. No selectable text was found in this file, so editable structured hour slots were created.`
+          : `Generated ${result.entries.length}-hour ${activeLessonSessionType} lesson plan from ${lessonSyllabusFile.name} (${result.extractedTopicCount} syllabus topics mapped).`,
+        isError: false,
+      });
+    } catch (error) {
+      setLessonGeneratorNotice({
+        message:
+          error.message ||
+          "Unable to read the uploaded syllabus file. Try .pdf, .docx, .xlsx, .csv, or .txt.",
+        isError: true,
+      });
+    } finally {
+      setIsGeneratingLessonPlan(false);
+    }
+  };
+
+  const handleStartEditLecture = (entry) => {
+    setEditingLectureNo(entry.hourNo);
+    setEditingTopicDraft(entry.plannedTopic || "");
+  };
+
+  const handleCancelEditLecture = () => {
+    setEditingLectureNo(null);
+    setEditingTopicDraft("");
+  };
+
+  const handleSaveEditLecture = (hourNo) => {
+    if (!selectedSubject || !generatedLessonPlan) return;
+    const trimmed = editingTopicDraft.trim();
+    if (!trimmed) return;
+    const nextEntries = generatedLessonPlan.entries.map((entry) =>
+      entry.hourNo === hourNo ? { ...entry, plannedTopic: trimmed } : entry,
+    );
+    const updatedPlan = { ...generatedLessonPlan, entries: nextEntries };
+    setGeneratedLessonPlan(updatedPlan);
+    saveGeneratedLessonPlan(
+      facultyId,
+      selectedSubject,
+      generatedLessonPlan.sessionType,
+      updatedPlan,
+    );
+    setEditingLectureNo(null);
+    setEditingTopicDraft("");
+  };
+
+  const handleSubmitLessonPlanToHod = async () => {
+    if (!selectedSubject || !authToken || !generatedLessonPlan?.entries?.length) {
+      return;
+    }
+
+    const trimmedDraft = editingTopicDraft.trim();
+    const entriesToSubmit =
+      editingLectureNo != null && trimmedDraft
+        ? generatedLessonPlan.entries.map((entry) =>
+            entry.hourNo === editingLectureNo
+              ? { ...entry, plannedTopic: trimmedDraft }
+              : entry,
+          )
+        : generatedLessonPlan.entries;
+
+    setIsSubmittingLessonPlan(true);
+    setLessonGeneratorNotice(null);
+    try {
+      const response = await submitFacultyLessonPlanApi(authToken, {
+        subjectCode: selectedSubject.code,
+        subjectName: selectedSubject.name,
+        academicYear: selectedSubject.academic_year,
+        semester: selectedSubject.semester,
+        section: selectedSubject.section,
+        sessionType: generatedLessonPlan.sessionType,
+        totalHours: entriesToSubmit.length,
+        fileName: generatedLessonPlan.fileName || lessonSyllabusFileName || "",
+        entries: entriesToSubmit,
+      });
+
+      const submittedPlan = {
+        ...generatedLessonPlan,
+        entries: entriesToSubmit,
+        hodStatus: response.lessonPlan?.hodStatus || "Submitted",
+        submittedAt: response.lessonPlan?.submittedAt || generatedLessonPlan.submittedAt,
+      };
+      saveGeneratedLessonPlan(
+        facultyId,
+        selectedSubject,
+        generatedLessonPlan.sessionType,
+        submittedPlan,
+      );
+      setGeneratedLessonPlan(submittedPlan);
+      setEditingLectureNo(null);
+      setEditingTopicDraft("");
+      const successMessage =
+        response.message || "Lesson plan submitted to HOD successfully.";
+      setLessonGeneratorNotice({
+        message: successMessage,
+        isError: false,
+      });
+      showToast?.(successMessage);
+    } catch (error) {
+      setLessonGeneratorNotice({
+        message: error.message || "Failed to submit lesson plan to HOD.",
+        isError: true,
+      });
+    } finally {
+      setIsSubmittingLessonPlan(false);
+    }
+  };
+
+  const handleClearGeneratedLessonPlan = () => {
+    if (!selectedSubject) return;
+    clearGeneratedLessonPlan(facultyId, selectedSubject, activeLessonSessionType);
+    setGeneratedLessonPlan(null);
+    setLessonSyllabusFile(null);
+    setLessonSyllabusFileName("");
+    setSelectedPlannedHourNo(1);
+    setEditingLectureNo(null);
+    setEditingTopicDraft("");
+    setLessonGeneratorNotice({
+      message: `Cleared ${activeLessonSessionType} lesson plan.`,
+      isError: false,
+    });
+  };
+
   const handleAttendanceSubmit = async (event) => {
     event.preventDefault();
     if (!selectedSubject || !authToken || subjectRoster.length === 0) return;
@@ -426,6 +799,8 @@ export default function FacultySubjectDetailsTab({
         section: selectedSubject.section,
         attendanceDate,
         period: attendancePeriod,
+        sessionType: hasTheoryAndLab ? attendanceSessionType : undefined,
+        hours: isLabSession ? Number(attendanceLabHours) : 1,
         students,
       });
       setSubjectFormStatus("Attendance saved successfully.");
@@ -544,6 +919,10 @@ export default function FacultySubjectDetailsTab({
                 setSubjectAcademicYear(academicYear);
                 setSubjectSemester("");
                 setSelectedSubjectId("");
+                setGeneratedLessonPlan(null);
+                setLessonSyllabusFile(null);
+                setLessonSyllabusFileName("");
+                setLessonGeneratorNotice(null);
                 setSubjectAssessmentTab("attendance");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
@@ -575,6 +954,10 @@ export default function FacultySubjectDetailsTab({
               onChange={(event) => {
                 setSubjectSemester(event.target.value);
                 setSelectedSubjectId("");
+                setGeneratedLessonPlan(null);
+                setLessonSyllabusFile(null);
+                setLessonSyllabusFileName("");
+                setLessonGeneratorNotice(null);
                 setSubjectAssessmentTab("attendance");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
@@ -606,9 +989,26 @@ export default function FacultySubjectDetailsTab({
               onChange={(event) => {
                 const nextId = event.target.value;
                 setSelectedSubjectId(nextId);
+                setAttendanceSessionType("Theory");
+                setAttendanceLabHours(1);
                 const nextSubject = availableSubjects.find(
                   (subj) => subj.id === nextId,
                 );
+                const nextCategory =
+                  nextSubject?.category ??
+                  nextSubject?.subject_category ??
+                  nextSubject?.subject_type ??
+                  nextSubject?.subjectType;
+                const nextHasTheoryAndLab = isTheoryAndLabSubject(
+                  nextCategory,
+                  nextSubject?.name,
+                );
+                const nextIsLabOnly =
+                  String(nextCategory || "").trim().toUpperCase() === "LAB";
+                const initialLessonType =
+                  !nextHasTheoryAndLab && nextIsLabOnly ? "Lab" : "Theory";
+                setLessonSessionType(initialLessonType);
+                applyLoadedGeneratedPlan(nextSubject, initialLessonType);
                 setLessonExecution(
                   nextSubject
                     ? loadLessonExecution(facultyId, nextSubject)
@@ -736,7 +1136,29 @@ export default function FacultySubjectDetailsTab({
                       <h3>Student Attendance</h3>
                     </div>
                   </div>
-                  <div className="attendance-selection-grid">
+                  <div
+                    className={`attendance-selection-grid${
+                      hasTheoryAndLab ? " has-session-type" : ""
+                    }`}
+                  >
+                    {hasTheoryAndLab && (
+                      <label>
+                        Class Type
+                        <select
+                          value={attendanceSessionType}
+                          disabled={isAssessmentSubmitting}
+                          onChange={(event) => {
+                            const nextType = event.target.value;
+                            setAttendanceSessionType(nextType);
+                            if (nextType !== "Lab") setAttendanceLabHours(1);
+                            setSubjectFormStatus("");
+                          }}
+                        >
+                          <option value="Theory">Theory</option>
+                          <option value="Lab">Lab</option>
+                        </select>
+                      </label>
+                    )}
                     <label>
                       Date
                       <input
@@ -758,7 +1180,7 @@ export default function FacultySubjectDetailsTab({
                       />
                     </label>
                     <label>
-                      Time
+                      {isLabSession ? "Starting Time" : "Time"}
                       <select
                         value={hasAvailablePeriod ? attendanceTime : ""}
                         disabled={
@@ -778,8 +1200,13 @@ export default function FacultySubjectDetailsTab({
                         )}
                         {availablePeriods.map((period) => (
                           <React.Fragment key={period.classNo}>
-                            <option value={period.time}>{period.time}</option>
-                            {period.classNo === 4 &&
+                            <option value={period.time}>
+                              {isLabSession
+                                ? getStartTimeLabel(period.time)
+                                : period.time}
+                            </option>
+                            {!isLabSession &&
+                              period.classNo === 4 &&
                               availablePeriods.some(
                                 (item) => item.classNo === 5,
                               ) && (
@@ -791,30 +1218,51 @@ export default function FacultySubjectDetailsTab({
                         ))}
                       </select>
                     </label>
-                    <label>
-                      Period
-                      <select
-                        value={hasAvailablePeriod ? attendancePeriod : ""}
-                        disabled={
-                          isAssessmentSubmitting ||
-                          availablePeriods.length === 0
-                        }
-                        onChange={(event) => {
-                          const period = Number(event.target.value);
-                          setAttendancePeriod(period);
-                          setAttendanceTime(CLASS_SCHEDULE[period - 1].time);
-                        }}
-                      >
-                        {availablePeriods.length === 0 && (
-                          <option value="">No periods available yet</option>
-                        )}
-                        {availablePeriods.map((period) => (
-                          <option key={period.classNo} value={period.classNo}>
-                            Period {period.classNo}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {isLabSession ? (
+                      <label>
+                        Hours
+                        <select
+                          value={attendanceLabHours}
+                          disabled={
+                            isAssessmentSubmitting ||
+                            availablePeriods.length === 0
+                          }
+                          onChange={(event) => {
+                            setAttendanceLabHours(Number(event.target.value));
+                            setSubjectFormStatus("");
+                          }}
+                        >
+                          <option value={1}>1</option>
+                          <option value={2}>2</option>
+                          <option value={3}>3</option>
+                        </select>
+                      </label>
+                    ) : (
+                      <label>
+                        Period
+                        <select
+                          value={hasAvailablePeriod ? attendancePeriod : ""}
+                          disabled={
+                            isAssessmentSubmitting ||
+                            availablePeriods.length === 0
+                          }
+                          onChange={(event) => {
+                            const period = Number(event.target.value);
+                            setAttendancePeriod(period);
+                            setAttendanceTime(CLASS_SCHEDULE[period - 1].time);
+                          }}
+                        >
+                          {availablePeriods.length === 0 && (
+                            <option value="">No periods available yet</option>
+                          )}
+                          {availablePeriods.map((period) => (
+                            <option key={period.classNo} value={period.classNo}>
+                              Period {period.classNo}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
                   <div className="erp-table-responsive">
                     <table className="erp-data-table daily-attendance-table">
@@ -825,11 +1273,24 @@ export default function FacultySubjectDetailsTab({
                           <th>Student Name</th>
                           <th>
                             {hasAvailablePeriod
-                              ? `Period ${attendancePeriod}`
+                              ? isLabSession
+                                ? `Lab (${attendanceLabHours} ${
+                                    Number(attendanceLabHours) === 1
+                                      ? "Hour"
+                                      : "Hours"
+                                  })`
+                                : `Period ${attendancePeriod}`
                               : "No period available"}
                             <small>
-                              {hasAvailablePeriod ? attendanceTime : ""}
+                              {hasAvailablePeriod
+                                ? isLabSession
+                                  ? getStartTimeLabel(attendanceTime)
+                                  : attendanceTime
+                                : ""}
                             </small>
+                            {hasTheoryAndLab && !isLabSession && (
+                              <small>{attendanceSessionType}</small>
+                            )}
                             <small>
                               {new Date(
                                 `${attendanceDate}T00:00:00`,
@@ -932,6 +1393,338 @@ export default function FacultySubjectDetailsTab({
                   </div>
                 </section>
 
+                <section className="subject-entry-section lesson-generator-section">
+                  <div className="subject-entry-heading">
+                    <div>
+                      <span className="subject-entry-kicker">
+                        Lesson Plan Setup
+                      </span>
+                      <h3>Syllabus Lesson Plan Generator</h3>
+                    </div>
+                    <span className="delivery-period-pill">
+                      {generatedEntries.length > 0
+                        ? `${activeLessonSessionType} · ${generatedEntries.length} Hours Generated`
+                        : `${activeLessonSessionType} Plan`}
+                    </span>
+                  </div>
+
+                  <div className="lesson-generator-card">
+                    <p className="lesson-generator-subtext">
+                      Select the class type, upload syllabus, enter total hours,
+                      and generate the hour-wise lesson plan.
+                    </p>
+
+                    <div
+                      className={`lesson-generator-controls${
+                        hasTheoryAndLab ? " has-session-type" : ""
+                      }`}
+                    >
+                      {hasTheoryAndLab && (
+                        <label className="lesson-generator-field">
+                          <span>Class Type</span>
+                          <select
+                            value={lessonSessionType}
+                            disabled={
+                              isAssessmentSubmitting || isGeneratingLessonPlan
+                            }
+                            onChange={(event) => {
+                              const nextType = event.target.value;
+                              setLessonSessionType(nextType);
+                              applyLoadedGeneratedPlan(selectedSubject, nextType);
+                            }}
+                          >
+                            <option value="Theory">Theory</option>
+                            <option value="Lab">Lab</option>
+                          </select>
+                        </label>
+                      )}
+
+                      <div className="lesson-generator-field lesson-upload-field">
+                        <span className="lesson-field-label">
+                          Upload Syllabus
+                        </span>
+                        <label
+                          className="lesson-file-picker"
+                          htmlFor="lesson-syllabus-upload"
+                        >
+                          <span className="lesson-file-badge">
+                            <Upload size={14} />
+                            <span>Choose File</span>
+                          </span>
+                          <span
+                            className="lesson-file-name"
+                            title={
+                              lessonSyllabusFileName ||
+                              "PDF, DOCX, XLSX, CSV, or TXT"
+                            }
+                          >
+                            {lessonSyllabusFileName || "No file chosen"}
+                          </span>
+                        </label>
+                        <input
+                          id="lesson-syllabus-upload"
+                          type="file"
+                          accept=".pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"
+                          disabled={
+                            isAssessmentSubmitting || isGeneratingLessonPlan
+                          }
+                          onChange={handleLessonSyllabusUpload}
+                        />
+                      </div>
+
+                      <label className="lesson-generator-field">
+                        <span>No. of Hours</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="120"
+                          step="1"
+                          placeholder={
+                            activeLessonSessionType === "Lab"
+                              ? "e.g. 12"
+                              : "e.g. 40"
+                          }
+                          value={lessonTotalHours}
+                          disabled={
+                            isAssessmentSubmitting || isGeneratingLessonPlan
+                          }
+                          onChange={(event) => {
+                            setLessonTotalHours(event.target.value);
+                            setLessonGeneratorNotice(null);
+                          }}
+                        />
+                      </label>
+
+                      <div className="lesson-generator-action">
+                        <span
+                          className="lesson-field-label lesson-action-spacer"
+                          aria-hidden="true"
+                        >
+                          Action
+                        </span>
+                        <button
+                          type="button"
+                          className="lesson-generate-button"
+                          disabled={
+                            isAssessmentSubmitting || isGeneratingLessonPlan
+                          }
+                          onClick={handleGenerateLessonPlan}
+                        >
+                          <Sparkles size={15} />
+                          <span>
+                            {isGeneratingLessonPlan
+                              ? "Generating..."
+                              : "Generate Lesson Plan"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {lessonGeneratorNotice && (
+                      <p
+                        className={`lesson-generator-notice ${
+                          lessonGeneratorNotice.isError
+                            ? "is-error"
+                            : "is-success"
+                        }`}
+                        role="status"
+                      >
+                        {lessonGeneratorNotice.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {generatedEntries.length > 0 && (
+                    <div className="generated-plan-panel">
+                      <div className="generated-plan-header">
+                        <div className="generated-plan-title-group">
+                          <FileText size={16} />
+                          <div>
+                            <strong>
+                              {generatedLessonPlan.sessionType} Lesson Plan (
+                              {generatedEntries.length} Hours)
+                            </strong>
+                            <span>
+                              {completedPlannedHours} /{" "}
+                              {generatedEntries.length} Completed
+                              {generatedLessonPlan.fileName
+                                ? ` · ${generatedLessonPlan.fileName}`
+                                : ""}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="generated-plan-actions">
+                          <button
+                            type="button"
+                            className="btn-secondary-action generated-plan-toggle"
+                            onClick={() =>
+                              setIsLessonPlanExpanded((prev) => !prev)
+                            }
+                          >
+                            {isLessonPlanExpanded ? (
+                              <>
+                                <ChevronUp size={14} />
+                                <span>Hide Plan</span>
+                              </>
+                            ) : (
+                              <>
+                                <ChevronDown size={14} />
+                                <span>Show Plan</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary-action generated-plan-clear"
+                            onClick={handleClearGeneratedLessonPlan}
+                            disabled={isAssessmentSubmitting}
+                            title="Clear generated lesson plan"
+                          >
+                            <Trash2 size={14} />
+                            <span>Clear</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {isLessonPlanExpanded && (
+                        <div className="generated-plan-table-wrap">
+                          <table className="erp-data-table generated-plan-table">
+                            <thead>
+                              <tr>
+                                <th>Lecture No.</th>
+                                <th>Topics to be Covered</th>
+                                <th>Edit</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {generatedEntries.map((entry) => {
+                                const isEditingRow =
+                                  editingLectureNo === entry.hourNo;
+                                return (
+                                  <tr
+                                    key={entry.hourNo}
+                                    className={
+                                      isEditingRow ? "is-selected-hour" : ""
+                                    }
+                                  >
+                                    <td className="cell-code">
+                                      {entry.hourNo}
+                                    </td>
+                                      <td className="generated-topic-cell">
+                                      {isEditingRow ? (
+                                        <textarea
+                                          rows={2}
+                                          className="generated-topic-input"
+                                          value={editingTopicDraft}
+                                          autoFocus
+                                          aria-label={`Topics to be covered for Lecture ${entry.hourNo}`}
+                                          onChange={(event) =>
+                                            setEditingTopicDraft(
+                                              event.target.value,
+                                            )
+                                          }
+                                          onKeyDown={(event) => {
+                                            if (
+                                              event.key === "Enter" &&
+                                              !event.shiftKey
+                                            ) {
+                                              event.preventDefault();
+                                              handleSaveEditLecture(
+                                                entry.hourNo,
+                                              );
+                                            } else if (
+                                              event.key === "Escape"
+                                            ) {
+                                              event.preventDefault();
+                                              handleCancelEditLecture();
+                                            }
+                                          }}
+                                        />
+                                      ) : (
+                                        <span className="generated-topic-text">
+                                          {entry.plannedTopic}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td>
+                                      <div className="plan-row-actions">
+                                        {isEditingRow ? (
+                                          <>
+                                            <button
+                                              type="button"
+                                              className="plan-row-action-btn is-save"
+                                              disabled={
+                                                !editingTopicDraft.trim()
+                                              }
+                                              onClick={() =>
+                                                handleSaveEditLecture(
+                                                  entry.hourNo,
+                                                )
+                                              }
+                                            >
+                                              <Check size={13} />
+                                              <span>Save</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              className="plan-row-action-btn is-cancel"
+                                              onClick={handleCancelEditLecture}
+                                            >
+                                              <X size={13} />
+                                              <span>Cancel</span>
+                                            </button>
+                                          </>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            className="plan-row-action-btn"
+                                            onClick={() =>
+                                              handleStartEditLecture(entry)
+                                            }
+                                          >
+                                            <Pencil size={13} />
+                                            <span>Edit</span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <div className="generated-plan-footer">
+                        <span
+                          className={`generated-plan-hod-status${
+                            generatedLessonPlan.hodStatus ? " is-submitted" : ""
+                          }`}
+                        >
+                          {generatedLessonPlan.hodStatus
+                            ? `Status: ${generatedLessonPlan.hodStatus} to HOD`
+                            : "Review or edit any lecture topics above, then submit to HOD."}
+                        </span>
+                        <button
+                          type="button"
+                          className="lesson-submit-hod-button"
+                          disabled={isAssessmentSubmitting}
+                          onClick={handleSubmitLessonPlanToHod}
+                        >
+                          <Send size={14} />
+                          <span>
+                            {isSubmittingLessonPlan
+                              ? "Submitting to HOD..."
+                              : generatedLessonPlan.hodStatus
+                                ? "Resubmit to HOD"
+                                : "Submit"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
                 <section className="subject-entry-section lesson-entry-section">
                   <div className="subject-entry-heading">
                     <div>
@@ -942,10 +1735,17 @@ export default function FacultySubjectDetailsTab({
                     </div>
                     <span className="delivery-period-pill">
                       {hasAvailablePeriod
-                        ? `Period ${attendancePeriod} | ${attendanceTime}`
+                        ? isLabSession
+                          ? `Lab (${attendanceLabHours} ${
+                              Number(attendanceLabHours) === 1
+                                ? "Hour"
+                                : "Hours"
+                            }) | ${getStartTimeLabel(attendanceTime)}`
+                          : `Period ${attendancePeriod} | ${attendanceTime}`
                         : "No period has started yet"}
                     </span>
                   </div>
+
                   <div className="lesson-plan-grid">
                     {!hasAvailablePeriod && (
                       <p>
@@ -958,18 +1758,54 @@ export default function FacultySubjectDetailsTab({
                       : []
                     ).map((lesson) => {
                       const index = attendancePeriod - 1;
+                      const displayedPlannedTopic =
+                        activePlannedEntry?.plannedTopic || lesson.plannedTopic;
+                      const displayedPlanSubtitle = activePlannedEntry
+                        ? `${activeLessonSessionType} · ${activePlannedEntry.moduleLabel} · Hour ${activePlannedEntry.hourNo} of ${generatedEntries.length}`
+                        : `Approved Lesson Plan: Unit ${index + 1}`;
                       return (
                         <article className="lesson-plan-card" key={index}>
                           <div className="lesson-card-header">
-                            <strong>Class {index + 1}</strong>
-                            <span>{CLASS_SCHEDULE[index].time}</span>
+                            <strong>
+                              {isLabSession
+                                ? `Lab (${attendanceLabHours} ${
+                                    Number(attendanceLabHours) === 1
+                                      ? "Hour"
+                                      : "Hours"
+                                  })`
+                                : `Class ${index + 1}`}
+                            </strong>
+                            <span>
+                              {isLabSession
+                                ? getStartTimeLabel(attendanceTime)
+                                : CLASS_SCHEDULE[index].time}
+                            </span>
                           </div>
                           <div className="lesson-approved-plan">
                             <span>Planned Topic</span>
-                            <strong>{lesson.plannedTopic}</strong>
-                            <small>
-                              Approved Lesson Plan: Unit {index + 1}
-                            </small>
+                            {generatedEntries.length > 0 && (
+                              <select
+                                className="lesson-planned-hour-select"
+                                aria-label="Select planned lesson hour"
+                                value={selectedPlannedHourNo}
+                                onChange={(event) =>
+                                  setSelectedPlannedHourNo(
+                                    Number(event.target.value),
+                                  )
+                                }
+                              >
+                                {generatedEntries.map((entry) => (
+                                  <option
+                                    key={entry.hourNo}
+                                    value={entry.hourNo}
+                                  >
+                                    Lecture {entry.hourNo} — {entry.moduleLabel}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <strong>{displayedPlannedTopic}</strong>
+                            <small>{displayedPlanSubtitle}</small>
                           </div>
                           <div className="lesson-entry-fields">
                             <label>
@@ -1126,10 +1962,9 @@ export default function FacultySubjectDetailsTab({
                           <th>Sl. No.</th>
                           <th>USN</th>
                           <th>Student Name</th>
-                          {IA_MARK_COLUMNS.map(({ field, label, maximum }) => (
+                          {IA_MARK_COLUMNS.map(({ field, label }) => (
                             <th key={field} scope="col">
                               {label}
-                              {maximum != null && <small> /{maximum}</small>}
                             </th>
                           ))}
                         </tr>
