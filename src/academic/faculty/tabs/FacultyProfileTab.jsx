@@ -1,5 +1,9 @@
 import FacultyProfileDocument from "../../FacultyProfileDocument";
-import { EXPERIENCE_CATEGORIES, totalProfessionalExperience } from "../../../utils/facultyExperience";
+import {
+  EXPERIENCE_CATEGORIES,
+  formatDecimalYearsAsYearsMonths,
+  totalProfessionalExperience,
+} from "../../../utils/facultyExperience";
 import React from "react";
 import { Mail, Phone } from "lucide-react";
 
@@ -51,6 +55,7 @@ const PROFILE_FIELD_LABELS = {
   biometricImpressionLht: "Biometric Impression (Left-Hand Thumb)",
   lhtName: "Left-Hand Thumb Record Name",
   linkedinProfile: "LinkedIn Profile",
+  googleScholarProfile: "Google Scholar Profile",
   academiaProfile: "Academia Profile",
   researchGateProfile: "ResearchGate Profile",
   photoName: "Photograph File Name",
@@ -78,6 +83,7 @@ const PROFILE_FIELD_GROUPS = [
     keys: [
       "address",
       "linkedinProfile",
+      "googleScholarProfile",
       "academiaProfile",
       "researchGateProfile",
     ],
@@ -148,8 +154,8 @@ const getProfileFieldValue = (value, key) => {
     return "Uploaded";
   }
   if (typeof value === "string" && value.startsWith("data:")) return "Uploaded";
-  if (/Exp/i.test(key) && value !== "" && !Number.isNaN(Number(value)))
-    return `${value} years`;
+  if (/Exp|totalProfessionalExperience/i.test(key) && value !== "" && !Number.isNaN(Number(value)))
+    return formatDecimalYearsAsYearsMonths(value);
   return String(value);
 };
 

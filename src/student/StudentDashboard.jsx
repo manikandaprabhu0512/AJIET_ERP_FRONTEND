@@ -6,7 +6,12 @@ import Header from "../common/Header";
 import ProfileAvatar from "../common/ProfileAvatar";
 import Footer from "../common/Footer";
 import Toast from "../common/Toast";
-import { calculateIaResults, formatIaResult } from "../utils/iaResults";
+import {
+  calculateIaResults,
+  calculateSemesterGpa,
+  calculateCumulativeCgpa,
+  formatIaResult,
+} from "../utils/iaResults";
 import {
   getProfileApi,
   getStudentGradesApi,
@@ -354,6 +359,7 @@ export default function StudentDashboard({
   // ── Academics / Grade Ledger State ──────────────────────────────────────────
   const [selectedSemester, setSelectedSemester] = useState(null);
   const [academicData, setAcademicData] = useState(null);
+  const [allSemestersSubjects, setAllSemestersSubjects] = useState({});
   const [gradesLoading, setGradesLoading] = useState(false);
   const [gradesError, setGradesError] = useState(null);
 
@@ -615,6 +621,17 @@ export default function StudentDashboard({
     getStudentGradesApi(usn, selectedSemester, authToken)
       .then((data) => {
         setAcademicData(data);
+        const effectiveSem = selectedSemester ?? data.availableSemesters?.[0];
+        if (effectiveSem != null) {
+          const semSubjects =
+            (data.facultyAssessments?.length
+              ? data.facultyAssessments
+              : data.records) || [];
+          setAllSemestersSubjects((prev) => ({
+            ...prev,
+            [String(effectiveSem)]: semSubjects,
+          }));
+        }
         // Auto-select first available semester if none chosen
         if (
           !selectedSemester &&
@@ -632,6 +649,60 @@ export default function StudentDashboard({
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedSemester, studentData.usn, authToken]);
+
+  const availableSemestersKey = (academicData?.availableSemesters || []).join(
+    ",",
+  );
+
+  // Fetch all available semesters only as fallback when backend summary.cgpa is absent
+  useEffect(() => {
+    if (
+      activeTab !== "academics" ||
+      !availableSemestersKey ||
+      academicData?.summary?.cgpa != null
+    ) {
+      return undefined;
+    }
+    const usn = studentData.usn || currentUser?.username;
+    if (!usn || !authToken) return undefined;
+
+    const semesters = availableSemestersKey
+      .split(",")
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n));
+    if (semesters.length === 0) return undefined;
+
+    let isCurrent = true;
+    Promise.all(
+      semesters.map((sem) =>
+        getStudentGradesApi(usn, sem, authToken)
+          .then((res) => [
+            String(sem),
+            (res.facultyAssessments?.length
+              ? res.facultyAssessments
+              : res.records) || [],
+          ])
+          .catch(() => null),
+      ),
+    ).then((entries) => {
+      if (!isCurrent) return;
+      const updates = Object.fromEntries(entries.filter(Boolean));
+      if (Object.keys(updates).length > 0) {
+        setAllSemestersSubjects((prev) => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    activeTab,
+    availableSemestersKey,
+    academicData?.summary?.cgpa,
+    studentData.usn,
+    currentUser?.username,
+    authToken,
+  ]);
 
   useEffect(() => {
     const usn = studentData.usn || currentUser?.username;
@@ -1201,9 +1272,44 @@ export default function StudentDashboard({
                     academicData.facultyAssessments || [];
                   const summary = academicData.summary || {};
                   const availableSems = academicData.availableSemesters || [];
-                  const hasBacklog = records.some(
-                    (r) => r.grade_letter === "F",
+
+                  const activeSemesterSubjects =
+                    facultyAssessments.length > 0
+                      ? facultyAssessments
+                      : records;
+                  const sgpaStats = calculateSemesterGpa(activeSemesterSubjects);
+                  const semesterGroupsForCgpa =
+                    availableSems.length > 0
+                      ? availableSems.map((sem) => {
+                          if (Number(sem) === Number(selectedSemester)) {
+                            return activeSemesterSubjects;
+                          }
+                          return allSemestersSubjects[String(sem)] || [];
+                        })
+                      : [activeSemesterSubjects];
+                  const cgpaStats = calculateCumulativeCgpa(
+                    semesterGroupsForCgpa,
                   );
+
+                  const computedSgpa =
+                    sgpaStats.sgpa ??
+                    (summary.sgpa != null ? Number(summary.sgpa) : null);
+                  const computedCgpa =
+                    summary.cgpa != null
+                      ? Number(summary.cgpa)
+                      : cgpaStats.cgpa;
+
+                  const registeredSemesterCredits =
+                    activeSemesterSubjects.reduce((sum, item) => {
+                      const c = Number(item.credits);
+                      return Number.isFinite(c) && c > 0 ? sum + c : sum;
+                    }, 0) || summary.totalCredits;
+
+                  const hasBacklog =
+                    records.some((r) => r.grade_letter === "F") ||
+                    facultyAssessments.some(
+                      (a) => calculateIaResults(a).gradeLetter === "F",
+                    );
 
                   const gradeColor = (letter) => {
                     if (!letter) return "";
@@ -1255,12 +1361,14 @@ export default function StudentDashboard({
                             </div>
                           </div>
                           <span className="kpi-value kpi-primary">
-                            {summary.sgpa != null
-                              ? Number(summary.sgpa).toFixed(2)
+                            {computedSgpa != null
+                              ? computedSgpa.toFixed(2)
                               : "—"}
                           </span>
                           <span className="kpi-sub">
-                            Out of 10.00 Grade Points
+                            {computedCgpa != null
+                              ? `Overall CGPA: ${computedCgpa.toFixed(2)}`
+                              : "Out of 10.00 Grade Points"}
                           </span>
                         </div>
 
@@ -1295,7 +1403,7 @@ export default function StudentDashboard({
                             </div>
                           </div>
                           <span className="kpi-value kpi-neutral">
-                            {summary.totalCredits ?? "—"}
+                            {registeredSemesterCredits ?? "—"}
                           </span>
                           <span className="kpi-sub">
                             Registered this semester
@@ -1522,6 +1630,51 @@ export default function StudentDashboard({
                               )}
                             </tbody>
                             <tfoot>
+                              {facultyAssessments.length > 0 && (
+                                <tr className="tfoot-summary-row faculty-report-gpa-row">
+                                  <td colSpan={13}>
+                                    <div className="student-report-gpa-bar">
+                                      <div className="student-report-gpa-title">
+                                        {selectedSemester
+                                          ? `Semester ${selectedSemester} Academic Summary`
+                                          : "Academic Summary"}
+                                      </div>
+                                      <div className="student-report-gpa-pills">
+                                        <span className="tfoot-pill">
+                                          Total Credits:{" "}
+                                          {sgpaStats.eligibleCount > 0
+                                            ? Number(
+                                                sgpaStats.totalCredits.toFixed(2),
+                                              )
+                                            : (registeredSemesterCredits ?? "—")}
+                                        </span>
+                                        <span className="tfoot-pill">
+                                          Total (Credits × Grade Pt):{" "}
+                                          {sgpaStats.eligibleCount > 0
+                                            ? Number(
+                                                sgpaStats.totalWeightedPoints.toFixed(
+                                                  2,
+                                                ),
+                                              )
+                                            : "—"}
+                                        </span>
+                                        <span className="tfoot-sgpa-badge">
+                                          SGPA:{" "}
+                                          {computedSgpa != null
+                                            ? computedSgpa.toFixed(2)
+                                            : "—"}
+                                        </span>
+                                        <span className="tfoot-cgpa-badge">
+                                          CGPA:{" "}
+                                          {computedCgpa != null
+                                            ? computedCgpa.toFixed(2)
+                                            : "—"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
                               <tr>
                                 <td
                                   colSpan={13}
@@ -1727,8 +1880,17 @@ export default function StudentDashboard({
                                   <td className="td-center">
                                     <span className="tfoot-sgpa-badge">
                                       SGPA:{" "}
-                                      {summary.sgpa != null
-                                        ? Number(summary.sgpa).toFixed(2)
+                                      {computedSgpa != null
+                                        ? computedSgpa.toFixed(2)
+                                        : "—"}
+                                    </span>
+                                    <span
+                                      className="tfoot-cgpa-badge"
+                                      style={{ marginLeft: "6px" }}
+                                    >
+                                      CGPA:{" "}
+                                      {computedCgpa != null
+                                        ? computedCgpa.toFixed(2)
                                         : "—"}
                                     </span>
                                   </td>

@@ -223,6 +223,7 @@ export default function FacultyAchievementsTab({
     applicationNumber: "",
     filedDate: "",
     publishedDate: "",
+    grantedDate: "",
     status: "Published",
     patentType: "Utility",
     certificateName: "",
@@ -254,6 +255,10 @@ export default function FacultyAchievementsTab({
     }
     if (!patentFormData.applicationNumber.trim()) {
       showToast("Please enter the Application Number");
+      return;
+    }
+    if (!patentFormData.publishedDate) {
+      showToast("Please select the Patent Published Date");
       return;
     }
 
@@ -1313,10 +1318,7 @@ export default function FacultyAchievementsTab({
                                 <option value="Web of Science">
                                   Web of Science (WoS)
                                 </option>
-                                <option value="IEEE Xplore">IEEE Xplore</option>
-                                <option value="Google Scholar">
-                                  Google Scholar
-                                </option>
+                               
                                 <option value="Other">
                                   Other Peer-Reviewed
                                 </option>
@@ -1387,7 +1389,7 @@ export default function FacultyAchievementsTab({
                               type="submit"
                               className="btn-primary-action"
                             >
-                              <span>Save Publication</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -1574,6 +1576,7 @@ export default function FacultyAchievementsTab({
                               "Application Number": pat.applicationNumber || "",
                               "Filed Date": pat.filedDate || "",
                               "Published Date": pat.publishedDate || "",
+                              "Patent Granted Date": pat.grantedDate || "",
                               Status: pat.status || "",
                               "Patent Type": pat.patentType || "",
                               Certificate: pat.certificateName || "",
@@ -1717,13 +1720,31 @@ export default function FacultyAchievementsTab({
 
                             {/* 7. Patent Published Date */}
                             <div className="pub-form-field">
-                              <label className="pub-field-label">
-                                Patent Published Date
+                              <label className="pub-field-label" htmlFor="patentPublishedDate">
+                                Patent Published Date{" "}
+                                <span className="req-star">*</span>
                               </label>
                               <input
+                                id="patentPublishedDate"
                                 type="date"
                                 name="publishedDate"
                                 value={patentFormData.publishedDate}
+                                onChange={handlePatentFormChange}
+                                className="pub-form-input"
+                                required
+                              />
+                            </div>
+
+                            {/* 8. Patent Granted Date (Optional) */}
+                            <div className="pub-form-field">
+                              <label className="pub-field-label" htmlFor="patentGrantedDate">
+                                Patent Granted Date
+                              </label>
+                              <input
+                                id="patentGrantedDate"
+                                type="date"
+                                name="grantedDate"
+                                value={patentFormData.grantedDate}
                                 onChange={handlePatentFormChange}
                                 className="pub-form-input"
                               />
@@ -1798,7 +1819,7 @@ export default function FacultyAchievementsTab({
                               type="submit"
                               className="btn-primary-action"
                             >
-                              <span>Save Patent</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -2208,18 +2229,19 @@ export default function FacultyAchievementsTab({
                           </div>
 
                           <div className="pub-form-actions">
+                            
+                            <button
+                              type="submit"
+                              className="btn-primary-action"
+                            >
+                              <span>Save</span>
+                            </button>
                             <button
                               type="button"
                               className="btn-secondary-action"
                               onClick={() => setShowAddFundingForm(false)}
                             >
                               Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              className="btn-primary-action"
-                            >
-                              <span>Submit Funding Details</span>
                             </button>
                           </div>
                         </form>
@@ -2509,9 +2531,11 @@ export default function FacultyAchievementsTab({
                                 <option value="Course Work Completion">Course Work Completion</option>
                                 <option value="Progress Report">Progress Report</option>
                                 <option value="Colloquium">Colloquium</option>
+                                <option value="Colloquium">Open Seminar 1</option>
+                                <option value="Colloquium">Open Seminar 2</option>
                                 <option value="Pre-Synopsis">Pre-Synopsis</option>
                                 <option value="Thesis Submission">Thesis Submission</option>
-                                <option value="Awards">Awards</option>
+                                <option value="Awards">Awarded</option>
                               </select>
                             </div>
 
@@ -2556,7 +2580,7 @@ export default function FacultyAchievementsTab({
 
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <span>Save Research Record</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -2863,7 +2887,7 @@ export default function FacultyAchievementsTab({
 
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <span>Save Award</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -3171,7 +3195,7 @@ export default function FacultyAchievementsTab({
 
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <span>Save Workshop</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -3478,7 +3502,7 @@ export default function FacultyAchievementsTab({
 
                           <div className="pub-form-actions">
                             <button type="submit" className="btn-primary-action">
-                              <span>Save FDP</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -3743,7 +3767,7 @@ export default function FacultyAchievementsTab({
                                 className="pub-form-input pub-form-select"
                                 required
                               >
-                                <option value="BOI">BOI</option>
+                                <option value="BOI">BOE</option>
                                 <option value="BOS">BOS</option>
                                 <option value="Academic Senate">
                                   Academic Senate
@@ -3844,7 +3868,7 @@ export default function FacultyAchievementsTab({
                               type="submit"
                               className="btn-primary-action"
                             >
-                              <span>Save Responsibility</span>
+                              <span>Save</span>
                             </button>
                             <button
                               type="button"
@@ -4229,6 +4253,9 @@ export default function FacultyAchievementsTab({
                                   )}
                                   {pat.publishedDate && (
                                     <> • Published Date: <strong>{pat.publishedDate}</strong></>
+                                  )}
+                                  {pat.grantedDate && (
+                                    <> • Patent Granted Date: <strong>{pat.grantedDate}</strong></>
                                   )}
                                 </p>
                                 <div className="scholar-item-footer">
@@ -4849,6 +4876,10 @@ export default function FacultyAchievementsTab({
                     [
                       "Patent Published Date",
                       achievementViewRecord.data.publishedDate,
+                    ],
+                    [
+                      "Patent Granted Date",
+                      achievementViewRecord.data.grantedDate,
                     ],
                     ["Status", achievementViewRecord.data.status],
                     ["Patent Type", achievementViewRecord.data.patentType],

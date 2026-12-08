@@ -3,7 +3,10 @@ import { CalendarDays, Clock } from "lucide-react";
 import ajietLogo from "../assets/ajiet-logo.png";
 import "./InstitutionalHeader.css";
 
-export default function InstitutionalHeader({ className = "" }) {
+export default function InstitutionalHeader({
+  className = "",
+  onLogoClick = null,
+}) {
   const [now, setNow] = useState(() => new Date());
   const headerRef = useRef(null);
   const [headerSpace, setHeaderSpace] = useState(0);
@@ -46,12 +49,31 @@ export default function InstitutionalHeader({ className = "" }) {
       <header ref={headerRef} className={`erp-masthead ${className}`.trim()}>
         <div className="masthead-main-row">
           <div className="masthead-logo-col">
-            <img
-              src={ajietLogo}
-              alt="AJIET Emblem"
-              className="masthead-logo-img"
-            />
-            <span className="masthead-mobile-name">AJIET</span>
+            {onLogoClick ? (
+              <button
+                type="button"
+                className="masthead-logo-btn"
+                onClick={onLogoClick}
+                title="Back to Login"
+                aria-label="Back to Login"
+              >
+                <img
+                  src={ajietLogo}
+                  alt="AJIET Emblem"
+                  className="masthead-logo-img"
+                />
+                <span className="masthead-mobile-name">AJIET</span>
+              </button>
+            ) : (
+              <>
+                <img
+                  src={ajietLogo}
+                  alt="AJIET Emblem"
+                  className="masthead-logo-img"
+                />
+                <span className="masthead-mobile-name">AJIET</span>
+              </>
+            )}
           </div>
           <div className="masthead-text-col">
             <h1 className="masthead-college-name">

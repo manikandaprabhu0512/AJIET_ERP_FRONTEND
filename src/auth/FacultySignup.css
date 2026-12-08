@@ -6,10 +6,10 @@
    ==================================================== */
 
 .faculty-signup-container {
-  --erp-navy: #042d57;
-  --erp-navy-dark: #021a35;
-  --erp-navy-light: #0d4b8a;
-  --erp-blue-action: #0284c7;
+  --erp-navy: #047857;
+  --erp-navy-dark: #065f46;
+  --erp-navy-light: #059669;
+  --erp-blue-action: #059669;
   --erp-bg-neutral: #f1f5f9;
   --erp-card-bg: #ffffff;
   --erp-border: #cbd5e1;
@@ -27,7 +27,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: #f4f6fa;
+  background-color: #d1fae5;
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
@@ -142,7 +142,7 @@
 }
 
 .faculty-signup-container .step-bubble.completed .bubble-num {
-  background: #e0effe;
+  background: #d1fae5;
   color: var(--erp-navy);
 }
 
@@ -165,31 +165,49 @@
 .faculty-signup-container .signup-intro-banner {
   background: #ffffff;
   border: 1px solid var(--erp-border);
-  border-left: 5px solid var(--erp-navy);
   border-radius: 6px;
-  padding: 22px 26px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .faculty-signup-container .intro-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #e0effe;
+  background: #d1fae5;
   color: var(--erp-navy);
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.3px;
   margin-bottom: 8px;
 }
 
+.faculty-signup-container .signup-intro-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.faculty-signup-container .signup-intro-heading-row .intro-title {
+  margin: 0;
+}
+
+.faculty-signup-container .signup-top-back-btn {
+  flex-shrink: 0;
+}
+
 .faculty-signup-container .intro-title {
-  font-size: 1.45rem;
+  font-size: 1.55rem;
   font-weight: 600;
-  color: #0369a1;
+  color: var(--erp-navy);
   margin: 0 0 6px 0;
+  letter-spacing: -0.3px;
 }
 
 .faculty-signup-container .intro-description {
@@ -219,12 +237,12 @@
 }
 
 .faculty-signup-container .step-num {
-  width: 18px;
-  height: 18px;
-  background: #0369a1;
+  width: 20px;
+  height: 20px;
+  background: #047857;
   color: #ffffff;
   border-radius: 50%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.72rem;
@@ -237,44 +255,78 @@
 .faculty-signup-container .faculty-actual-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
 }
 
 .faculty-signup-container .form-card-section {
+  --faculty-card-block-padding: 24px;
+  --faculty-card-inline-padding: 28px;
   background: #ffffff;
   border: 1px solid var(--erp-border);
   border-radius: 6px;
-  padding: 22px 24px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+  padding: var(--faculty-card-block-padding) var(--faculty-card-inline-padding);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.faculty-signup-container .faculty-actual-form .form-card-section {
+  overflow: hidden;
+}
+
+.faculty-signup-container
+  .faculty-actual-form
+  .form-card-section
+  > .section-header-row {
+  margin: calc(-1 * var(--faculty-card-block-padding))
+    calc(-1 * var(--faculty-card-inline-padding)) 24px;
+  padding: 14px 20px;
+  background: #047857;
+  color: #ffffff;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--erp-border);
+}
+
+.faculty-signup-container .faculty-actual-form .section-header-text {
+  flex: 0 1 auto;
+  text-align: left;
+}
+
+.faculty-signup-container .faculty-actual-form .section-title {
+  color: #ffffff;
+}
+
+.faculty-signup-container .faculty-actual-form .section-subtitle {
+  color: #d1fae5;
+}
+
+.faculty-signup-container .faculty-actual-form .section-badge-num {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  flex-shrink: 0;
 }
 
 .faculty-signup-container .section-header-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .faculty-signup-container .section-badge-num {
-  width: 32px;
-  height: 32px;
-  background: #0369a1;
+  background: #047857;
   color: #ffffff;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.88rem;
   font-weight: 800;
-  flex-shrink: 0;
+  font-size: 0.85rem;
+  padding: 4px 10px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
 }
 
 .faculty-signup-container .section-title {
-  font-size: 1.08rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  color: #0369a1;
+  color: #047857;
   margin: 0;
 }
 
@@ -326,8 +378,8 @@
 .faculty-signup-container .edu-subheading-divider .sub-tag {
   font-size: 0.72rem;
   font-weight: 600;
-  background: #e0effe;
-  color: var(--erp-navy-light);
+  background: #d1fae5;
+  color: var(--erp-navy);
   padding: 2px 8px;
   border-radius: 4px;
 }
@@ -413,7 +465,7 @@
 .faculty-signup-container .form-select:focus,
 .faculty-signup-container .form-textarea:focus {
   border-color: var(--erp-navy-light);
-  box-shadow: 0 0 0 3px rgba(13, 75, 138, 0.12);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
 }
 
 .faculty-signup-container .form-input.error,
@@ -502,7 +554,7 @@
 
 .faculty-signup-container .file-upload-bar:hover {
   border-color: var(--erp-navy);
-  background: #f0f7ff;
+  background: #ecfdf5;
 }
 
 .faculty-signup-container .file-upload-bar .upload-bar-left {
@@ -521,7 +573,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--erp-navy);
-  background: #e0effe;
+  background: #d1fae5;
   padding: 3px 8px;
   border-radius: 3px;
   flex-shrink: 0;
@@ -562,8 +614,8 @@
 
 .faculty-signup-container .membership-check-card.checked {
   border-color: var(--erp-navy-light);
-  background: #eff6ff;
-  box-shadow: 0 1px 4px rgba(13, 75, 138, 0.08);
+  background: #ecfdf5;
+  box-shadow: 0 1px 4px rgba(5, 150, 105, 0.1);
 }
 
 .faculty-signup-container .membership-checkbox {
@@ -949,7 +1001,7 @@
 
 .faculty-signup-container .file-upload-card:hover {
   border-color: var(--erp-navy-light);
-  background: #f0f7ff;
+  background: #ecfdf5;
 }
 
 .faculty-signup-container .file-hidden-input {
@@ -1066,7 +1118,7 @@
 .faculty-signup-container .faculty-main-content {
   width: var(--institutional-content-width, 95%);
   max-width: none;
-  padding: 24px 0 60px;
+  padding: 10px 0 60px;
 }
 
 .faculty-signup-container .faculty-registration-actions {
@@ -1106,7 +1158,7 @@
 }
 
 .faculty-signup-container .signup-intro-banner {
-  padding: 24px 28px;
+  padding: 0;
   border: 1px solid var(--erp-border);
   border-radius: 6px;
   overflow: hidden;
@@ -1122,8 +1174,9 @@
   justify-content: center;
   gap: 10px;
   padding: 14px 20px;
-  background: var(--erp-navy);
+  background: #047857;
   color: white;
+  border-bottom: 1px solid var(--erp-border);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.4px;
@@ -1148,7 +1201,9 @@
   gap: 28px;
 }
 .faculty-signup-container .form-card-section {
-  padding: 24px 28px;
+  --faculty-card-block-padding: 24px;
+  --faculty-card-inline-padding: 28px;
+  padding: var(--faculty-card-block-padding) var(--faculty-card-inline-padding);
   border: 1px solid var(--erp-border);
   border-radius: 6px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -1229,7 +1284,9 @@
     grid-column: 1 / -1;
   }
   .faculty-signup-container .form-card-section {
-    padding: 18px 16px;
+    --faculty-card-block-padding: 18px;
+    --faculty-card-inline-padding: 16px;
+    padding: var(--faculty-card-block-padding) var(--faculty-card-inline-padding);
   }
   .faculty-signup-container .intro-title {
     font-size: 1.3rem;
@@ -1254,6 +1311,33 @@
   font-size: 12px;
   line-height: 1.5;
   color: #64748b;
+}
+
+.faculty-signup-container .experience-ym-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.faculty-signup-container .experience-ym-unit-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.faculty-signup-container .experience-ym-unit-field .form-input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.faculty-signup-container .experience-ym-unit {
+  position: absolute;
+  right: 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+  user-select: none;
 }
 
 .faculty-signup-container .form-input.experience-category-locked:disabled {
