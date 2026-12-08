@@ -1,3 +1,4 @@
+import { CLASS_SCHEDULE, attendanceClock, availableAttendancePeriods } from "../../../utils/attendancePeriods";
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { Check, Download, Upload } from "lucide-react";
@@ -30,15 +31,7 @@ const IA_MARK_COLUMNS = [
 ];
 const IA_TABLE_COLUMN_COUNT = IA_MARK_COLUMNS.length + 3;
 
-const CLASS_SCHEDULE = [
-  { classNo: 1, time: "9:00am - 9:55am" },
-  { classNo: 2, time: "9:55am - 10:50am" },
-  { classNo: 3, time: "11:10am - 12:05pm" },
-  { classNo: 4, time: "12:05pm - 1:00pm" },
-  { classNo: 5, time: "2:00pm - 2:55pm" },
-  { classNo: 6, time: "3:05pm - 4:00pm" },
-  { classNo: 7, time: "4:00pm - 4:55pm" },
-];
+
 
 export default function FacultySubjectDetailsTab({
   authToken,
@@ -58,8 +51,9 @@ export default function FacultySubjectDetailsTab({
   const [subjectAssessmentTab, setSubjectAssessmentTab] =
     useState("attendance");
   const [attendanceDate, setAttendanceDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
+    attendanceClock().date,
   );
+  const [attendanceNow, setAttendanceNow] = useState(() => new Date());
   const [attendanceTime, setAttendanceTime] = useState(CLASS_SCHEDULE[0].time);
   const [attendancePeriod, setAttendancePeriod] = useState(1);
   const [dailyAttendanceStatus, setDailyAttendanceStatus] = useState({});
@@ -89,6 +83,24 @@ export default function FacultySubjectDetailsTab({
     setSubjectStatus(message ? { message, isError } : null);
   const isAssessmentSubmitting =
     isSubmittingAttendance || isSubmittingIaMarks;
+
+  const today = attendanceClock(attendanceNow).date;
+  const availablePeriods = availableAttendancePeriods(attendanceDate, attendanceNow);
+  const hasAvailablePeriod = availablePeriods.some((item) => item.classNo === attendancePeriod);
+
+  useEffect(() => {
+    const refreshClock = () => setAttendanceNow(new Date());
+    const timer = window.setInterval(refreshClock, 15000);
+    window.addEventListener("focus", refreshClock);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshClock); };
+  }, []);
+
+  useEffect(() => {
+    const periods = availableAttendancePeriods(attendanceDate, attendanceNow);
+    const selected = periods.find((item) => item.classNo === attendancePeriod) || periods.at(-1);
+    setAttendancePeriod(selected?.classNo || 0);
+    setAttendanceTime(selected?.time || "");
+  }, [attendanceDate, attendanceNow, attendancePeriod]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -357,6 +369,11 @@ export default function FacultySubjectDetailsTab({
   const handleAttendanceSubmit = async (event) => {
     event.preventDefault();
     if (!selectedSubject || !authToken || subjectRoster.length === 0) return;
+
+    if (!availableAttendancePeriods(attendanceDate).some((period) => period.classNo === attendancePeriod)) {
+      setSubjectFormStatus("Select today or an earlier date and a period that has already started.", true);
+      return;
+    }
 
     const students = subjectRoster.map((record) => {
       const attendanceKey = `${selectedSubject.id}-${attendanceDate}-${record.studentId}`;
@@ -688,17 +705,23 @@ export default function FacultySubjectDetailsTab({
                       <input
                         type="date"
                         value={attendanceDate}
+                        max={today}
                         disabled={isAssessmentSubmitting}
-                        onChange={(event) =>
-                          setAttendanceDate(event.target.value)
-                        }
+                        onChange={(event) => {
+                          const date = event.target.value;
+                          if (date > attendanceClock().date) {
+                            setSubjectFormStatus("Attendance cannot be entered for a future date.", true);
+                            return;
+                          }
+                          setAttendanceDate(date);
+                        }}
                       />
                     </label>
                     <label>
                       Time
                       <select
-                        value={attendanceTime}
-                        disabled={isAssessmentSubmitting}
+                        value={hasAvailablePeriod ? attendanceTime : ""}
+                        disabled={isAssessmentSubmitting || availablePeriods.length === 0}
                         onChange={(event) => {
                           const period = CLASS_SCHEDULE.find(
                             (item) => item.time === event.target.value,
@@ -707,10 +730,11 @@ export default function FacultySubjectDetailsTab({
                           if (period) setAttendancePeriod(period.classNo);
                         }}
                       >
-                        {CLASS_SCHEDULE.map((period) => (
+                        {availablePeriods.length === 0 && <option value="">No periods available yet</option>}
+                        {availablePeriods.map((period) => (
                           <React.Fragment key={period.classNo}>
                             <option value={period.time}>{period.time}</option>
-                            {period.classNo === 4 && (
+                            {period.classNo === 4 && availablePeriods.some((item) => item.classNo === 5) && (
                               <option disabled value="lunch-break">
                                 1:00pm - 2:00pm (Lunch Break)
                               </option>
@@ -722,15 +746,16 @@ export default function FacultySubjectDetailsTab({
                     <label>
                       Period
                       <select
-                        value={attendancePeriod}
-                        disabled={isAssessmentSubmitting}
+                        value={hasAvailablePeriod ? attendancePeriod : ""}
+                        disabled={isAssessmentSubmitting || availablePeriods.length === 0}
                         onChange={(event) => {
                           const period = Number(event.target.value);
                           setAttendancePeriod(period);
                           setAttendanceTime(CLASS_SCHEDULE[period - 1].time);
                         }}
                       >
-                        {CLASS_SCHEDULE.map((period) => (
+                        {availablePeriods.length === 0 && <option value="">No periods available yet</option>}
+                        {availablePeriods.map((period) => (
                           <option key={period.classNo} value={period.classNo}>
                             Period {period.classNo}
                           </option>
@@ -746,8 +771,8 @@ export default function FacultySubjectDetailsTab({
                           <th>USN</th>
                           <th>Student Name</th>
                           <th>
-                            Period {attendancePeriod}
-                            <small>{attendanceTime}</small>
+                            {hasAvailablePeriod ? `Period ${attendancePeriod}` : "No period available"}
+                            <small>{hasAvailablePeriod ? attendanceTime : ""}</small>
                             <small>
                               {new Date(
                                 `${attendanceDate}T00:00:00`,
@@ -797,6 +822,7 @@ export default function FacultySubjectDetailsTab({
                                     type="button"
                                     disabled={
                                       isAssessmentSubmitting ||
+                                      !hasAvailablePeriod ||
                                       subjectRosterLoading
                                     }
                                     className={`attendance-mark-button ${
@@ -856,11 +882,12 @@ export default function FacultySubjectDetailsTab({
                       <h3>Daily Delivery Report</h3>
                     </div>
                     <span className="delivery-period-pill">
-                      Period {attendancePeriod} · {attendanceTime}
+                      {hasAvailablePeriod ? `Period ${attendancePeriod} | ${attendanceTime}` : "No period has started yet"}
                     </span>
                   </div>
                   <div className="lesson-plan-grid">
-                    {[lessonExecution[attendancePeriod - 1]].map((lesson) => {
+                    {!hasAvailablePeriod && <p>Select a past date, or wait until today's first period starts at 9:00 AM.</p>}
+                    {(hasAvailablePeriod ? [lessonExecution[attendancePeriod - 1]] : []).map((lesson) => {
                       const index = attendancePeriod - 1;
                       return (
                         <article className="lesson-plan-card" key={index}>
@@ -957,6 +984,7 @@ export default function FacultySubjectDetailsTab({
                     className="subject-submit-button"
                     disabled={
                       isSubmittingAttendance ||
+                      !hasAvailablePeriod ||
                       subjectRosterLoading ||
                       subjectRoster.length === 0 ||
                       Boolean(subjectRosterError)

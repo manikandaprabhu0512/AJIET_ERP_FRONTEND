@@ -1,0 +1,15 @@
+.hod-reports .hod-report-body { padding: 22px; }
+.hod-reports .hod-report-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px; }
+.hod-reports .hod-report-filters .allotment-form-field { min-width: 0; }
+.hod-reports .hod-report-help { margin: 18px 0; color: #64748b; font-size: 13px; line-height: 1.6; }
+.hod-reports .hod-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; border-top: 1px solid #e2e8f0; padding-top: 18px; }
+.hod-reports .hod-report-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.hod-reports .hod-report-empty { padding: 40px 20px; margin-top: 20px; border: 1px dashed #cbd5e1; border-radius: 8px; color: #64748b; text-align: center; }
+.hod-reports .hod-report-table { margin-top: 24px; }
+.hod-reports .hod-report-table h4 { margin-bottom: 12px; }
+@media (max-width: 1000px) { .hod-reports .hod-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .hod-reports .hod-report-filters { grid-template-columns: minmax(0, 1fr); }
+  .hod-reports .hod-report-body { padding: 16px; }
+  .hod-reports .hod-report-actions button { width: 100%; }
+}

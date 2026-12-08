@@ -1,0 +1,39 @@
+.hod-activities .hod-activities-body { padding: 22px; }
+.hod-activities .hod-activities-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+.hod-activities .hod-activities-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid #dbe5f1; border-radius: 8px; background: #f8fafc; color: #334155; font: inherit; cursor: pointer; }
+.hod-activities .hod-activities-tabs button.active { background: #0369a1; border-color: #0369a1; color: #fff; }
+.hod-activities .hod-activities-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px; margin-bottom: 20px; }
+.hod-activities .hod-activities-table { min-width: 950px; }
+.hod-activities .hod-activities-table small { display: block; margin-top: 5px; color: #64748b; }
+.hod-activities .hod-activities-table td { white-space: normal; overflow-wrap: anywhere; }
+.hod-activities .hod-activities-table button { display: inline-flex; align-items: center; gap: 6px; }
+.hod-activities .hod-activities-feedback { padding: 20px 0; color: #b91c1c; }
+.hod-activity-dialog { position: fixed; inset: 0; margin: auto; width: min(900px, calc(100vw - 40px)); max-height: min(88dvh, 900px); padding: 0; overflow: hidden; border: 1px solid #dbe5f1; border-radius: 16px; color: #0f172a; background: white; box-shadow: 0 24px 80px #0f172a50; box-sizing: border-box; }
+.hod-activity-dialog { font-family: 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.6; letter-spacing: normal; text-align: left; }
+.hod-activity-dialog[open] { display: flex; flex-direction: column; }
+.hod-activity-dialog::backdrop { background: #0f172a80; backdrop-filter: blur(3px); }
+.hod-activity-dialog-heading { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px; background: #042d57; color: white; }
+.hod-activity-dialog-heading span { display: inline-block; font-size: 14px; color: #d5ebff; font-weight: 600; }
+.hod-activity-dialog-heading h3 { margin: 6px 0 0; color: white; font-family: inherit; font-size: 24px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.hod-activity-dialog-heading button { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #ffffff40; color: white; background: #ffffff15; border-radius: 8px; cursor: pointer; }
+.hod-activity-dialog-heading button:hover { background: #ffffff30; }
+.hod-activity-dialog-heading button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.hod-activity-dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px; }
+.hod-activity-owner { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; background: #f1f6fb; border-radius: 8px; }
+.hod-activity-owner strong { font-size: 18px; font-weight: 700; color: #172239; line-height: 1.5; }
+.hod-activity-owner span { padding: 3px 10px; border: 1px solid #d6e3f0; border-radius: 6px; background: #fff; color: #355371; font-size: 14px; font-weight: 600; }
+.hod-activity-dialog-body dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; margin: 24px 0; }
+.hod-activity-dialog-body dl > div { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid #edf1f6; }
+.hod-activity-dialog-body dt { color: #475569; font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.5; margin-bottom: 6px; }
+.hod-activity-dialog-body dd { margin: 0; font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1.6; color: #172239; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.hod-activity-certificate { margin-top: 24px; }
+.hod-activity-certificate h4 { margin: 0 0 12px; font-family: inherit; font-size: 17px; font-weight: 700; color: #042d57; }
+.hod-activity-certificate img { display: block; width: 100%; max-height: 45dvh; height: auto; object-fit: contain; padding: 12px; box-sizing: border-box; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+@media (max-width: 1000px) { .hod-activities .hod-activities-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .hod-activities .hod-activities-body, .hod-activity-dialog-body, .hod-activity-dialog-heading { padding: 16px; }
+  .hod-activities .hod-activities-filters, .hod-activity-dialog-body dl { grid-template-columns: minmax(0, 1fr); }
+  .hod-activities .hod-activities-tabs button { flex: 1; justify-content: center; }
+  .hod-activity-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 32px); border-radius: 12px; }
+  .hod-activity-dialog-heading h3 { font-size: 21px; }
+}

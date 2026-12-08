@@ -444,3 +444,53 @@
     transition: none !important;
   }
 }
+.faculty-workspace-container .timetable-preview {
+  margin: 24px 0 0;
+  border: 1px solid #dbe5f1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.faculty-workspace-container .timetable-preview figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #dbe5f1;
+  color: #334155;
+  font-size: 14px;
+}
+.faculty-workspace-container .timetable-preview figcaption span,
+.faculty-workspace-container .timetable-upload-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+}
+.faculty-workspace-container .timetable-image-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.faculty-workspace-container .timetable-pdf-preview {
+  display: block;
+  width: 100%;
+  height: clamp(400px, 72vh, 900px);
+  border: 0;
+}
+.faculty-workspace-container .timetable-preview > p,
+.faculty-workspace-container .timetable-pdf-preview > p {
+  padding: 20px;
+}
+.faculty-workspace-container .timetable-preview-empty {
+  padding: 32px 20px;
+  margin-top: 20px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #64748b;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.6;
+}

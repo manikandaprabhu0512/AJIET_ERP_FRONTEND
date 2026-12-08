@@ -1,63 +1,74 @@
-import React, { useState } from "react";
-import { Check, Eye } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { getFacultyTimetableApi, uploadFacultyTimetableApi } from "../../../services/apiService";
+import { Check } from "lucide-react";
 
 export default function FacultyTimetableTab({
   timetableUploads,
   setTimetableUploads,
-  timetableSubmissions,
-  setTimetableSubmissions,
+  authToken,
   showToast,
 }) {
   const [timetableAcademicYear, setTimetableAcademicYear] = useState("2026-27");
   const [timetableSemester, setTimetableSemester] = useState("Odd");
 
+  const [savedTimetables, setSavedTimetables] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const toast = useRef(showToast);
+  toast.current = showToast;
   const timetableKey = `${timetableAcademicYear}-${timetableSemester}`;
   const selectedTimetableFile = timetableUploads[timetableKey];
-  const isTimetableSubmitted = Boolean(timetableSubmissions[timetableKey]);
+  const savedTimetable = savedTimetables[timetableKey];
+  const isTimetableSubmitted = Boolean(savedTimetable && !selectedTimetableFile);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLoading(true);
+    setLoadError(false);
+    getFacultyTimetableApi(timetableAcademicYear, timetableSemester, authToken, controller.signal)
+      .then((record) => {
+        if (active) setSavedTimetables((prev) => ({ ...prev, [timetableKey]: record }));
+      })
+      .catch((error) => {
+        if (active && error.name !== "AbortError") {
+          setLoadError(true);
+          toast.current(error.message);
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [timetableAcademicYear, timetableSemester, timetableKey, authToken]);
 
   const handleTimetableUpload = (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
-
-    setTimetableUploads((prev) => ({
-      ...prev,
-      [timetableKey]: file,
-    }));
-    setTimetableSubmissions((prev) => ({
-      ...prev,
-      [timetableKey]: false,
-    }));
     event.target.value = "";
-    showToast(
-      `Time table uploaded for ${timetableAcademicYear} (${timetableSemester} Semester).`,
-    );
-  };
-
-  const handleSubmitTimetable = () => {
-    if (!selectedTimetableFile) {
-      showToast("Upload a timetable before submitting.");
+    if (!file) return;
+    if (!["application/pdf", "image/png", "image/jpeg"].includes(file.type) || file.size > 5 * 1024 * 1024 || !file.size) {
+      showToast("Choose a PDF, PNG, or JPEG timetable up to 5 MB.");
       return;
     }
-
-    setTimetableSubmissions((prev) => ({
-      ...prev,
-      [timetableKey]: true,
-    }));
-    showToast(
-      `Time table submitted for ${timetableAcademicYear} (${timetableSemester} Semester).`,
-    );
+    setTimetableUploads((prev) => ({ ...prev, [timetableKey]: file }));
   };
 
-  const handleViewTimetable = () => {
-    if (!selectedTimetableFile) return;
-
-    const fileUrl = URL.createObjectURL(selectedTimetableFile);
-    const previewLink = document.createElement("a");
-    previewLink.href = fileUrl;
-    previewLink.target = "_blank";
-    previewLink.rel = "noopener noreferrer";
-    previewLink.click();
-    window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+  const handleSubmitTimetable = async () => {
+    if (!selectedTimetableFile || saving || loading) return;
+    setSaving(true);
+    try {
+      const record = await uploadFacultyTimetableApi(timetableAcademicYear, timetableSemester, selectedTimetableFile, authToken);
+      setSavedTimetables((prev) => ({ ...prev, [timetableKey]: record }));
+      setTimetableUploads((prev) => {
+        const next = { ...prev };
+        delete next[timetableKey];
+        return next;
+      });
+      showToast(`Time table saved for ${timetableAcademicYear} (${timetableSemester} Semester).`);
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -66,7 +77,7 @@ export default function FacultyTimetableTab({
         <div>
           <h2 className="toolbar-heading">Time Table</h2>
           <p className="toolbar-subheading">
-            Select an academic year and semester to upload or view its timetable.
+            Select an academic year and semester to see or update its timetable.
           </p>
         </div>
       </div>
@@ -84,6 +95,7 @@ export default function FacultyTimetableTab({
               id="timetable-academic-year"
               className="pub-form-input pub-form-select"
               value={timetableAcademicYear}
+              disabled={saving}
               onChange={(event) => setTimetableAcademicYear(event.target.value)}
             >
               <option value="2026-27">2026-27</option>
@@ -101,6 +113,7 @@ export default function FacultyTimetableTab({
               id="timetable-semester"
               className="pub-form-input pub-form-select"
               value={timetableSemester}
+              disabled={saving}
               onChange={(event) => setTimetableSemester(event.target.value)}
             >
               <option value="Odd">Odd</option>
@@ -118,14 +131,17 @@ export default function FacultyTimetableTab({
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
               onChange={handleTimetableUpload}
+              disabled={saving || loading || loadError}
             />
+            <span className="timetable-upload-hint">PDF, PNG, or JPEG up to 5 MB. Click Submit to save.</span>
           </div>
         </div>
 
         <div className="timetable-actions">
           <p className="timetable-file-status" aria-live="polite">
-            {selectedTimetableFile
-              ? `Uploaded: ${selectedTimetableFile.name}`
+            {loading ? "Loading saved timetable..." : loadError ? "Unable to load timetable. Reopen this tab to retry."
+              : selectedTimetableFile ? `Selected: ${selectedTimetableFile.name} (not submitted)`
+              : savedTimetable ? `Uploaded: ${savedTimetable.fileName}`
               : "No timetable uploaded for this academic year and semester."}
             {isTimetableSubmitted && (
               <span className="timetable-submitted-status">Submitted</span>
@@ -134,25 +150,63 @@ export default function FacultyTimetableTab({
           <div className="timetable-action-buttons">
             <button
               type="button"
-              className="btn-secondary-action"
-              onClick={handleViewTimetable}
-              disabled={!selectedTimetableFile}
-            >
-              <Eye size={14} />
-              <span>View</span>
-            </button>
-            <button
-              type="button"
               className="btn-primary-action"
               onClick={handleSubmitTimetable}
-              disabled={!selectedTimetableFile || isTimetableSubmitted}
+              disabled={loading || saving || loadError || !selectedTimetableFile || isTimetableSubmitted}
             >
               <Check size={14} />
-              <span>{isTimetableSubmitted ? "Submitted" : "Submit"}</span>
+              <span>{saving ? "Uploading..." : isTimetableSubmitted ? "Submitted" : savedTimetable ? "Replace Timetable" : "Submit"}</span>
             </button>
           </div>
         </div>
+        {!loading && !loadError && (
+          selectedTimetableFile || savedTimetable ? (
+            <TimetablePreview
+              key={timetableKey}
+              file={selectedTimetableFile}
+              record={savedTimetable}
+              label={`${timetableAcademicYear} | ${timetableSemester} Semester`}
+            />
+          ) : (
+            <div className="timetable-preview-empty">
+              No timetable uploaded for {timetableAcademicYear} ({timetableSemester} Semester).
+              Select a file and submit it to display it here.
+            </div>
+          )
+        )}
       </div>
     </section>
+  );
+}
+
+function TimetablePreview({ file, record, label }) {
+  const [draft, setDraft] = useState(null);
+  const [imageError, setImageError] = useState(false);
+  useEffect(() => {
+    if (!file) { setDraft(null); return; }
+    const url = URL.createObjectURL(file);
+    setDraft({ file, url });
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const source = file ? (draft?.file === file ? draft.url : null) : record?.url;
+  const mime = file?.type || record?.mimeType;
+  const isPdf = mime === "application/pdf" || (!mime && /\.pdf$/i.test(record?.fileName || ""));
+  useEffect(() => { setImageError(false); }, [source]);
+  return (
+    <figure className="timetable-preview">
+      <figcaption>
+        <strong>{label}</strong>
+        <span>{file ? "Preview | Not submitted" : "Saved timetable"}</span>
+      </figcaption>
+      {!source ? <p role="status">Preparing preview...</p> : isPdf ? (
+        <object className="timetable-pdf-preview" data={source} type="application/pdf" aria-label={`Timetable for ${label}`}>
+          <p>Your browser cannot display this PDF. <a href={source} target="_blank" rel="noopener noreferrer">Open the timetable PDF</a>.</p>
+        </object>
+      ) : imageError ? (
+        <p role="alert">Unable to display the timetable. <a href={source} target="_blank" rel="noopener noreferrer">Open the uploaded file</a>.</p>
+      ) : (
+        <img className="timetable-image-preview" src={source} alt={`Timetable for ${label}`} onError={() => setImageError(true)} />
+      )}
+    </figure>
   );
 }

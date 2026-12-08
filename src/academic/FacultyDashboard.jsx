@@ -71,7 +71,6 @@ export default function FacultyDashboard({
   // Active navigation tab for the seven Faculty Operations links.
   const [activeTab, setActiveTab] = useState("profile");
   const [timetableUploads, setTimetableUploads] = useState({});
-  const [timetableSubmissions, setTimetableSubmissions] = useState({});
 
   // Faculty Profile state
   const [registeredData, setRegisteredData] = useState(null);
@@ -612,8 +611,7 @@ export default function FacultyDashboard({
             <FacultyTimetableTab
               timetableUploads={timetableUploads}
               setTimetableUploads={setTimetableUploads}
-              timetableSubmissions={timetableSubmissions}
-              setTimetableSubmissions={setTimetableSubmissions}
+              authToken={authToken}
               showToast={showToast}
             />
           )}
