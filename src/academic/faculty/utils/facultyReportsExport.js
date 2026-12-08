@@ -230,7 +230,7 @@ export function exportConsolidatedAchievementReport({
         "Academic Year",
         "Patent Title & Application Number",
         "Applicant & Co-Applicants",
-        "Filing & Publication Timeline",
+        "Patent Dates & Timeline",
         "Status, Type & Certificate",
       ],
       patents.map((pat, idx) => [
@@ -238,7 +238,7 @@ export function exportConsolidatedAchievementReport({
         pdfSafe(pat.academicYear),
         `${pdfSafe(pat.title)}\nApp. No.: ${pdfSafe(pat.applicationNumber)}`,
         `Applicant: ${pdfSafe(pat.applicantName)}\nCo-Applicant(s): ${pdfSafe(pat.coApplicantName, "None")}`,
-        `Filed: ${pdfSafe(pat.filedDate)}\nPublished: ${pdfSafe(pat.publishedDate)}`,
+        `Filed: ${pdfSafe(pat.filedDate)}\nPublished: ${pdfSafe(pat.publishedDate)}\nGranted: ${pdfSafe(pat.grantedDate)}`,
         `Status: ${pdfSafe(pat.status)} (${pdfSafe(pat.patentType)})\nCertificate: ${pdfSafe(pat.certificateName, "Not Uploaded")}`,
       ]),
       { 0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 22 } },

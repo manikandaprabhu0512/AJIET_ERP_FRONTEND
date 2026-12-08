@@ -1,4 +1,12 @@
-import { EXPERIENCE_CATEGORIES, totalProfessionalExperience, designationExperienceCategory, experienceToday, validExperienceDate } from "../utils/facultyExperience";
+import {
+  EXPERIENCE_CATEGORIES,
+  combineYearsMonthsToDecimal,
+  designationExperienceCategory,
+  experienceToday,
+  formatYearsMonths,
+  sumExperienceYearsMonths,
+  validExperienceDate,
+} from "../utils/facultyExperience";
 import { phoneNumberError } from "../utils/phoneNumbers";
 import CountryCodeSelect from "../common/CountryCodeSelect";
 import InstitutionalHeader from "../common/InstitutionalHeader";
@@ -109,6 +117,46 @@ const POPULAR_BANKS = [
   "Axis Bank",
   "Kotak Mahindra Bank",
   "Other Bank",
+];
+
+const isValidIntRange = (val, max) => {
+  if (val === "" || val === undefined) return true;
+  if (!/^\d+$/.test(String(val).trim())) return false;
+  const num = Number(val);
+  return Number.isInteger(num) && num >= 0 && num <= max;
+};
+
+const FACULTY_EXPERIENCE_INPUTS = [
+  {
+    field: "teachingExpProf",
+    label: "Teaching Experience as Professor",
+    yearsPlaceholder: "0",
+  },
+  {
+    field: "teachingExpAssocProf",
+    label: "Teaching Experience as Associate Professor",
+    yearsPlaceholder: "0",
+  },
+  {
+    field: "teachingExpLecturerAsstProf",
+    label: "Teaching Experience as Lecturer / Asst. Professor",
+    yearsPlaceholder: "4",
+  },
+  {
+    field: "industryExpYears",
+    label: "Industry Experience",
+    yearsPlaceholder: "2",
+  },
+  {
+    field: "researchExpYears",
+    label: "Research Experience",
+    yearsPlaceholder: "3",
+  },
+  {
+    field: "otherExpYears",
+    label: "Any Other Experience",
+    yearsPlaceholder: "0",
+  },
 ];
 
 const isValidNumberRange = (val, max = 50) => {
@@ -234,6 +282,18 @@ const facultySignupZodSchema = z
         (v) => isValidNumberRange(v),
         "Enter valid experience (0 - 50 years).",
       ),
+    teachingExpProfYrs: z.string().optional(),
+    teachingExpProfMos: z.string().optional(),
+    teachingExpAssocProfYrs: z.string().optional(),
+    teachingExpAssocProfMos: z.string().optional(),
+    teachingExpLecturerAsstProfYrs: z.string().optional(),
+    teachingExpLecturerAsstProfMos: z.string().optional(),
+    industryExpYearsYrs: z.string().optional(),
+    industryExpYearsMos: z.string().optional(),
+    researchExpYearsYrs: z.string().optional(),
+    researchExpYearsMos: z.string().optional(),
+    otherExpYearsYrs: z.string().optional(),
+    otherExpYearsMos: z.string().optional(),
 
     // 4. Other Details (Section 04)
     mobile: z
@@ -262,7 +322,7 @@ const facultySignupZodSchema = z
       .min(1, "Aadhaar number is required.")
       .regex(/^\d{12}$/, "Aadhaar number must be strictly 12 digits."),
     linkedinProfile: z.string().optional(),
-    academiaProfile: z.string().optional(),
+    googleScholarProfile: z.string().optional(),
     researchGateProfile: z.string().optional(),
     firstYearTeacher: z.string().min(1, "First year teacher status is required."),
     biometricImpressionLht: z.string().optional(),
@@ -354,11 +414,23 @@ export default function FacultySignup({ onBackToLogin }) {
     experienceAsOfDate: experienceToday(),
     experienceCategory: "teachingExpLecturerAsstProf",
     teachingExpLecturerAsstProf: "0",
+    teachingExpLecturerAsstProfYrs: "0",
+    teachingExpLecturerAsstProfMos: "0",
     industryExpYears: "0",
+    industryExpYearsYrs: "0",
+    industryExpYearsMos: "0",
     teachingExpAssocProf: "0",
+    teachingExpAssocProfYrs: "0",
+    teachingExpAssocProfMos: "0",
     teachingExpProf: "0",
+    teachingExpProfYrs: "0",
+    teachingExpProfMos: "0",
     researchExpYears: "0",
+    researchExpYearsYrs: "0",
+    researchExpYearsMos: "0",
     otherExpYears: "0",
+    otherExpYearsYrs: "0",
+    otherExpYearsMos: "0",
 
     // 4. Other Details (Section 04)
     mobileCountryCode: "+91",
@@ -369,7 +441,7 @@ export default function FacultySignup({ onBackToLogin }) {
     pfNpsNumber: "",
     aadhaarNumber: "",
     linkedinProfile: "",
-    academiaProfile: "",
+    googleScholarProfile: "",
     researchGateProfile: "",
     firstYearTeacher: "No",
     biometricImpressionLht: "",
@@ -402,6 +474,60 @@ export default function FacultySignup({ onBackToLogin }) {
     setPhotoPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [profilePhoto]);
+
+  const handleExperiencePartChange = (field, part, rawValue) => {
+    const cleanValue = String(rawValue || "").replace(/[^\d]/g, "");
+    const yrsKey = `${field}Yrs`;
+    const mosKey = `${field}Mos`;
+
+    setFormData((prev) => {
+      const nextYrs = part === "Yrs" ? cleanValue : prev[yrsKey];
+      const nextMos = part === "Mos" ? cleanValue : prev[mosKey];
+      const combined = combineYearsMonthsToDecimal(nextYrs, nextMos);
+      return {
+        ...prev,
+        [yrsKey]: nextYrs,
+        [mosKey]: nextMos,
+        [field]: String(combined),
+      };
+    });
+
+    if (formErrors[field]) {
+      setFormErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[field];
+        return copy;
+      });
+    }
+  };
+
+  const handleExperienceBlur = (field) => {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+    const yrsVal = formData[`${field}Yrs`];
+    const mosVal = formData[`${field}Mos`];
+    if (!isValidIntRange(yrsVal, 50)) {
+      setFormErrors((prev) => ({
+        ...prev,
+        [field]: "Enter valid years (0 - 50).",
+      }));
+      return;
+    }
+    if (!isValidIntRange(mosVal, 11)) {
+      setFormErrors((prev) => ({
+        ...prev,
+        [field]: "Enter valid months (0 - 11).",
+      }));
+      return;
+    }
+    if (combineYearsMonthsToDecimal(yrsVal, mosVal) > 50) {
+      setFormErrors((prev) => ({
+        ...prev,
+        [field]: "Combined experience cannot exceed 50 years.",
+      }));
+      return;
+    }
+    handleBlur(field);
+  };
 
   const handleFieldChange = (field, value) => {
     setFormData((prev) => ({
@@ -468,6 +594,17 @@ export default function FacultySignup({ onBackToLogin }) {
     }
     const phoneError = phoneNumberError(formData.mobile, formData.mobileCountryCode);
     if (phoneError) errMap.mobile = phoneError;
+    for (const { field } of FACULTY_EXPERIENCE_INPUTS) {
+      const yrsVal = formData[`${field}Yrs`];
+      const mosVal = formData[`${field}Mos`];
+      if (!isValidIntRange(yrsVal, 50)) {
+        errMap[field] = "Enter valid years (0 - 50).";
+      } else if (!isValidIntRange(mosVal, 11)) {
+        errMap[field] = "Enter valid months (0 - 11).";
+      } else if (combineYearsMonthsToDecimal(yrsVal, mosVal) > 50) {
+        errMap[field] = "Combined experience cannot exceed 50 years.";
+      }
+    }
     return errMap;
   };
 
@@ -532,12 +669,42 @@ export default function FacultySignup({ onBackToLogin }) {
       // Experience Details
       experienceAsOfDate: formData.experienceAsOfDate,
       experienceCategory: formData.experienceCategory,
-      teachingExpLecturerAsstProf: formData.teachingExpLecturerAsstProf,
-      industryExpYears: formData.industryExpYears,
-      teachingExpAssocProf: formData.teachingExpAssocProf,
-      teachingExpProf: formData.teachingExpProf,
-      researchExpYears: formData.researchExpYears,
-      otherExpYears: formData.otherExpYears,
+      teachingExpLecturerAsstProf: String(
+        combineYearsMonthsToDecimal(
+          formData.teachingExpLecturerAsstProfYrs,
+          formData.teachingExpLecturerAsstProfMos,
+        ),
+      ),
+      industryExpYears: String(
+        combineYearsMonthsToDecimal(
+          formData.industryExpYearsYrs,
+          formData.industryExpYearsMos,
+        ),
+      ),
+      teachingExpAssocProf: String(
+        combineYearsMonthsToDecimal(
+          formData.teachingExpAssocProfYrs,
+          formData.teachingExpAssocProfMos,
+        ),
+      ),
+      teachingExpProf: String(
+        combineYearsMonthsToDecimal(
+          formData.teachingExpProfYrs,
+          formData.teachingExpProfMos,
+        ),
+      ),
+      researchExpYears: String(
+        combineYearsMonthsToDecimal(
+          formData.researchExpYearsYrs,
+          formData.researchExpYearsMos,
+        ),
+      ),
+      otherExpYears: String(
+        combineYearsMonthsToDecimal(
+          formData.otherExpYearsYrs,
+          formData.otherExpYearsMos,
+        ),
+      ),
       // Other Details
       mobile: `${formData.mobileCountryCode} ${formData.mobile}`,
       email: formData.email,
@@ -546,7 +713,7 @@ export default function FacultySignup({ onBackToLogin }) {
       pfNpsNumber: formData.pfNpsNumber,
       aadhaarNumber: formData.aadhaarNumber,
       linkedinProfile: formData.linkedinProfile,
-      academiaProfile: formData.academiaProfile,
+      googleScholarProfile: formData.googleScholarProfile,
       researchGateProfile: formData.researchGateProfile,
       firstYearTeacher: formData.firstYearTeacher,
       biometricImpressionLht: formData.biometricImpressionLht,
@@ -629,11 +796,23 @@ export default function FacultySignup({ onBackToLogin }) {
         experienceAsOfDate: experienceToday(),
         experienceCategory: "teachingExpLecturerAsstProf",
         teachingExpLecturerAsstProf: "0",
+        teachingExpLecturerAsstProfYrs: "0",
+        teachingExpLecturerAsstProfMos: "0",
         industryExpYears: "0",
+        industryExpYearsYrs: "0",
+        industryExpYearsMos: "0",
         teachingExpAssocProf: "0",
+        teachingExpAssocProfYrs: "0",
+        teachingExpAssocProfMos: "0",
         teachingExpProf: "0",
+        teachingExpProfYrs: "0",
+        teachingExpProfMos: "0",
         researchExpYears: "0",
+        researchExpYearsYrs: "0",
+        researchExpYearsMos: "0",
         otherExpYears: "0",
+        otherExpYearsYrs: "0",
+        otherExpYearsMos: "0",
         mobileCountryCode: "+91",
         mobile: "",
         email: "",
@@ -642,7 +821,7 @@ export default function FacultySignup({ onBackToLogin }) {
         pfNpsNumber: "",
         aadhaarNumber: "",
         linkedinProfile: "",
-        academiaProfile: "",
+        googleScholarProfile: "",
         researchGateProfile: "",
         firstYearTeacher: "No",
         biometricImpressionLht: "",
@@ -663,7 +842,10 @@ export default function FacultySignup({ onBackToLogin }) {
     <div className="faculty-signup-container">
       {submitError && <Toast message={submitError} type="error" onClose={() => setSubmitError("")} />}
       {/* Institutional Top Masthead Banner */}
-      <InstitutionalHeader className="faculty-registration-masthead" />
+      <InstitutionalHeader
+        className="faculty-registration-masthead"
+        onLogoClick={handleReturnToLogin}
+      />
 
       {/* Main Container */}
       <main className="faculty-main-content">
@@ -677,7 +859,17 @@ export default function FacultySignup({ onBackToLogin }) {
                 <span>FACULTY ONBOARDING &amp; ACADEMIC REGISTRATION PORTAL</span>
               </div>
               <div className="faculty-intro-body">
-              <h2 className="intro-title">New Faculty Member Registration</h2>
+              <div className="signup-intro-heading-row">
+                <h2 className="intro-title">New Faculty Member Registration</h2>
+                <button
+                  type="button"
+                  className="btn-secondary signup-top-back-btn"
+                  onClick={handleReturnToLogin}
+                >
+                  <ArrowLeft size={16} />
+                  <span>Back to Login</span>
+                </button>
+              </div>
               <p className="intro-description">
                 Welcome to A. J. Institute of Engineering & Technology. Please fill out
                 your faculty details, educational background, professional experience, and profile particulars
@@ -728,9 +920,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">01</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Faculty Details</h3>
-                    <p className="section-subtitle">
-                      Department, title, official name, institutional identifiers, demographic details, designation, and appointment date
-                    </p>
+                    
                   </div>
                 </div>
 
@@ -998,9 +1188,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">02</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Educational Details</h3>
-                    <p className="section-subtitle">
-                      Doctoral (Ph.D), Post-Graduate (PG), and Under-Graduate (UG) academic credentials
-                    </p>
+                    
                   </div>
                 </div>
 
@@ -1288,9 +1476,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">03</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Experience Details</h3>
-                    <p className="section-subtitle">
-                      Enter experience in years. Decimals are allowed: 1.5 years = 18 months.
-                    </p>
+                   
                   </div>
                 </div>
 
@@ -1344,221 +1530,90 @@ export default function FacultySignup({ onBackToLogin }) {
                     </span>
                     {touched.experienceCategory && formErrors.experienceCategory && <span className="field-err-msg">Select the current experience category.</span>}
                   </div>
-                  {/* 4. Teaching experience as professor(in years) */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Teaching Experience as Professor{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.teachingExpProf && formErrors.teachingExpProf
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 0"
-                      value={formData.teachingExpProf}
-                      onChange={(e) =>
-                        handleFieldChange("teachingExpProf", e.target.value)
-                      }
-                      onBlur={() => handleBlur("teachingExpProf")}
-                    />
-                    {touched.teachingExpProf && formErrors.teachingExpProf && (
-                      <span className="field-err-msg">
-                        {formErrors.teachingExpProf}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* 3. Teaching experience as associate Professor(in years) */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Teaching Experience as Associate Professor{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.teachingExpAssocProf &&
-                        formErrors.teachingExpAssocProf
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 0"
-                      value={formData.teachingExpAssocProf}
-                      onChange={(e) =>
-                        handleFieldChange("teachingExpAssocProf", e.target.value)
-                      }
-                      onBlur={() => handleBlur("teachingExpAssocProf")}
-                    />
-                    {touched.teachingExpAssocProf &&
-                      formErrors.teachingExpAssocProf && (
-                        <span className="field-err-msg">
-                          {formErrors.teachingExpAssocProf}
-                        </span>
-                      )}
-                  </div>
-
-                  {/* 1. Teaching experience as lecturer Asst.Professor(in years)* */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Teaching Experience as Lecturer /{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>
-                          Asst. Professor (in years)
-                        </span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.teachingExpLecturerAsstProf &&
-                        formErrors.teachingExpLecturerAsstProf
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 4"
-                      value={formData.teachingExpLecturerAsstProf}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          "teachingExpLecturerAsstProf",
-                          e.target.value,
-                        )
-                      }
-                      onBlur={() => handleBlur("teachingExpLecturerAsstProf")}
-                    />
-                    {touched.teachingExpLecturerAsstProf &&
-                      formErrors.teachingExpLecturerAsstProf && (
-                        <span className="field-err-msg">
-                          {formErrors.teachingExpLecturerAsstProf}
-                        </span>
-                      )}
-                  </div>
-
-                  {/* 2. Industry experience in year * */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Industry Experience{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>
-                          (in years)
-                        </span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.industryExpYears && formErrors.industryExpYears
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 2"
-                      value={formData.industryExpYears}
-                      onChange={(e) =>
-                        handleFieldChange("industryExpYears", e.target.value)
-                      }
-                      onBlur={() => handleBlur("industryExpYears")}
-                    />
-                    {touched.industryExpYears && formErrors.industryExpYears && (
-                      <span className="field-err-msg">
-                        {formErrors.industryExpYears}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* 5. Research experience in years */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Research Experience{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.researchExpYears && formErrors.researchExpYears
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 3"
-                      value={formData.researchExpYears}
-                      onChange={(e) =>
-                        handleFieldChange("researchExpYears", e.target.value)
-                      }
-                      onBlur={() => handleBlur("researchExpYears")}
-                    />
-                    {touched.researchExpYears && formErrors.researchExpYears && (
-                      <span className="field-err-msg">
-                        {formErrors.researchExpYears}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* 6. Any other experience (in years) */}
-                  <div className="form-field-group">
-                    <label className="form-label">
-                      <span>
-                        Any Other Experience{" "}
-                        <span style={{ whiteSpace: "nowrap" }}>(in years)</span>
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      max="50"
-                      className={`form-input ${
-                        touched.otherExpYears && formErrors.otherExpYears
-                          ? "error"
-                          : ""
-                      }`}
-                      placeholder="e.g. 0"
-                      value={formData.otherExpYears}
-                      onChange={(e) =>
-                        handleFieldChange("otherExpYears", e.target.value)
-                      }
-                      onBlur={() => handleBlur("otherExpYears")}
-                    />
-                    {touched.otherExpYears && formErrors.otherExpYears && (
-                      <span className="field-err-msg">
-                        {formErrors.otherExpYears}
-                      </span>
-                    )}
-                  </div>
+                  {FACULTY_EXPERIENCE_INPUTS.map(
+                    ({ field, label, yearsPlaceholder }) => (
+                      <div className="form-field-group" key={field}>
+                        <label className="form-label">
+                          <span>
+                            {label}{" "}
+                            <span style={{ whiteSpace: "nowrap" }}>
+                              (Years &amp; Months)
+                            </span>
+                          </span>
+                        </label>
+                        <div className="experience-ym-grid">
+                          <div className="experience-ym-unit-field">
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              max="50"
+                              aria-label={`${label} Years`}
+                              className={`form-input ${
+                                touched[field] && formErrors[field]
+                                  ? "error"
+                                  : ""
+                              }`}
+                              placeholder={`e.g. ${yearsPlaceholder}`}
+                              value={formData[`${field}Yrs`]}
+                              onChange={(e) =>
+                                handleExperiencePartChange(
+                                  field,
+                                  "Yrs",
+                                  e.target.value,
+                                )
+                              }
+                              onBlur={() => handleExperienceBlur(field)}
+                            />
+                            <span className="experience-ym-unit">Yrs</span>
+                          </div>
+                          <div className="experience-ym-unit-field">
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              max="11"
+                              aria-label={`${label} Months`}
+                              className={`form-input ${
+                                touched[field] && formErrors[field]
+                                  ? "error"
+                                  : ""
+                              }`}
+                              placeholder="0"
+                              value={formData[`${field}Mos`]}
+                              onChange={(e) =>
+                                handleExperiencePartChange(
+                                  field,
+                                  "Mos",
+                                  e.target.value,
+                                )
+                              }
+                              onBlur={() => handleExperienceBlur(field)}
+                            />
+                            <span className="experience-ym-unit">Mos</span>
+                          </div>
+                        </div>
+                        {touched[field] && formErrors[field] && (
+                          <span className="field-err-msg">
+                            {formErrors[field]}
+                          </span>
+                        )}
+                      </div>
+                    ),
+                  )}
                   <div className="form-field-group">
                     <label className="form-label" htmlFor="total-professional-experience">
-                      Total Professional Experience (in years)
+                      Total Professional Experience (Years &amp; Months)
                     </label>
                     <input
                       id="total-professional-experience"
                       type="text"
                       className="form-input experience-category-locked"
-                      value={totalProfessionalExperience(formData)}
+                      value={sumExperienceYearsMonths(formData).formatted}
                       readOnly
                       disabled
                     />
-                    <span className="field-subtext">Calculated from all six experience categories.</span>
+                    <span className="field-subtext">Sum of years and months across all six categories (12 months = 1 year).</span>
                   </div>
                 </div>
               </section>
@@ -1569,9 +1624,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">04</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Other Details</h3>
-                    <p className="section-subtitle">
-                      Contact numbers, official identification, professional attachments, and biometric impressions
-                    </p>
+                   
                   </div>
                 </div>
 
@@ -1615,7 +1668,7 @@ export default function FacultySignup({ onBackToLogin }) {
                       className={`form-input ${
                         touched.email && formErrors.email ? "error" : ""
                       }`}
-                      placeholder="e.g. staff@ajiet.ac.in"
+                      placeholder="e.g. staff@ajiet.edu.in"
                       value={formData.email}
                       onChange={(e) => handleFieldChange("email", e.target.value)}
                       onBlur={() => handleBlur("email")}
@@ -1773,18 +1826,18 @@ export default function FacultySignup({ onBackToLogin }) {
                     />
                   </div>
 
-                  {/* 14. Academia.edu Profile Link */}
+                  {/* 14. Google Scholar Profile Link */}
                   <div className="form-field-group">
                     <label className="form-label">
-                      Academia.edu Profile Link
+                      Google Scholar Profile Link
                     </label>
                     <input
                       type="url"
                       className="form-input"
-                      placeholder="https://institution.academia.edu/username"
-                      value={formData.academiaProfile}
+                      placeholder="https://scholar.google.com/citations?user=..."
+                      value={formData.googleScholarProfile}
                       onChange={(e) =>
-                        handleFieldChange("academiaProfile", e.target.value)
+                        handleFieldChange("googleScholarProfile", e.target.value)
                       }
                     />
                   </div>
@@ -1813,9 +1866,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">05</div>
                   <div className="section-header-text">
                     <h3 className="section-title">BANK DETAILS</h3>
-                    <p className="section-subtitle">
-                      Official banking details for faculty registration
-                    </p>
+                    
                   </div>
                 </div>
 
@@ -1950,7 +2001,7 @@ export default function FacultySignup({ onBackToLogin }) {
                   <div className="section-badge-num">06</div>
                   <div className="section-header-text">
                     <h3 className="section-title">Institutional Declaration &amp; Undertaking</h3>
-                    <p className="section-subtitle">Code of conduct and authenticity verification statement</p>
+                   
                   </div>
                 </div>
                 <div className={`declaration-box ${touched.declarationAccepted && formErrors.declarationAccepted ? "declaration-box-invalid" : ""}`}>
@@ -2019,14 +2070,6 @@ export default function FacultySignup({ onBackToLogin }) {
               {/* Form Bottom Actions */}
               <div className="faculty-registration-actions">
                 <div className="faculty-registration-secondary-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={handleReturnToLogin}
-                >
-                  <ArrowLeft size={16} />
-                  <span>Back to Login</span>
-                </button>
                   <button
                     type="button"
                     className="btn-tertiary"
@@ -2036,10 +2079,10 @@ export default function FacultySignup({ onBackToLogin }) {
                     <span>Reset Form</span>
                   </button>
                 </div>
-                  <button type="submit" className="btn-primary-submit">
-                    <BookOpen size={16} />
-                    <span>Review Registration Details</span>
-                  </button>
+                <button type="submit" className="btn-primary-submit">
+                  <BookOpen size={16} />
+                  <span>Review Registration Details</span>
+                </button>
               </div>
             </form>
           </div>
@@ -2226,42 +2269,42 @@ export default function FacultySignup({ onBackToLogin }) {
                     <div className="preview-row">
                       <span className="p-label">Teaching (Professor):</span>
                       <span className="p-val">
-                        {formData.teachingExpProf || 0} Years
+                        {formatYearsMonths(formData.teachingExpProfYrs, formData.teachingExpProfMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Teaching (Assoc. Prof):</span>
                       <span className="p-val">
-                        {formData.teachingExpAssocProf || 0} Years
+                        {formatYearsMonths(formData.teachingExpAssocProfYrs, formData.teachingExpAssocProfMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Teaching (Lecturer/Asst. Prof):</span>
                       <span className="p-val highlight">
-                        {formData.teachingExpLecturerAsstProf} Years
+                        {formatYearsMonths(formData.teachingExpLecturerAsstProfYrs, formData.teachingExpLecturerAsstProfMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Industry Experience:</span>
                       <span className="p-val highlight">
-                        {formData.industryExpYears} Years
+                        {formatYearsMonths(formData.industryExpYearsYrs, formData.industryExpYearsMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Research Experience:</span>
                       <span className="p-val">
-                        {formData.researchExpYears || 0} Years
+                        {formatYearsMonths(formData.researchExpYearsYrs, formData.researchExpYearsMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Any Other Experience:</span>
                       <span className="p-val">
-                        {formData.otherExpYears || 0} Years
+                        {formatYearsMonths(formData.otherExpYearsYrs, formData.otherExpYearsMos)}
                       </span>
                     </div>
                     <div className="preview-row">
                       <span className="p-label">Total Professional Experience:</span>
-                      <span className="p-val highlight">{totalProfessionalExperience(formData)} Years</span>
+                      <span className="p-val highlight">{sumExperienceYearsMonths(formData).formatted}</span>
                     </div>
                   </div>
                 </div>

@@ -269,6 +269,18 @@ export async function createCurriculumSubjectApi(payload) {
   return data;
 }
 
+export async function updateCurriculumSubjectApi(id, payload) {
+  const res = await fetch(`${API_BASE_URL}/academic/curriculum-subjects/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok)
+    throw new Error(data.message || "Failed to update curriculum subject");
+  return data;
+}
+
 export async function getAllocationsApi(
   dept = "EC",
   semester = 3,
@@ -405,6 +417,51 @@ export async function submitFacultyIaMarksApi(token, payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to save IA marks.");
+  return data;
+}
+
+export async function getFacultyLessonPlanApi({
+  token,
+  subjectCode,
+  semester,
+  section,
+  academicYear,
+  sessionType = "Theory",
+}) {
+  const params = new URLSearchParams({
+    subject_code: subjectCode,
+    semester: String(semester),
+    section,
+    academic_year: academicYear,
+    session_type: sessionType,
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/academic/faculty-lesson-plan?${params.toString()}`,
+    {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to fetch lesson plan.");
+  }
+  return data.lessonPlan || null;
+}
+
+export async function submitFacultyLessonPlanApi(token, payload) {
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to submit lesson plan to HOD.");
+  }
   return data;
 }
 

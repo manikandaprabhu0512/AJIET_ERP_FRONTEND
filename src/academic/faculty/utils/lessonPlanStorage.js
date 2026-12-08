@@ -62,3 +62,66 @@ export const saveLessonExecution = (facultyId, subject, entries) => {
     // Ignore storage quota errors silently
   }
 };
+
+export const getGeneratedLessonPlanStorageKey = (
+  facultyId,
+  subject,
+  sessionType = "Theory",
+) => {
+  const baseKey = getLessonPlanStorageKey(facultyId, subject);
+  if (!baseKey) return "";
+  const normalizedType =
+    String(sessionType || "Theory").trim().toUpperCase() === "LAB"
+      ? "LAB"
+      : "THEORY";
+  return `${baseKey}_generated_${normalizedType}`;
+};
+
+export const loadGeneratedLessonPlan = (
+  facultyId,
+  subject,
+  sessionType = "Theory",
+) => {
+  const key = getGeneratedLessonPlanStorageKey(facultyId, subject, sessionType);
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.entries) || parsed.entries.length === 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+export const saveGeneratedLessonPlan = (
+  facultyId,
+  subject,
+  sessionType = "Theory",
+  planData,
+) => {
+  const key = getGeneratedLessonPlanStorageKey(facultyId, subject, sessionType);
+  if (!key || !planData) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(planData));
+  } catch {
+    // Ignore storage quota errors silently
+  }
+};
+
+export const clearGeneratedLessonPlan = (
+  facultyId,
+  subject,
+  sessionType = "Theory",
+) => {
+  const key = getGeneratedLessonPlanStorageKey(facultyId, subject, sessionType);
+  if (!key) return;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors silently
+  }
+};
