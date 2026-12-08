@@ -1,6 +1,59 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
+export async function getHodActivitiesApi(token, type, filters, signal) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''));
+  const response = await fetch(`${API_BASE_URL}/academic/hod/activities/${type}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load activities.');
+  return data;
+}
+
+export async function getHodActivityCertificateApi(token, id, signal) {
+  const response = await fetch(`${API_BASE_URL}/academic/hod/activities/students/${id}/certificate`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load certificate.');
+  return data.url;
+}
+
+export async function getHodReportOptionsApi(token, signal) {
+  const response = await fetch(`${API_BASE_URL}/academic/hod/reports/options`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load report options.');
+  return data;
+}
+
+export async function getHodReportApi(token, category, filters, signal) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''));
+  const response = await fetch(`${API_BASE_URL}/academic/hod/reports/${category}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to generate report.');
+  return data;
+}
+
+export async function getFacultyTimetableApi(academicYear, semester, token, signal) {
+  const query = new URLSearchParams({ academicYear, semester });
+  const response = await fetch(`${API_BASE_URL}/academic/faculty-timetable?${query}`, {
+    headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to load timetable.");
+  return data.timetable;
+}
+
+export async function uploadFacultyTimetableApi(academicYear, semester, file, token) {
+  const body = new FormData();
+  body.append("academicYear", academicYear);
+  body.append("semester", semester);
+  body.append("timetable", file);
+  const response = await fetch(`${API_BASE_URL}/academic/faculty-timetable`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}` }, body,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to save timetable.");
+  return data.timetable;
+}
+
 async function submitRegistration(path, data, { profilePhoto, signature } = {}, fallbackMessage) {
   const body = new FormData();
   body.append("registration", JSON.stringify(data));

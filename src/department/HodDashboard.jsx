@@ -1,9 +1,13 @@
 import Toast from "../common/Toast";
 import React, { useState, useEffect } from "react";
 import "./HodDashboard.css";
+import "./HodWorkspace.css";
+import ajietLogo from "../assets/ajiet-logo.png";
 import Header from "../common/Header";
 import Footer from "../common/Footer";
 import HodAttendance from "./HodAttendance";
+import HodReports from "./HodReports";
+import HodActivities from "./HodActivities";
 import {
   getDepartmentOverviewApi,
   getFacultiesApi,
@@ -25,13 +29,13 @@ import {
   ShieldCheck,
   RefreshCw,
   Plus,
-  ChevronRight,
   Calendar,
   MessageSquare,
   ClipboardCheck,
   GraduationCap,
   Eye,
   X,
+  FileText,
 } from "lucide-react";
 
 const subjectCategories = [
@@ -159,11 +163,37 @@ export default function HodDashboard({
 
   // Sidebar toggle state (Expanded on desktop, collapsed on mobile)
   const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => window.innerWidth >= 768,
+    () => window.innerWidth > 768,
   );
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState("faculties");
+
+  const selectHodTab = (tab) => {
+    setActiveTab(tab);
+    if (window.matchMedia("(max-width: 768px)").matches)
+      setIsSidebarOpen(false);
+  };
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const syncSidebar = () => setIsSidebarOpen(!media.matches);
+    media.addEventListener("change", syncSidebar);
+    return () => media.removeEventListener("change", syncSidebar);
+  }, []);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const closeDrawer = (event) => {
+      if (
+        event.key === "Escape" &&
+        window.matchMedia("(max-width: 768px)").matches
+      )
+        setIsSidebarOpen(false);
+    };
+    document.addEventListener("keydown", closeDrawer);
+    return () => document.removeEventListener("keydown", closeDrawer);
+  }, [isSidebarOpen]);
 
   // Department state
   const deptCode = (currentUser?.deptCode || "EC").trim().toUpperCase();
@@ -222,7 +252,7 @@ export default function HodDashboard({
   const [isAddingSchema, setIsAddingSchema] = useState(false);
   const [newSchemeYear, setNewSchemeYear] = useState("");
   const [newSchemeSemester, setNewSchemeSemester] = useState("1");
-  const [subjectNumber, setSubjectNumber] = useState("1");
+  const [manualSubjectCode, setManualSubjectCode] = useState("");
   const [subjectName, setSubjectName] = useState("");
   const [subjectCategory, setSubjectCategory] = useState("PCC");
   const [subjectTeachingHours, setSubjectTeachingHours] = useState("");
@@ -377,7 +407,9 @@ export default function HodDashboard({
         if (!isCurrentRequest) return;
         console.error("Failed to load department students:", error);
         setDepartmentStudents([]);
-        setStudentListError(error.message || "Failed to load department students.");
+        setStudentListError(
+          error.message || "Failed to load department students.",
+        );
       } finally {
         if (isCurrentRequest) setStudentListLoading(false);
       }
@@ -636,6 +668,17 @@ export default function HodDashboard({
       });
       return;
     }
+    if (
+      !/^[A-Z0-9][A-Z0-9._/-]{0,19}$/.test(
+        manualSubjectCode.trim().toUpperCase(),
+      )
+    ) {
+      setCurriculumStatus({
+        type: "error",
+        text: "Enter a subject code up to 20 characters using letters, numbers, dots, hyphens, underscores, or slashes.",
+      });
+      return;
+    }
     if (!subjectName.trim()) {
       setCurriculumStatus({
         type: "error",
@@ -665,7 +708,7 @@ export default function HodDashboard({
         deptCode,
         schemeYear: newSchemeYear,
         semester: Number(newSchemeSemester),
-        subjectNumber: Number(subjectNumber),
+        subjectCode: manualSubjectCode.trim().toUpperCase(),
         subjectName: subjectName.trim(),
         subjectCategory,
         teachingHours: hours,
@@ -697,9 +740,7 @@ export default function HodDashboard({
       setSubjectName("");
       setSubjectTeachingHours("");
       setSubjectCredits("");
-      setSubjectNumber((current) =>
-        Number(current) < 9 ? String(Number(current) + 1) : current,
-      );
+      setManualSubjectCode("");
       setCurriculumStatus({
         type: "success",
         text: `${subject.subject_code} added to Scheme ${subject.scheme_year}, Semester ${subject.semester}.`,
@@ -775,6 +816,13 @@ export default function HodDashboard({
       icon: Sparkles,
     },
     {
+      id: "reports",
+      label: "Reports",
+      miniLabel: "Reports",
+      subtitle: "Download department reports",
+      icon: FileText,
+    },
+    {
       id: "message",
       label: "Message",
       miniLabel: "Message",
@@ -797,24 +845,12 @@ export default function HodDashboard({
     },
   ];
   const placeholderTabs = {
-    activities: "Other Activities",
     message: "Message",
   };
 
   const hodName = currentUser?.name || "Dr. Ravindra K";
   const hodDesignation =
     currentUser?.designation || "Professor & Head of Department";
-  const hodInitials =
-    hodName
-      .replace("Dr.", "")
-      .replace("Prof.", "")
-      .trim()
-      .split(" ")
-      .filter(Boolean)
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() || "RK";
   const studentAssessmentReportRows =
     studentAssessmentReport?.facultyAssessments?.filter(
       (assessment) =>
@@ -822,9 +858,17 @@ export default function HodDashboard({
     ) || [];
 
   return (
-    <div className="erp-portal-container">
+    <div className="erp-portal-container hod-workspace-container">
       {/* 1. Global Institutional Header with Hamburger Toggle */}
       <Header
+        showBrand={false}
+        showMobileLogo
+        workspaceLabel="HOD WORKSPACE"
+        workspaceTitle={
+          sidebarItems.find((item) => item.id === activeTab)?.label ||
+          "Department Dashboard"
+        }
+        profilePhotoUrl={currentUser?.profilePhotoUrl || ""}
         onLogout={onLogout}
         currentUser={currentUser}
         onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
@@ -903,78 +947,70 @@ export default function HodDashboard({
         <aside
           className={`erp-portal-sidebar ${isSidebarOpen ? "sidebar-open" : "sidebar-mini"}`}
         >
-          {isSidebarOpen ? (
-            <>
-              {/* Mini HOD Badge Card */}
-              <div className="sidebar-profile-card">
-                <div className="profile-avatar-wrap">
-                  <div className="profile-initials-badge">{hodInitials}</div>
-                </div>
-                <div className="sidebar-profile-meta">
-                  <h3 className="sidebar-profile-name">{hodName}</h3>
-                  <span className="sidebar-profile-id">
-                    {currentUser?.username || "HOD_EC"}
-                  </span>
-                  <span className="sidebar-profile-dept">
-                    Dept. of {deptName}
-                  </span>
-                  <span className="sidebar-role-pill">Head of Department</span>
-                </div>
+          <div className="hod-sidebar-brand">
+            <img src={ajietLogo} alt="AJIET Emblem" />
+            {isSidebarOpen && (
+              <div className="hod-sidebar-brand-name">
+                <strong>AJIET</strong>
+                <span>ERP SOFTWARE</span>
               </div>
-
-              {/* Navigation Menu */}
-              <nav className="sidebar-nav-menu">
-                <div className="sidebar-menu-heading">Department Portal</div>
-                {sidebarItems.map(({ id, label, subtitle, icon: Icon }) => (
+            )}
+            <button
+              type="button"
+              className="hod-sidebar-close"
+              aria-label="Close navigation"
+              onClick={() => setIsSidebarOpen(false)}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <div className="hod-sidebar-scroll">
+            {isSidebarOpen ? (
+              <nav className="sidebar-nav-menu" aria-label="HOD navigation">
+                {sidebarItems.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     type="button"
                     className={`sidebar-nav-item ${activeTab === id ? "active" : ""}`}
-                    onClick={() => setActiveTab(id)}
+                    aria-current={activeTab === id ? "page" : undefined}
+                    onClick={() => selectHodTab(id)}
+                    aria-label={label}
                   >
                     <div className="nav-item-icon-box">
                       <Icon size={18} />
                     </div>
                     <div className="nav-item-text">
                       <span className="nav-title">{label}</span>
-                      <span className="nav-subtitle">{subtitle}</span>
                     </div>
-                    <ChevronRight size={16} className="nav-item-arrow" />
                   </button>
                 ))}
               </nav>
-
-              {/* Sidebar Footer Note */}
-              <div className="sidebar-institutional-note">
-                <ShieldCheck size={14} />
-                <span>AJIET HOD Academic Command</span>
-              </div>
-            </>
-          ) : (
-            /* Collapsed Mini Sidebar */
-            <nav className="sidebar-mini-menu">
-              {sidebarItems.map(({ id, label, miniLabel, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`sidebar-mini-item ${activeTab === id ? "active" : ""}`}
-                  onClick={() => setActiveTab(id)}
-                  title={label}
-                >
-                  <div className="mini-icon-wrap">
-                    <Icon size={19} />
-                  </div>
-                  <span className="mini-item-label">{miniLabel}</span>
-                </button>
-              ))}
-            </nav>
-          )}
+            ) : (
+              <nav className="sidebar-mini-menu" aria-label="HOD navigation">
+                {sidebarItems.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`sidebar-mini-item ${activeTab === id ? "active" : ""}`}
+                    aria-current={activeTab === id ? "page" : undefined}
+                    aria-label={label}
+                    onClick={() => selectHodTab(id)}
+                    title={label}
+                  >
+                    <div className="mini-icon-wrap">
+                      <Icon size={19} />
+                    </div>
+                  </button>
+                ))}
+              </nav>
+            )}
+          </div>
         </aside>
 
         {/* 3. Main Fullscreen Content Panel */}
         <main className="erp-portal-main-panel">
           {/* Institutional Top Banner */}
-          <section className="erp-institutional-banner">
+          {/* <section className="erp-institutional-banner">
             <div className="banner-primary-block">
               <div className="banner-badge-icon">
                 <Building2 size={26} />
@@ -1005,7 +1041,7 @@ export default function HodDashboard({
                 <span>Active Semester Session</span>
               </div>
             </div>
-          </section>
+          </section> */}
 
           {activeTab === "profile" && (
             <div className="erp-tab-content">
@@ -1134,14 +1170,18 @@ export default function HodDashboard({
                         Add a Subject to a Scheme
                       </h3>
                       <p className="content-subheading">
-                        Enter a scheme year, semester and subject details. The
-                        course code is generated from the selected values.
+                        Enter a scheme year, semester, subject code and subject
+                        details.
                       </p>
                     </div>
                   </div>
 
                   {curriculumStatus && (
-                    <Toast message={curriculumStatus.text} type={curriculumStatus.type} onClose={() => setCurriculumStatus(null)} />
+                    <Toast
+                      message={curriculumStatus.text}
+                      type={curriculumStatus.type}
+                      onClose={() => setCurriculumStatus(null)}
+                    />
                   )}
 
                   <form
@@ -1189,35 +1229,22 @@ export default function HodDashboard({
                       </label>
 
                       <label className="allotment-form-field">
-                        <span>Subject Number</span>
-                        <select
+                        <span>Subject Code</span>
+                        <input
                           className="erp-select-input"
-                          value={subjectNumber}
+                          type="text"
+                          maxLength={20}
+                          value={manualSubjectCode}
                           onChange={(event) => {
-                            setSubjectNumber(event.target.value);
+                            setManualSubjectCode(
+                              event.target.value.toUpperCase(),
+                            );
                             setCurriculumStatus(null);
                           }}
+                          placeholder="Enter subject code"
                           required
-                        >
-                          {Array.from(
-                            { length: 9 },
-                            (_, index) => index + 1,
-                          ).map((number) => (
-                            <option key={number} value={number}>
-                              {number}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </label>
-
-                      <div className="allotment-form-field">
-                        <span>Generated Subject Code</span>
-                        <div className="allotment-readonly-field">
-                          {newSchemeYear.length === 2
-                            ? `${newSchemeYear}${deptCode}${newSchemeSemester}${subjectNumber}`
-                            : "Enter scheme year"}
-                        </div>
-                      </div>
 
                       <label className="allotment-form-field">
                         <span>Subject Name</span>
@@ -1292,8 +1319,8 @@ export default function HodDashboard({
                     <div className="allotment-form-actions">
                       <span className="footer-info-strip">
                         <ShieldCheck size={16} />
-                        Subject codes follow Scheme + Department + Semester +
-                        Subject Number.
+                        Enter the subject code exactly as specified in the
+                        curriculum.
                       </span>
                       <button
                         type="submit"
@@ -1318,7 +1345,11 @@ export default function HodDashboard({
               )}
 
               {!isAddingSchema && curriculumStatus && (
-                <Toast message={curriculumStatus.text} type={curriculumStatus.type} onClose={() => setCurriculumStatus(null)} />
+                <Toast
+                  message={curriculumStatus.text}
+                  type={curriculumStatus.type}
+                  onClose={() => setCurriculumStatus(null)}
+                />
               )}
 
               <div className="erp-card-container curriculum-subjects-card">
@@ -1532,7 +1563,11 @@ export default function HodDashboard({
                 </div>
 
                 {saveStatus && (
-                  <Toast message={saveStatus.text} type={saveStatus.type} onClose={() => setSaveStatus(null)} />
+                  <Toast
+                    message={saveStatus.text}
+                    type={saveStatus.type}
+                    onClose={() => setSaveStatus(null)}
+                  />
                 )}
 
                 <form className="allotment-form" onSubmit={handleAddAllotment}>
@@ -1938,8 +1973,8 @@ export default function HodDashboard({
                   <div>
                     <h2 className="content-heading">Student List</h2>
                     <p className="content-subheading">
-                      View students enrolled in {deptName}. Department access
-                      is restricted to your HOD account.
+                      View students enrolled in {deptName}. Department access is
+                      restricted to your HOD account.
                     </p>
                   </div>
                   <div className="student-year-filter">
@@ -1950,7 +1985,9 @@ export default function HodDashboard({
                       id="student-enrolled-year"
                       className="pub-form-input pub-form-select"
                       value={selectedStudentYear}
-                      disabled={studentYearsLoading || studentEnrolledYears.length === 0}
+                      disabled={
+                        studentYearsLoading || studentEnrolledYears.length === 0
+                      }
                       onChange={(event) => {
                         setSelectedStudentYear(event.target.value);
                         setStudentSemesterFilter("");
@@ -1980,7 +2017,9 @@ export default function HodDashboard({
                       id="student-semester-filter"
                       className="pub-form-input pub-form-select"
                       value={studentSemesterFilter}
-                      disabled={studentListLoading || departmentStudents.length === 0}
+                      disabled={
+                        studentListLoading || departmentStudents.length === 0
+                      }
                       onChange={(event) => {
                         setStudentSemesterFilter(event.target.value);
                         setStudentPage(1);
@@ -2001,7 +2040,9 @@ export default function HodDashboard({
                       id="student-section-filter"
                       className="pub-form-input pub-form-select"
                       value={studentSectionFilter}
-                      disabled={studentListLoading || departmentStudents.length === 0}
+                      disabled={
+                        studentListLoading || departmentStudents.length === 0
+                      }
                       onChange={(event) => {
                         setStudentSectionFilter(event.target.value);
                         setStudentPage(1);
@@ -2025,7 +2066,9 @@ export default function HodDashboard({
                       placeholder="Enter USN"
                       value={studentUsnSearch}
                       maxLength={20}
-                      disabled={studentListLoading || departmentStudents.length === 0}
+                      disabled={
+                        studentListLoading || departmentStudents.length === 0
+                      }
                       onChange={(event) => {
                         setStudentUsnSearch(event.target.value);
                         setStudentPage(1);
@@ -2091,7 +2134,9 @@ export default function HodDashboard({
                               {(studentPage - 1) * studentPerPage + index + 1}
                             </td>
                             <td>
-                              <span className="erp-code-pill">{student.usn}</span>
+                              <span className="erp-code-pill">
+                                {student.usn}
+                              </span>
                             </td>
                             <td>
                               <strong>{student.full_name}</strong>
@@ -2172,7 +2217,9 @@ export default function HodDashboard({
                             className={`student-pagination-button${studentPage === item ? " active" : ""}`}
                             key={item}
                             aria-label={`Go to page ${item}`}
-                            aria-current={studentPage === item ? "page" : undefined}
+                            aria-current={
+                              studentPage === item ? "page" : undefined
+                            }
                             disabled={studentListLoading}
                             onClick={() => setStudentPage(item)}
                           >
@@ -2357,10 +2404,7 @@ export default function HodDashboard({
                                 >
                                   {studentAssessmentReport.availableSemesters.map(
                                     (semester) => (
-                                      <option
-                                        key={semester}
-                                        value={semester}
-                                      >
+                                      <option key={semester} value={semester}>
                                         Semester {semester}
                                       </option>
                                     ),
@@ -2716,7 +2760,15 @@ export default function HodDashboard({
             </div>
           )}
 
-          {activeTab === "attendance" && <HodAttendance key={authToken} authToken={authToken} />}
+          {activeTab === "attendance" && (
+            <HodAttendance key={authToken} authToken={authToken} />
+          )}
+          {activeTab === "reports" && (
+            <HodReports key={authToken} authToken={authToken} />
+          )}
+          {activeTab === "activities" && (
+            <HodActivities key={authToken} authToken={authToken} />
+          )}
 
           {placeholderTabs[activeTab] && (
             <div className="erp-tab-content">
