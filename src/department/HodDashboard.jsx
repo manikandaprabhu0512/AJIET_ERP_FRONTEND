@@ -12,6 +12,11 @@ import {
   getDepartmentOverviewApi,
   getFacultiesApi,
   getHodStudentsApi,
+  getHodPracticalBatchesApi,
+  createHodPracticalBatchApi,
+  deleteHodPracticalBatchApi,
+  assignPracticalBatchStudentsApi,
+  removePracticalBatchStudentApi,
   getHodStudentAssessmentReportApi,
   getCurriculumSchemesApi,
   getCurriculumSubjectsApi,
@@ -31,6 +36,7 @@ import {
   RefreshCw,
   Plus,
   Pencil,
+  Trash2,
   Calendar,
   MessageSquare,
   ClipboardCheck,
@@ -47,6 +53,43 @@ const subjectCategories = [
   "Ability Enhancement",
   "Non-Credit",
 ];
+const normalizeLtpsTeachingHours = (rawValue) => {
+  const cleaned = String(rawValue ?? "")
+    .trim()
+    .replace(/\s*:\s*/g, ":");
+  const match = cleaned.match(/^(\d+):(\d+):(\d+):(\d+)$/);
+  if (!match) return null;
+  const parts = match.slice(1).map((part) => Number(part));
+  if (
+    parts.some((num) => !Number.isInteger(num) || num < 0 || num > 99) ||
+    parts.reduce((sum, num) => sum + num, 0) < 1
+  ) {
+    return null;
+  }
+  return parts.join(":");
+};
+const formatLtpsInput = (rawValue, previousValue = "") => {
+  const prev = String(previousValue || "");
+  const next = String(rawValue || "");
+  let digits = next.replace(/\D/g, "").slice(0, 4);
+  if (!digits) return "";
+
+  const prevDigits = prev.replace(/\D/g, "");
+  const isDeleting = next.length < prev.length;
+  if (isDeleting && prev.endsWith(":") && next === prev.slice(0, -1)) {
+    digits = digits.slice(0, -1);
+    if (!digits) return "";
+  }
+
+  const joined = digits.split("").join(":");
+  if (isDeleting) {
+    return joined;
+  }
+  // Auto-insert trailing colon as digits 1-3 are typed so 3 colons appear cleanly while typing
+  return digits.length < 4 && digits.length >= prevDigits.length
+    ? `${joined}:`
+    : joined;
+};
 const semesterOptions = Array.from({ length: 8 }, (_, index) => index + 1);
 const allotmentSectionOptions = ["Section A", "Section B", "Section C"];
 const getPaginationItems = (currentPage, totalPages) => {
@@ -229,6 +272,15 @@ export default function HodDashboard({
   const [studentListLoading, setStudentListLoading] = useState(false);
   const [studentYearsLoading, setStudentYearsLoading] = useState(false);
   const [studentListError, setStudentListError] = useState("");
+  const [practicalBatches, setPracticalBatches] = useState([]);
+  const [unassignedBatchStudents, setUnassignedBatchStudents] = useState([]);
+  const [selectedPracticalBatchId, setSelectedPracticalBatchId] = useState("");
+  const [selectedBatchUsns, setSelectedBatchUsns] = useState([]);
+  const [practicalBatchViewMode, setPracticalBatchViewMode] =
+    useState("unassigned");
+  const [practicalBatchLoading, setPracticalBatchLoading] = useState(false);
+  const [practicalBatchSaving, setPracticalBatchSaving] = useState(false);
+  const [practicalBatchStatus, setPracticalBatchStatus] = useState(null);
   const [selectedStudentProfile, setSelectedStudentProfile] = useState(null);
   const [studentProfileTab, setStudentProfileTab] = useState("profile");
   const [studentAssessmentReport, setStudentAssessmentReport] = useState(null);
@@ -430,6 +482,55 @@ export default function HodDashboard({
     selectedStudentYear,
     studentPage,
     studentPerPage,
+    studentSectionFilter,
+    studentSemesterFilter,
+  ]);
+
+  useEffect(() => {
+    if (activeTab !== "students" || !selectedStudentYear || !authToken) {
+      return undefined;
+    }
+
+    let isCurrentRequest = true;
+    getHodPracticalBatchesApi(authToken, {
+      enrolledYear: selectedStudentYear,
+      semester: studentSemesterFilter,
+      section: studentSectionFilter,
+      usn: debouncedStudentUsnSearch,
+    })
+      .then((data) => {
+        if (!isCurrentRequest) return;
+        const nextBatches = data.batches || [];
+        setPracticalBatches(nextBatches);
+        setUnassignedBatchStudents(data.unassignedStudents || []);
+        setSelectedPracticalBatchId((currentId) =>
+          nextBatches.some((b) => String(b.id) === String(currentId)) ||
+          String(currentId).startsWith("slot:")
+            ? currentId
+            : "",
+        );
+      })
+      .catch((error) => {
+        if (!isCurrentRequest) return;
+        setPracticalBatches([]);
+        setUnassignedBatchStudents([]);
+        setPracticalBatchStatus({
+          type: "error",
+          text: error.message || "Failed to load practical batches.",
+        });
+      })
+      .finally(() => {
+        if (isCurrentRequest) setPracticalBatchLoading(false);
+      });
+
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [
+    activeTab,
+    authToken,
+    debouncedStudentUsnSearch,
+    selectedStudentYear,
     studentSectionFilter,
     studentSemesterFilter,
   ]);
@@ -687,7 +788,7 @@ export default function HodDashboard({
 
   const handleAddCurriculumSubject = async (event) => {
     event.preventDefault();
-    const hours = Number(subjectTeachingHours);
+    const ltpsHours = normalizeLtpsTeachingHours(subjectTeachingHours);
     const credits = Number(subjectCredits);
 
     if (!/^\d{2}$/.test(newSchemeYear)) {
@@ -715,10 +816,10 @@ export default function HodDashboard({
       });
       return;
     }
-    if (!Number.isInteger(hours) || hours < 1) {
+    if (!ltpsHours) {
       setCurriculumStatus({
         type: "error",
-        text: "Teaching hours must be a positive whole number.",
+        text: "Teaching Hours/Week must be in L:T:P:S ratio format, for example 3:0:2:0.",
       });
       return;
     }
@@ -737,7 +838,7 @@ export default function HodDashboard({
       subjectCode: manualSubjectCode.trim().toUpperCase(),
       subjectName: subjectName.trim(),
       subjectCategory,
-      teachingHours: hours,
+      teachingHours: ltpsHours,
       credits,
     };
 
@@ -838,6 +939,136 @@ export default function HodDashboard({
       });
     } finally {
       setCurriculumSaving(false);
+    }
+  };
+
+  const handleSelectPracticalBatch = (batchId) => {
+    setSelectedPracticalBatchId(batchId);
+    setSelectedBatchUsns([]);
+    setPracticalBatchViewMode("unassigned");
+    setPracticalBatchStatus(null);
+  };
+
+  const applyPracticalBatchPayload = (data, statusText = "") => {
+    setPracticalBatches(data.batches || []);
+    setUnassignedBatchStudents(data.unassignedStudents || []);
+    if (statusText) {
+      setPracticalBatchStatus({ type: "success", text: statusText });
+    }
+  };
+
+  const handleCreatePracticalBatch = async () => {
+    if (!authToken || !selectedStudentYear) return;
+    try {
+      setPracticalBatchSaving(true);
+      setPracticalBatchStatus(null);
+      const data = await createHodPracticalBatchApi(authToken, {
+        enrolledYear: selectedStudentYear,
+        semester: studentSemesterFilter,
+        section: studentSectionFilter,
+      });
+      applyPracticalBatchPayload(
+        data,
+        data.message || "Practical batch created.",
+      );
+      if (data.createdBatchId) {
+        setSelectedPracticalBatchId(String(data.createdBatchId));
+        setSelectedBatchUsns([]);
+        setPracticalBatchViewMode("unassigned");
+      }
+    } catch (error) {
+      setPracticalBatchStatus({
+        type: "error",
+        text: error.message || "Failed to create practical batch.",
+      });
+    } finally {
+      setPracticalBatchSaving(false);
+    }
+  };
+
+  const handleAssignSelectedToBatch = async () => {
+    if (
+      !authToken ||
+      !selectedPracticalBatchId ||
+      selectedBatchUsns.length === 0
+    ) {
+      return;
+    }
+    try {
+      setPracticalBatchSaving(true);
+      setPracticalBatchStatus(null);
+      const isSlot = String(selectedPracticalBatchId).startsWith("slot:");
+      const slotNumber = isSlot
+        ? Number(String(selectedPracticalBatchId).slice(5))
+        : undefined;
+      const data = await assignPracticalBatchStudentsApi(
+        authToken,
+        isSlot ? "slot" : selectedPracticalBatchId,
+        selectedBatchUsns,
+        isSlot
+          ? {
+              batchNumber: slotNumber,
+              enrolledYear: selectedStudentYear,
+              semester: studentSemesterFilter,
+              section: studentSectionFilter,
+            }
+          : {},
+      );
+      setSelectedBatchUsns([]);
+      if (data.assignedBatchId) {
+        setSelectedPracticalBatchId(String(data.assignedBatchId));
+      }
+      applyPracticalBatchPayload(data, data.message);
+    } catch (error) {
+      setPracticalBatchStatus({
+        type: "error",
+        text: error.message || "Failed to assign selected students.",
+      });
+    } finally {
+      setPracticalBatchSaving(false);
+    }
+  };
+
+  const handleRemoveStudentFromBatch = async (usn) => {
+    if (!authToken || !selectedPracticalBatchId || !usn) return;
+    try {
+      setPracticalBatchSaving(true);
+      setPracticalBatchStatus(null);
+      const data = await removePracticalBatchStudentApi(
+        authToken,
+        selectedPracticalBatchId,
+        usn,
+      );
+      applyPracticalBatchPayload(data, data.message);
+    } catch (error) {
+      setPracticalBatchStatus({
+        type: "error",
+        text: error.message || "Failed to remove student from batch.",
+      });
+    } finally {
+      setPracticalBatchSaving(false);
+    }
+  };
+
+  const handleDeletePracticalBatch = async (batch) => {
+    if (!authToken || !batch?.id) return;
+    try {
+      setPracticalBatchSaving(true);
+      setPracticalBatchStatus(null);
+      const data = await deleteHodPracticalBatchApi(authToken, batch.id);
+      if (String(selectedPracticalBatchId) === String(batch.id)) {
+        setSelectedPracticalBatchId("");
+        setSelectedBatchUsns([]);
+        setPracticalBatchViewMode("unassigned");
+      }
+      applyPracticalBatchPayload(data, data.message);
+    } catch (error) {
+      setPracticalBatchStatus({
+        type: "error",
+        text: error.message || "Failed to remove practical batch.",
+      });
+    } finally {
+      setPracticalBatchSaving(false);
     }
   };
 
@@ -1367,20 +1598,26 @@ export default function HodDashboard({
                       </label>
 
                       <label className="allotment-form-field">
-                        <span>No. of Teaching Hours</span>
+                        <span>Teaching Hours/Week (L:T:P:S)</span>
                         <input
                           className="erp-select-input"
-                          type="number"
-                          min="1"
-                          step="1"
+                          type="text"
+                          inputMode="numeric"
                           value={subjectTeachingHours}
                           onChange={(event) => {
-                            setSubjectTeachingHours(event.target.value);
+                            setSubjectTeachingHours((current) =>
+                              formatLtpsInput(event.target.value, current),
+                            );
                             setCurriculumStatus(null);
                           }}
-                          placeholder="Enter teaching hours"
+                          placeholder="e.g. 3:0:2:0"
+                          maxLength={7}
                           required
                         />
+                        <small style={{ color: "#64748b", fontSize: "0.72rem" }}>
+                          Weekly L:T:P:S ratio (Lecture : Tutorial : Practical :
+                          Self-Study)
+                        </small>
                       </label>
 
                       <label className="allotment-form-field">
@@ -1521,7 +1758,7 @@ export default function HodDashboard({
                         <th>Subject Code</th>
                         <th>Subject Name</th>
                         <th>Subject Category</th>
-                        <th>Teaching Hours</th>
+                        <th>Teaching Hours/Week (L:T:P:S)</th>
                         <th>Credits</th>
                         <th style={{ width: "100px" }}>Actions</th>
                       </tr>
@@ -1802,7 +2039,7 @@ export default function HodDashboard({
                     </div>
 
                     <div className="allotment-form-field">
-                      <span>No. of Teaching Hours</span>
+                      <span>Teaching Hours/Week (L:T:P:S)</span>
                       <div className="allotment-readonly-field">
                         {selectedSubject?.teaching_hours ??
                           "From selected subject"}
@@ -1907,7 +2144,7 @@ export default function HodDashboard({
                         <th>Course ID</th>
                         <th>Subject Name</th>
                         <th>Category</th>
-                        <th>Teaching Hours</th>
+                        <th>Teaching Hours/Week (L:T:P:S)</th>
                         <th>Credits</th>
                       </tr>
                     </thead>
@@ -2114,6 +2351,9 @@ export default function HodDashboard({
                         setStudentSemesterFilter("");
                         setStudentSectionFilter("");
                         setStudentUsnSearch("");
+                        setSelectedPracticalBatchId("");
+                        setSelectedBatchUsns([]);
+                        setPracticalBatchStatus(null);
                         setSelectedStudentProfile(null);
                       }}
                     >
@@ -2144,6 +2384,9 @@ export default function HodDashboard({
                       onChange={(event) => {
                         setStudentSemesterFilter(event.target.value);
                         setStudentPage(1);
+                        setSelectedBatchUsns([]);
+                        setPracticalBatchViewMode("unassigned");
+                        setPracticalBatchStatus(null);
                       }}
                     >
                       <option value="">All Semesters</option>
@@ -2167,6 +2410,9 @@ export default function HodDashboard({
                       onChange={(event) => {
                         setStudentSectionFilter(event.target.value);
                         setStudentPage(1);
+                        setSelectedBatchUsns([]);
+                        setPracticalBatchViewMode("unassigned");
+                        setPracticalBatchStatus(null);
                       }}
                     >
                       <option value="">All Sections</option>
@@ -2198,12 +2444,422 @@ export default function HodDashboard({
                   </div>
                 </div>
 
+                {(() => {
+                  const practicalBatchDropdownOptions = (() => {
+                    const byNumber = new Map(
+                      practicalBatches.map((batch) => [
+                        Number(batch.batchNumber),
+                        batch,
+                      ]),
+                    );
+                    const options = [];
+                    for (const num of [1, 2]) {
+                      const dbBatch = byNumber.get(num);
+                      if (dbBatch) {
+                        options.push({
+                          value: String(dbBatch.id),
+                          id: dbBatch.id,
+                          batchNumber: num,
+                          batchName: dbBatch.batchName,
+                          studentCount: dbBatch.studentCount,
+                          assignedStudents: dbBatch.assignedStudents || [],
+                        });
+                      } else {
+                        options.push({
+                          value: `slot:${num}`,
+                          id: null,
+                          batchNumber: num,
+                          batchName: `Batch ${num}`,
+                          studentCount: 0,
+                          assignedStudents: [],
+                        });
+                      }
+                    }
+                    practicalBatches
+                      .filter((batch) => Number(batch.batchNumber) > 2)
+                      .sort(
+                        (a, b) =>
+                          Number(a.batchNumber) - Number(b.batchNumber),
+                      )
+                      .forEach((dbBatch) => {
+                        options.push({
+                          value: String(dbBatch.id),
+                          id: dbBatch.id,
+                          batchNumber: Number(dbBatch.batchNumber),
+                          batchName: dbBatch.batchName,
+                          studentCount: dbBatch.studentCount,
+                          assignedStudents: dbBatch.assignedStudents || [],
+                        });
+                      });
+                    return options;
+                  })();
+
+                  return (
+                    selectedStudentYear && (
+                      <div className="practical-batch-panel">
+                        <div className="practical-batch-controls">
+                          <div className="student-year-filter practical-batch-select-wrap">
+                            <label htmlFor="practical-batch-select">
+                              Select Batch for Practical
+                            </label>
+                            <select
+                              id="practical-batch-select"
+                              className="pub-form-input pub-form-select"
+                              value={selectedPracticalBatchId}
+                              disabled={
+                                practicalBatchLoading || practicalBatchSaving
+                              }
+                              onChange={(event) =>
+                                handleSelectPracticalBatch(event.target.value)
+                              }
+                            >
+                              <option value="">
+                                All Students (No Batch Filter)
+                              </option>
+                              {practicalBatchDropdownOptions.map((batch) => (
+                                <option key={batch.value} value={batch.value}>
+                                  {batch.batchName} ({batch.studentCount}{" "}
+                                  {batch.studentCount === 1
+                                    ? "Student"
+                                    : "Students"}
+                                  )
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="btn-erp-secondary practical-create-batch-btn"
+                            disabled={
+                              practicalBatchLoading || practicalBatchSaving
+                            }
+                            onClick={handleCreatePracticalBatch}
+                          >
+                            <Plus size={15} />
+                            <span>Create Batch</span>
+                          </button>
+
+                          {practicalBatches.length > 0 && (
+                            <div
+                              className="practical-batch-counts"
+                              aria-label="Practical batch student counts"
+                            >
+                              {practicalBatches.map((batch) => {
+                                const isSelected =
+                                  String(batch.id) ===
+                                  String(selectedPracticalBatchId);
+                                return (
+                                  <div
+                                    key={batch.id}
+                                    className={`practical-batch-count-pill${
+                                      isSelected ? " active" : ""
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="practical-batch-pill-select"
+                                      onClick={() =>
+                                        handleSelectPracticalBatch(
+                                          String(batch.id),
+                                        )
+                                      }
+                                    >
+                                      <span>{batch.batchName}</span>
+                                      <strong>{batch.studentCount}</strong>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="practical-batch-pill-remove"
+                                      disabled={practicalBatchSaving}
+                                      aria-label={`Remove ${batch.batchName}`}
+                                      title={`Remove ${batch.batchName}`}
+                                      onClick={() =>
+                                        handleDeletePracticalBatch(batch)
+                                      }
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {practicalBatchStatus && (
+                          <div
+                            className={`student-list-feedback ${
+                              practicalBatchStatus.type === "error"
+                                ? "error"
+                                : "success"
+                            }`}
+                            role="status"
+                          >
+                            {practicalBatchStatus.text}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  );
+                })()}
+
+                {(() => {
+                  const activePracticalBatch =
+                    practicalBatches.find(
+                      (batch) =>
+                        String(batch.id) === String(selectedPracticalBatchId),
+                    ) ||
+                    (String(selectedPracticalBatchId).startsWith("slot:")
+                      ? {
+                          id: null,
+                          batchNumber: Number(
+                            String(selectedPracticalBatchId).slice(5),
+                          ),
+                          batchName: `Batch ${String(selectedPracticalBatchId).slice(5)}`,
+                          studentCount: 0,
+                          assignedStudents: [],
+                        }
+                      : null);
+                  if (activePracticalBatch && selectedStudentYear) {
+                    const assignedList =
+                      activePracticalBatch.assignedStudents || [];
+                    const allUnassignedChecked =
+                      unassignedBatchStudents.length > 0 &&
+                      unassignedBatchStudents.every((student) =>
+                        selectedBatchUsns.includes(student.usn),
+                      );
+                    return (
+                      <div className="practical-batch-workspace">
+                        <div className="practical-batch-view-bar">
+                          <div className="practical-batch-view-tabs">
+                            <button
+                              type="button"
+                              className={`practical-view-tab${
+                                practicalBatchViewMode === "unassigned"
+                                  ? " active"
+                                  : ""
+                              }`}
+                              onClick={() =>
+                                setPracticalBatchViewMode("unassigned")
+                              }
+                            >
+                              Unassigned Students (
+                              {unassignedBatchStudents.length})
+                            </button>
+                            <button
+                              type="button"
+                              className={`practical-view-tab${
+                                practicalBatchViewMode === "assigned"
+                                  ? " active"
+                                  : ""
+                              }`}
+                              onClick={() =>
+                                setPracticalBatchViewMode("assigned")
+                              }
+                            >
+                              View Assigned Students (
+                              {activePracticalBatch.studentCount})
+                            </button>
+                          </div>
+
+                          {practicalBatchViewMode === "unassigned" && (
+                            <button
+                              type="button"
+                              className="btn-erp-primary practical-assign-btn"
+                              disabled={
+                                selectedBatchUsns.length === 0 ||
+                                practicalBatchSaving
+                              }
+                              onClick={handleAssignSelectedToBatch}
+                            >
+                              <CheckCircle2 size={15} />
+                              <span>
+                                {practicalBatchSaving
+                                  ? "Assigning..."
+                                  : `Assign to ${activePracticalBatch.batchName}${
+                                      selectedBatchUsns.length > 0
+                                        ? ` (${selectedBatchUsns.length})`
+                                        : ""
+                                    }`}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {practicalBatchViewMode === "unassigned" ? (
+                          <div className="erp-table-responsive">
+                            <table className="erp-data-table">
+                              <thead>
+                                <tr>
+                                  <th style={{ width: "48px", textAlign: "center" }}>
+                                    <input
+                                      type="checkbox"
+                                      aria-label="Select all unassigned students"
+                                      checked={allUnassignedChecked}
+                                      disabled={
+                                        unassignedBatchStudents.length === 0 ||
+                                        practicalBatchSaving
+                                      }
+                                      onChange={(event) => {
+                                        if (event.target.checked) {
+                                          setSelectedBatchUsns(
+                                            unassignedBatchStudents.map(
+                                              (s) => s.usn,
+                                            ),
+                                          );
+                                        } else {
+                                          setSelectedBatchUsns([]);
+                                        }
+                                      }}
+                                    />
+                                  </th>
+                                  <th>#</th>
+                                  <th>USN</th>
+                                  <th>Student Name</th>
+                                  <th>Program / Branch</th>
+                                  <th>Semester</th>
+                                  <th>Section</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {unassignedBatchStudents.length === 0 ? (
+                                  <tr>
+                                    <td colSpan="7" className="table-empty-notice">
+                                      All students in the selected filter are
+                                      already assigned to a practical batch.
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  unassignedBatchStudents.map(
+                                    (student, index) => {
+                                      const isChecked =
+                                        selectedBatchUsns.includes(student.usn);
+                                      return (
+                                        <tr key={student.usn}>
+                                          <td style={{ textAlign: "center" }}>
+                                            <input
+                                              type="checkbox"
+                                              aria-label={`Select ${student.full_name} (${student.usn})`}
+                                              checked={isChecked}
+                                              disabled={practicalBatchSaving}
+                                              onChange={(event) => {
+                                                if (event.target.checked) {
+                                                  setSelectedBatchUsns(
+                                                    (prev) => [
+                                                      ...prev,
+                                                      student.usn,
+                                                    ],
+                                                  );
+                                                } else {
+                                                  setSelectedBatchUsns(
+                                                    (prev) =>
+                                                      prev.filter(
+                                                        (id) =>
+                                                          id !== student.usn,
+                                                      ),
+                                                  );
+                                                }
+                                              }}
+                                            />
+                                          </td>
+                                          <td className="cell-idx">
+                                            {index + 1}
+                                          </td>
+                                          <td>
+                                            <span className="erp-code-pill">
+                                              {student.usn}
+                                            </span>
+                                          </td>
+                                          <td>
+                                            <strong>{student.full_name}</strong>
+                                          </td>
+                                          <td>{student.branch}</td>
+                                          <td>
+                                            {student.current_semester || "—"}
+                                          </td>
+                                          <td>{student.section || "—"}</td>
+                                        </tr>
+                                      );
+                                    },
+                                  )
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <div className="erp-table-responsive">
+                            <table className="erp-data-table">
+                              <thead>
+                                <tr>
+                                  <th>#</th>
+                                  <th>USN</th>
+                                  <th>Student Name</th>
+                                  <th>Program / Branch</th>
+                                  <th>Semester</th>
+                                  <th>Section</th>
+                                  <th style={{ width: "120px" }}>Action</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {assignedList.length === 0 ? (
+                                  <tr>
+                                    <td colSpan="7" className="table-empty-notice">
+                                      No students assigned to{" "}
+                                      {activePracticalBatch.batchName} yet.
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  assignedList.map((student, index) => (
+                                    <tr key={student.usn}>
+                                      <td className="cell-idx">{index + 1}</td>
+                                      <td>
+                                        <span className="erp-code-pill">
+                                          {student.usn}
+                                        </span>
+                                      </td>
+                                      <td>
+                                        <strong>{student.full_name}</strong>
+                                      </td>
+                                      <td>{student.branch}</td>
+                                      <td>{student.current_semester || "—"}</td>
+                                      <td>{student.section || "—"}</td>
+                                      <td>
+                                        <button
+                                          type="button"
+                                          className="btn-erp-secondary practical-remove-btn"
+                                          disabled={practicalBatchSaving}
+                                          onClick={() =>
+                                            handleRemoveStudentFromBatch(
+                                              student.usn,
+                                            )
+                                          }
+                                        >
+                                          <Trash2 size={14} />
+                                          <span>Remove</span>
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  ))
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+
                 {studentListError && (
                   <div className="student-list-feedback error" role="alert">
                     {studentListError}
                   </div>
                 )}
 
+                {!selectedPracticalBatchId && (
+                  <>
                 <div className="student-list-count">
                   {studentListLoading
                     ? "Loading students..."
@@ -2361,6 +3017,8 @@ export default function HodDashboard({
                     </nav>
                   )}
                 </div>
+                  </>
+                )}
               </div>
 
               {selectedStudentProfile && (

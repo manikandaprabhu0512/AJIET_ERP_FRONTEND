@@ -22,6 +22,7 @@ import Toast from "../../../common/Toast";
 import {
   getFacultyAssignedSubjectsApi,
   getFacultyLessonPlanApi,
+  getFacultyPracticalBatchesApi,
   getFacultySubjectRosterApi,
   submitFacultyAttendanceApi,
   submitFacultyIaMarksApi,
@@ -34,9 +35,12 @@ import {
 } from "../../../utils/iaResults";
 import {
   clearGeneratedLessonPlan,
+  createDefaultCourseInformationSheet,
   createDefaultLessonExecution,
+  loadCourseInformationSheet,
   loadGeneratedLessonPlan,
   loadLessonExecution,
+  saveCourseInformationSheet,
   saveGeneratedLessonPlan,
   saveLessonExecution,
 } from "../utils/lessonPlanStorage";
@@ -88,12 +92,16 @@ export default function FacultySubjectDetailsTab({
   const [subjectRosterLoading, setSubjectRosterLoading] = useState(false);
   const [subjectRosterError, setSubjectRosterError] = useState("");
   const [subjectAssessmentTab, setSubjectAssessmentTab] =
-    useState("attendance");
+    useState("lesson-plan");
+  const [cisDraft, setCisDraft] = useState(createDefaultCourseInformationSheet);
+  const [cisStatus, setCisStatus] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(
     () => attendanceClock().date,
   );
   const [attendanceSessionType, setAttendanceSessionType] = useState("Theory");
   const [attendanceLabHours, setAttendanceLabHours] = useState(1);
+  const [practicalBatches, setPracticalBatches] = useState([]);
+  const [selectedPracticalBatchId, setSelectedPracticalBatchId] = useState("");
   const [attendanceNow, setAttendanceNow] = useState(() => new Date());
   const [attendanceTime, setAttendanceTime] = useState(CLASS_SCHEDULE[0].time);
   const [attendancePeriod, setAttendancePeriod] = useState(1);
@@ -275,6 +283,20 @@ export default function FacultySubjectDetailsTab({
   const isLabSession = hasTheoryAndLab && attendanceSessionType === "Lab";
   const isLabOnlySubject =
     String(selectedSubjectCategory || "").trim().toUpperCase() === "LAB";
+  const isLabAttendance = isLabSession || isLabOnlySubject;
+  const activePracticalBatch = isLabAttendance
+    ? practicalBatches.find(
+        (batch) => String(batch.id) === String(selectedPracticalBatchId),
+      ) || null
+    : null;
+  const activeBatchIdSet = activePracticalBatch
+    ? new Set(activePracticalBatch.studentIds || [])
+    : null;
+  const attendanceRoster = activeBatchIdSet
+    ? subjectRoster.filter((record) =>
+        activeBatchIdSet.has(String(record.studentId || "").trim().toUpperCase()),
+      )
+    : subjectRoster;
   const activeLessonSessionType = hasTheoryAndLab
     ? lessonSessionType
     : isLabOnlySubject
@@ -356,6 +378,51 @@ export default function FacultySubjectDetailsTab({
     selectedSubjectSection,
     selectedSubjectAcademicYear,
     attendanceDate,
+    facultyId,
+    authToken,
+  ]);
+
+  useEffect(() => {
+    if (
+      !selectedSubjectCode ||
+      !selectedSubjectSemester ||
+      !selectedSubjectSection ||
+      !selectedSubjectAcademicYear ||
+      !facultyId ||
+      !authToken
+    ) {
+      return undefined;
+    }
+
+    let isCurrent = true;
+    getFacultyPracticalBatchesApi({
+      token: authToken,
+      subjectCode: selectedSubjectCode,
+      semester: selectedSubjectSemester,
+      section: selectedSubjectSection,
+      academicYear: selectedSubjectAcademicYear,
+    })
+      .then((batches) => {
+        if (!isCurrent) return;
+        setPracticalBatches(batches);
+        setSelectedPracticalBatchId((currentId) =>
+          batches.some((batch) => String(batch.id) === String(currentId))
+            ? currentId
+            : "",
+        );
+      })
+      .catch(() => {
+        if (isCurrent) setPracticalBatches([]);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    selectedSubjectCode,
+    selectedSubjectSemester,
+    selectedSubjectSection,
+    selectedSubjectAcademicYear,
     facultyId,
     authToken,
   ]);
@@ -757,7 +824,7 @@ export default function FacultySubjectDetailsTab({
 
   const handleAttendanceSubmit = async (event) => {
     event.preventDefault();
-    if (!selectedSubject || !authToken || subjectRoster.length === 0) return;
+    if (!selectedSubject || !authToken || attendanceRoster.length === 0) return;
 
     if (
       !availableAttendancePeriods(attendanceDate).some(
@@ -771,7 +838,7 @@ export default function FacultySubjectDetailsTab({
       return;
     }
 
-    const students = subjectRoster.map((record) => {
+    const students = attendanceRoster.map((record) => {
       const attendanceKey = `${selectedSubject.id}-${attendanceDate}-${record.studentId}`;
       const statuses =
         dailyAttendanceStatus[attendanceKey] ||
@@ -799,8 +866,12 @@ export default function FacultySubjectDetailsTab({
         section: selectedSubject.section,
         attendanceDate,
         period: attendancePeriod,
-        sessionType: hasTheoryAndLab ? attendanceSessionType : undefined,
-        hours: isLabSession ? Number(attendanceLabHours) : 1,
+        sessionType: hasTheoryAndLab
+          ? attendanceSessionType
+          : isLabOnlySubject
+            ? "Lab"
+            : undefined,
+        hours: isLabAttendance ? Number(attendanceLabHours) : 1,
         students,
       });
       setSubjectFormStatus("Attendance saved successfully.");
@@ -919,11 +990,13 @@ export default function FacultySubjectDetailsTab({
                 setSubjectAcademicYear(academicYear);
                 setSubjectSemester("");
                 setSelectedSubjectId("");
+                setPracticalBatches([]);
+                setSelectedPracticalBatchId("");
                 setGeneratedLessonPlan(null);
                 setLessonSyllabusFile(null);
                 setLessonSyllabusFileName("");
                 setLessonGeneratorNotice(null);
-                setSubjectAssessmentTab("attendance");
+                setSubjectAssessmentTab("lesson-plan");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
               }}
@@ -954,11 +1027,13 @@ export default function FacultySubjectDetailsTab({
               onChange={(event) => {
                 setSubjectSemester(event.target.value);
                 setSelectedSubjectId("");
+                setPracticalBatches([]);
+                setSelectedPracticalBatchId("");
                 setGeneratedLessonPlan(null);
                 setLessonSyllabusFile(null);
                 setLessonSyllabusFileName("");
                 setLessonGeneratorNotice(null);
-                setSubjectAssessmentTab("attendance");
+                setSubjectAssessmentTab("lesson-plan");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
               }}
@@ -991,6 +1066,8 @@ export default function FacultySubjectDetailsTab({
                 setSelectedSubjectId(nextId);
                 setAttendanceSessionType("Theory");
                 setAttendanceLabHours(1);
+                setPracticalBatches([]);
+                setSelectedPracticalBatchId("");
                 const nextSubject = availableSubjects.find(
                   (subj) => subj.id === nextId,
                 );
@@ -1014,7 +1091,13 @@ export default function FacultySubjectDetailsTab({
                     ? loadLessonExecution(facultyId, nextSubject)
                     : createDefaultLessonExecution(),
                 );
-                setSubjectAssessmentTab("attendance");
+                setCisDraft(
+                  nextSubject
+                    ? loadCourseInformationSheet(facultyId, nextSubject)
+                    : createDefaultCourseInformationSheet(),
+                );
+                setCisStatus("");
+                setSubjectAssessmentTab("lesson-plan");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
               }}
@@ -1083,8 +1166,8 @@ export default function FacultySubjectDetailsTab({
                   <strong>{selectedSubjectCredits ?? "—"}</strong>
                 </div>
                 <div className="subject-summary-item">
-                  <span>Teaching Hours</span>
-                  <strong>{selectedSubjectTeachingHours ?? "—"}</strong>
+                  <span>Teaching Hours/Week (L:T:P:S)</span>
+                  <strong>{selectedSubjectTeachingHours || "—"}</strong>
                 </div>
                 <div className="subject-summary-item">
                   <span>Curriculum Scheme</span>
@@ -1098,6 +1181,28 @@ export default function FacultySubjectDetailsTab({
               role="tablist"
               aria-label="Subject assessment view"
             >
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "lesson-plan"}
+                className={
+                  subjectAssessmentTab === "lesson-plan" ? "active" : ""
+                }
+                onClick={() => setSubjectAssessmentTab("lesson-plan")}
+              >
+                Lesson Plan
+              </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "cis"}
+                className={subjectAssessmentTab === "cis" ? "active" : ""}
+                onClick={() => setSubjectAssessmentTab("cis")}
+              >
+                CIS
+              </button>
               <button
                 type="button"
                 disabled={isAssessmentSubmitting}
@@ -1138,7 +1243,11 @@ export default function FacultySubjectDetailsTab({
                   </div>
                   <div
                     className={`attendance-selection-grid${
-                      hasTheoryAndLab ? " has-session-type" : ""
+                      isLabAttendance && hasTheoryAndLab
+                        ? " has-lab-batch"
+                        : hasTheoryAndLab || isLabAttendance
+                          ? " has-session-type"
+                          : ""
                     }`}
                   >
                     {hasTheoryAndLab && (
@@ -1150,12 +1259,44 @@ export default function FacultySubjectDetailsTab({
                           onChange={(event) => {
                             const nextType = event.target.value;
                             setAttendanceSessionType(nextType);
-                            if (nextType !== "Lab") setAttendanceLabHours(1);
+                            if (nextType !== "Lab") {
+                              setAttendanceLabHours(1);
+                              setSelectedPracticalBatchId("");
+                            }
                             setSubjectFormStatus("");
                           }}
                         >
                           <option value="Theory">Theory</option>
                           <option value="Lab">Lab</option>
+                        </select>
+                      </label>
+                    )}
+                    {isLabAttendance && (
+                      <label>
+                        Batch
+                        <select
+                          value={selectedPracticalBatchId}
+                          disabled={
+                            isAssessmentSubmitting ||
+                            subjectRosterLoading ||
+                            practicalBatches.length === 0
+                          }
+                          onChange={(event) => {
+                            setSelectedPracticalBatchId(event.target.value);
+                            setSubjectFormStatus("");
+                          }}
+                        >
+                          <option value="">
+                            {practicalBatches.length === 0
+                              ? `No batches (${subjectRoster.length})`
+                              : `All Students (${subjectRoster.length})`}
+                          </option>
+                          {practicalBatches.map((batch) => (
+                            <option key={batch.id} value={String(batch.id)}>
+                              {batch.batchName} ({batch.studentCount}{" "}
+                              {batch.studentCount === 1 ? "Student" : "Students"})
+                            </option>
+                          ))}
                         </select>
                       </label>
                     )}
@@ -1180,7 +1321,7 @@ export default function FacultySubjectDetailsTab({
                       />
                     </label>
                     <label>
-                      {isLabSession ? "Starting Time" : "Time"}
+                      {isLabAttendance ? "Starting Time" : "Time"}
                       <select
                         value={hasAvailablePeriod ? attendanceTime : ""}
                         disabled={
@@ -1201,11 +1342,11 @@ export default function FacultySubjectDetailsTab({
                         {availablePeriods.map((period) => (
                           <React.Fragment key={period.classNo}>
                             <option value={period.time}>
-                              {isLabSession
+                              {isLabAttendance
                                 ? getStartTimeLabel(period.time)
                                 : period.time}
                             </option>
-                            {!isLabSession &&
+                            {!isLabAttendance &&
                               period.classNo === 4 &&
                               availablePeriods.some(
                                 (item) => item.classNo === 5,
@@ -1218,7 +1359,7 @@ export default function FacultySubjectDetailsTab({
                         ))}
                       </select>
                     </label>
-                    {isLabSession ? (
+                    {isLabAttendance ? (
                       <label>
                         Hours
                         <select
@@ -1273,7 +1414,7 @@ export default function FacultySubjectDetailsTab({
                           <th>Student Name</th>
                           <th>
                             {hasAvailablePeriod
-                              ? isLabSession
+                              ? isLabAttendance
                                 ? `Lab (${attendanceLabHours} ${
                                     Number(attendanceLabHours) === 1
                                       ? "Hour"
@@ -1283,11 +1424,14 @@ export default function FacultySubjectDetailsTab({
                               : "No period available"}
                             <small>
                               {hasAvailablePeriod
-                                ? isLabSession
+                                ? isLabAttendance
                                   ? getStartTimeLabel(attendanceTime)
                                   : attendanceTime
                                 : ""}
                             </small>
+                            {activePracticalBatch && (
+                              <small>{activePracticalBatch.batchName}</small>
+                            )}
                             {hasTheoryAndLab && !isLabSession && (
                               <small>{attendanceSessionType}</small>
                             )}
@@ -1310,15 +1454,16 @@ export default function FacultySubjectDetailsTab({
                           <tr>
                             <td colSpan="5">{subjectRosterError}</td>
                           </tr>
-                        ) : subjectRoster.length === 0 ? (
+                        ) : attendanceRoster.length === 0 ? (
                           <tr>
                             <td colSpan="5">
-                              No students match this subject's department,
-                              academic year, semester, and section.
+                              {activePracticalBatch
+                                ? `No students are assigned to ${activePracticalBatch.batchName} yet.`
+                                : "No students match this subject's department, academic year, semester, and section."}
                             </td>
                           </tr>
                         ) : (
-                          subjectRoster.map((record, index) => {
+                          attendanceRoster.map((record, index) => {
                             const attendanceKey = `${selectedSubject.id}-${attendanceDate}-${record.studentId}`;
                             const statuses =
                               dailyAttendanceStatus[attendanceKey] ||
@@ -1393,6 +1538,491 @@ export default function FacultySubjectDetailsTab({
                   </div>
                 </section>
 
+                <section className="subject-entry-section lesson-entry-section">
+                  <div className="subject-entry-heading">
+                    <div>
+                      <span className="subject-entry-kicker">
+                        Lesson Plan Execution
+                      </span>
+                      <h3>Daily Delivery Report</h3>
+                    </div>
+                    <span className="delivery-period-pill">
+                      {hasAvailablePeriod
+                        ? isLabAttendance
+                          ? `Lab (${attendanceLabHours} ${
+                              Number(attendanceLabHours) === 1
+                                ? "Hour"
+                                : "Hours"
+                            })${activePracticalBatch ? ` · ${activePracticalBatch.batchName}` : ""} | ${getStartTimeLabel(attendanceTime)}`
+                          : `Period ${attendancePeriod} | ${attendanceTime}`
+                        : "No period has started yet"}
+                    </span>
+                  </div>
+
+                  <div className="lesson-plan-grid">
+                    {!hasAvailablePeriod && (
+                      <p>
+                        Select a past date, or wait until today's first period
+                        starts at 9:00 AM.
+                      </p>
+                    )}
+                    {(hasAvailablePeriod
+                      ? [lessonExecution[attendancePeriod - 1]]
+                      : []
+                    ).map((lesson) => {
+                      const index = attendancePeriod - 1;
+                      const displayedPlannedTopic =
+                        activePlannedEntry?.plannedTopic || lesson.plannedTopic;
+                      const displayedPlanSubtitle = activePlannedEntry
+                        ? `${activeLessonSessionType} · ${activePlannedEntry.moduleLabel} · Hour ${activePlannedEntry.hourNo} of ${generatedEntries.length}`
+                        : `Approved Lesson Plan: Unit ${index + 1}`;
+                      return (
+                        <article className="lesson-plan-card" key={index}>
+                          <div className="lesson-card-header">
+                            <strong>
+                              {isLabAttendance
+                                ? `Lab (${attendanceLabHours} ${
+                                    Number(attendanceLabHours) === 1
+                                      ? "Hour"
+                                      : "Hours"
+                                  })`
+                                : `Class ${index + 1}`}
+                            </strong>
+                            <span>
+                              {isLabAttendance
+                                ? getStartTimeLabel(attendanceTime)
+                                : CLASS_SCHEDULE[index].time}
+                            </span>
+                          </div>
+                          <div className="lesson-approved-plan">
+                            <span>Planned Topic</span>
+                            {generatedEntries.length > 0 && (
+                              <select
+                                className="lesson-planned-hour-select"
+                                aria-label="Select planned lesson hour"
+                                value={selectedPlannedHourNo}
+                                onChange={(event) =>
+                                  setSelectedPlannedHourNo(
+                                    Number(event.target.value),
+                                  )
+                                }
+                              >
+                                {generatedEntries.map((entry) => (
+                                  <option
+                                    key={entry.hourNo}
+                                    value={entry.hourNo}
+                                  >
+                                    Lecture {entry.hourNo} — {entry.moduleLabel}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <strong>{displayedPlannedTopic}</strong>
+                            <small>{displayedPlanSubtitle}</small>
+                          </div>
+                          <div className="lesson-entry-fields">
+                            <label>
+                              Actual Topic Covered
+                              <input
+                                type="text"
+                                value={lesson.actualTopic}
+                                placeholder="Enter topic covered"
+                                onChange={(event) =>
+                                  updateLessonExecutionField(
+                                    index,
+                                    "actualTopic",
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                            </label>
+                            <label>
+                              Execution Status
+                              <select
+                                value={lesson.status}
+                                onChange={(event) =>
+                                  updateLessonExecutionField(
+                                    index,
+                                    "status",
+                                    event.target.value,
+                                  )
+                                }
+                              >
+                                <option value="">Select status</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Partial">Partial</option>
+                                <option value="Not Covered">Not Covered</option>
+                              </select>
+                            </label>
+                            <label>
+                              Execution Remarks
+                              <textarea
+                                rows="2"
+                                value={lesson.remarks}
+                                placeholder="Add remarks"
+                                onChange={(event) =>
+                                  updateLessonExecutionField(
+                                    index,
+                                    "remarks",
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                            </label>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {subjectFormStatus && (
+                  <Toast
+                    message={subjectFormStatus.message}
+                    type={subjectFormStatus.isError ? "error" : "success"}
+                    onClose={() => setSubjectFormStatus("")}
+                  />
+                )}
+                <div className="subject-form-actions">
+                  <button
+                    type="submit"
+                    className="subject-submit-button"
+                      disabled={
+                      isSubmittingAttendance ||
+                      !hasAvailablePeriod ||
+                      subjectRosterLoading ||
+                      attendanceRoster.length === 0 ||
+                      Boolean(subjectRosterError)
+                    }
+                  >
+                    {isSubmittingAttendance
+                      ? "Saving Attendance..."
+                      : "Submit Attendance & Report"}
+                  </button>
+                </div>
+              </form>
+            ) : subjectAssessmentTab === "cis" ? (
+              <form
+                className="cis-entry-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!selectedSubject) return;
+                  saveCourseInformationSheet(facultyId, selectedSubject, cisDraft);
+                  setCisStatus("Course Information Sheet (CIS) saved successfully.");
+                }}
+              >
+                <section className="subject-entry-section cis-entry-section">
+                  <div className="subject-entry-heading">
+                    <div>
+                      <span className="subject-entry-kicker">
+                        Course Information Sheet
+                      </span>
+                      <h3>CIS Details</h3>
+                    </div>
+                    <span className="delivery-period-pill">
+                      {selectedSubject.code} · {selectedSubjectTeachingHours || "L:T:P:S"}
+                    </span>
+                  </div>
+
+                  <div className="cis-form-grid">
+                    <label className="cis-form-field">
+                      <span>Prerequisites</span>
+                      <input
+                        type="text"
+                        value={cisDraft.prerequisites}
+                        placeholder="e.g. Basic Electronics, Engineering Mathematics"
+                        onChange={(event) => {
+                          setCisDraft((prev) => ({
+                            ...prev,
+                            prerequisites: event.target.value,
+                          }));
+                          setCisStatus("");
+                        }}
+                      />
+                    </label>
+
+                    <label className="cis-form-field">
+                      <span>Assessment / CIE Overview</span>
+                      <input
+                        type="text"
+                        value={cisDraft.assessmentPlan}
+                        placeholder="e.g. IA1 (25) + IA2 (25) + Assignments/Lab (25)"
+                        onChange={(event) => {
+                          setCisDraft((prev) => ({
+                            ...prev,
+                            assessmentPlan: event.target.value,
+                          }));
+                          setCisStatus("");
+                        }}
+                      />
+                    </label>
+
+                    <label className="cis-form-field cis-full-width">
+                      <span>Course Objectives</span>
+                      <textarea
+                        rows={3}
+                        value={cisDraft.courseObjectives}
+                        placeholder="Enter course objectives for this subject..."
+                        onChange={(event) => {
+                          setCisDraft((prev) => ({
+                            ...prev,
+                            courseObjectives: event.target.value,
+                          }));
+                          setCisStatus("");
+                        }}
+                      />
+                    </label>
+
+                    <label className="cis-form-field cis-full-width">
+                      <span>Course Outcomes (COs)</span>
+                      <textarea
+                        rows={3}
+                        value={cisDraft.courseOutcomes}
+                        placeholder="CO1: ...&#10;CO2: ..."
+                        onChange={(event) => {
+                          setCisDraft((prev) => ({
+                            ...prev,
+                            courseOutcomes: event.target.value,
+                          }));
+                          setCisStatus("");
+                        }}
+                      />
+                    </label>
+
+                    <label className="cis-form-field cis-full-width">
+                      <span>Textbooks &amp; Reference Books</span>
+                      <textarea
+                        rows={3}
+                        value={cisDraft.textbooks}
+                        placeholder="List prescribed textbooks and reference materials..."
+                        onChange={(event) => {
+                          setCisDraft((prev) => ({
+                            ...prev,
+                            textbooks: event.target.value,
+                          }));
+                          setCisStatus("");
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {cisStatus && (
+                    <p
+                      className="lesson-generator-notice is-success"
+                      role="status"
+                    >
+                      {cisStatus}
+                    </p>
+                  )}
+                </section>
+
+                <div className="subject-form-actions">
+                  <button type="submit" className="subject-submit-button">
+                    Save CIS
+                  </button>
+                </div>
+              </form>
+            ) : subjectAssessmentTab === "ia" ? (
+              <form
+                className="ia-entry-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleIaMarksSubmit();
+                }}
+              >
+                <section className="subject-entry-section ia-entry-section">
+                  <div className="subject-entry-heading">
+                    <div>
+                      <span className="subject-entry-kicker">
+                        Internal Assessment
+                      </span>
+                      <h3>IA Marks Entry</h3>
+                    </div>
+                    <span className="delivery-period-pill">
+                      Maximum marks enforced
+                    </span>
+                  </div>
+                  <div className="ia-upload-toolbar">
+                    <div className="ia-upload-copy">
+                      <strong>Upload Excel Marks</strong>
+                      <span>
+                        Upload .xlsx, .xls or .csv using USN as the matching
+                        field.
+                      </span>
+                    </div>
+                    <div className="ia-upload-actions">
+                      <button
+                        type="button"
+                        className="btn-secondary-action"
+                        onClick={handleDownloadIaTemplate}
+                        disabled={
+                          isAssessmentSubmitting ||
+                          subjectRosterLoading ||
+                          subjectRoster.length === 0
+                        }
+                      >
+                        <Download size={14} />
+                        <span>Download Template</span>
+                      </button>
+                      <label
+                        className="ia-upload-button"
+                        htmlFor="ia-marks-excel"
+                      >
+                        <Upload size={14} />
+                        <span>Upload Excel</span>
+                      </label>
+                      <input
+                        id="ia-marks-excel"
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        disabled={
+                          isAssessmentSubmitting ||
+                          subjectRosterLoading ||
+                          subjectRoster.length === 0
+                        }
+                        onChange={handleIaExcelUpload}
+                      />
+                    </div>
+                    {iaExcelFileName && (
+                      <p className="ia-upload-file">
+                        Imported file: <strong>{iaExcelFileName}</strong>
+                      </p>
+                    )}
+                  </div>
+                  <div className="erp-table-responsive">
+                    <table className="erp-data-table ia-marks-table">
+                      <thead>
+                        <tr>
+                          <th>Sl. No.</th>
+                          <th>USN</th>
+                          <th>Student Name</th>
+                          {IA_MARK_COLUMNS.map(({ field, label }) => (
+                            <th key={field} scope="col">
+                              {label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {subjectRosterLoading ? (
+                          <tr>
+                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
+                              Loading enrolled students...
+                            </td>
+                          </tr>
+                        ) : subjectRosterError ? (
+                          <tr>
+                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
+                              {subjectRosterError}
+                            </td>
+                          </tr>
+                        ) : subjectRoster.length === 0 ? (
+                          <tr>
+                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
+                              No students match this subject's department,
+                              academic year, semester, and section.
+                            </td>
+                          </tr>
+                        ) : (
+                          subjectRoster.map((record, index) => {
+                            const draftKey = `${selectedSubject.id}-${record.studentId}`;
+                            const draft = iaMarksDraft[draftKey] || {
+                              ia1: record.iaMarks?.ia1 ?? "",
+                              ia2: record.iaMarks?.ia2 ?? "",
+                              task1: record.iaMarks?.task1 ?? "",
+                              task2: record.iaMarks?.task2 ?? "",
+                              external: record.iaMarks?.external ?? "",
+                            };
+                            const updateIa = (field, value, maximum = null) => {
+                              const parsed = readIaMark(value);
+                              const numericValue =
+                                parsed == null
+                                  ? ""
+                                  : Math.max(
+                                      0,
+                                      Math.min(parsed, maximum ?? Infinity),
+                                    );
+                              setIaMarksDraft((current) => ({
+                                ...current,
+                                [draftKey]: {
+                                  ...(current[draftKey] ?? draft),
+                                  [field]: numericValue,
+                                },
+                              }));
+                            };
+                            const results = {
+                              ...calculateIaResults(draft),
+                              creditPoints: selectedSubjectCredits,
+                            };
+                            return (
+                              <tr key={record.studentId}>
+                                <td>{index + 1}</td>
+                                <td className="cell-code">
+                                  {record.studentId}
+                                </td>
+                                <td>{record.studentName}</td>
+                                {IA_MARK_COLUMNS.map(
+                                  ({ field, label, maximum, editable }) => (
+                                    <td key={field}>
+                                      {editable ? (
+                                        <input
+                                          className="ia-mark-input"
+                                          type="number"
+                                          min="0"
+                                          max={maximum}
+                                          step="any"
+                                          disabled={isSubmittingIaMarks}
+                                          aria-label={`${label} marks for ${record.studentName}`}
+                                          value={draft[field]}
+                                          onChange={(event) =>
+                                            updateIa(
+                                              field,
+                                              event.target.value,
+                                              maximum,
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        formatIaResult(results[field])
+                                      )}
+                                    </td>
+                                  ),
+                                )}
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                {subjectFormStatus && (
+                  <Toast
+                    message={subjectFormStatus.message}
+                    type={subjectFormStatus.isError ? "error" : "success"}
+                    onClose={() => setSubjectFormStatus("")}
+                  />
+                )}
+                <div className="subject-form-actions">
+                  <button
+                    type="submit"
+                    className="subject-submit-button"
+                    disabled={
+                      isSubmittingIaMarks ||
+                      subjectRosterLoading ||
+                      subjectRoster.length === 0 ||
+                      Boolean(subjectRosterError)
+                    }
+                  >
+                    {/* <Check size={17} /> */}
+                    {isSubmittingIaMarks
+                      ? "Saving IA Marks..."
+                      : "Submit IA Marks"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="lesson-plan-tab-panel">
                 <section className="subject-entry-section lesson-generator-section">
                   <div className="subject-entry-heading">
                     <div>
@@ -1610,7 +2240,7 @@ export default function FacultySubjectDetailsTab({
                                     <td className="cell-code">
                                       {entry.hourNo}
                                     </td>
-                                      <td className="generated-topic-cell">
+                                    <td className="generated-topic-cell">
                                       {isEditingRow ? (
                                         <textarea
                                           rows={2}
@@ -1724,369 +2354,7 @@ export default function FacultySubjectDetailsTab({
                     </div>
                   )}
                 </section>
-
-                <section className="subject-entry-section lesson-entry-section">
-                  <div className="subject-entry-heading">
-                    <div>
-                      <span className="subject-entry-kicker">
-                        Lesson Plan Execution
-                      </span>
-                      <h3>Daily Delivery Report</h3>
-                    </div>
-                    <span className="delivery-period-pill">
-                      {hasAvailablePeriod
-                        ? isLabSession
-                          ? `Lab (${attendanceLabHours} ${
-                              Number(attendanceLabHours) === 1
-                                ? "Hour"
-                                : "Hours"
-                            }) | ${getStartTimeLabel(attendanceTime)}`
-                          : `Period ${attendancePeriod} | ${attendanceTime}`
-                        : "No period has started yet"}
-                    </span>
-                  </div>
-
-                  <div className="lesson-plan-grid">
-                    {!hasAvailablePeriod && (
-                      <p>
-                        Select a past date, or wait until today's first period
-                        starts at 9:00 AM.
-                      </p>
-                    )}
-                    {(hasAvailablePeriod
-                      ? [lessonExecution[attendancePeriod - 1]]
-                      : []
-                    ).map((lesson) => {
-                      const index = attendancePeriod - 1;
-                      const displayedPlannedTopic =
-                        activePlannedEntry?.plannedTopic || lesson.plannedTopic;
-                      const displayedPlanSubtitle = activePlannedEntry
-                        ? `${activeLessonSessionType} · ${activePlannedEntry.moduleLabel} · Hour ${activePlannedEntry.hourNo} of ${generatedEntries.length}`
-                        : `Approved Lesson Plan: Unit ${index + 1}`;
-                      return (
-                        <article className="lesson-plan-card" key={index}>
-                          <div className="lesson-card-header">
-                            <strong>
-                              {isLabSession
-                                ? `Lab (${attendanceLabHours} ${
-                                    Number(attendanceLabHours) === 1
-                                      ? "Hour"
-                                      : "Hours"
-                                  })`
-                                : `Class ${index + 1}`}
-                            </strong>
-                            <span>
-                              {isLabSession
-                                ? getStartTimeLabel(attendanceTime)
-                                : CLASS_SCHEDULE[index].time}
-                            </span>
-                          </div>
-                          <div className="lesson-approved-plan">
-                            <span>Planned Topic</span>
-                            {generatedEntries.length > 0 && (
-                              <select
-                                className="lesson-planned-hour-select"
-                                aria-label="Select planned lesson hour"
-                                value={selectedPlannedHourNo}
-                                onChange={(event) =>
-                                  setSelectedPlannedHourNo(
-                                    Number(event.target.value),
-                                  )
-                                }
-                              >
-                                {generatedEntries.map((entry) => (
-                                  <option
-                                    key={entry.hourNo}
-                                    value={entry.hourNo}
-                                  >
-                                    Lecture {entry.hourNo} — {entry.moduleLabel}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                            <strong>{displayedPlannedTopic}</strong>
-                            <small>{displayedPlanSubtitle}</small>
-                          </div>
-                          <div className="lesson-entry-fields">
-                            <label>
-                              Actual Topic Covered
-                              <input
-                                type="text"
-                                value={lesson.actualTopic}
-                                placeholder="Enter topic covered"
-                                onChange={(event) =>
-                                  updateLessonExecutionField(
-                                    index,
-                                    "actualTopic",
-                                    event.target.value,
-                                  )
-                                }
-                              />
-                            </label>
-                            <label>
-                              Execution Status
-                              <select
-                                value={lesson.status}
-                                onChange={(event) =>
-                                  updateLessonExecutionField(
-                                    index,
-                                    "status",
-                                    event.target.value,
-                                  )
-                                }
-                              >
-                                <option value="">Select status</option>
-                                <option value="Completed">Completed</option>
-                                <option value="Partial">Partial</option>
-                                <option value="Not Covered">Not Covered</option>
-                              </select>
-                            </label>
-                            <label>
-                              Execution Remarks
-                              <textarea
-                                rows="2"
-                                value={lesson.remarks}
-                                placeholder="Add remarks"
-                                onChange={(event) =>
-                                  updateLessonExecutionField(
-                                    index,
-                                    "remarks",
-                                    event.target.value,
-                                  )
-                                }
-                              />
-                            </label>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {subjectFormStatus && (
-                  <Toast
-                    message={subjectFormStatus.message}
-                    type={subjectFormStatus.isError ? "error" : "success"}
-                    onClose={() => setSubjectFormStatus("")}
-                  />
-                )}
-                <div className="subject-form-actions">
-                  <button
-                    type="submit"
-                    className="subject-submit-button"
-                    disabled={
-                      isSubmittingAttendance ||
-                      !hasAvailablePeriod ||
-                      subjectRosterLoading ||
-                      subjectRoster.length === 0 ||
-                      Boolean(subjectRosterError)
-                    }
-                  >
-                    {isSubmittingAttendance
-                      ? "Saving Attendance..."
-                      : "Submit Attendance & Report"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form
-                className="ia-entry-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  handleIaMarksSubmit();
-                }}
-              >
-                <section className="subject-entry-section ia-entry-section">
-                  <div className="subject-entry-heading">
-                    <div>
-                      <span className="subject-entry-kicker">
-                        Internal Assessment
-                      </span>
-                      <h3>IA Marks Entry</h3>
-                    </div>
-                    <span className="delivery-period-pill">
-                      Maximum marks enforced
-                    </span>
-                  </div>
-                  <div className="ia-upload-toolbar">
-                    <div className="ia-upload-copy">
-                      <strong>Upload Excel Marks</strong>
-                      <span>
-                        Upload .xlsx, .xls or .csv using USN as the matching
-                        field.
-                      </span>
-                    </div>
-                    <div className="ia-upload-actions">
-                      <button
-                        type="button"
-                        className="btn-secondary-action"
-                        onClick={handleDownloadIaTemplate}
-                        disabled={
-                          isAssessmentSubmitting ||
-                          subjectRosterLoading ||
-                          subjectRoster.length === 0
-                        }
-                      >
-                        <Download size={14} />
-                        <span>Download Template</span>
-                      </button>
-                      <label
-                        className="ia-upload-button"
-                        htmlFor="ia-marks-excel"
-                      >
-                        <Upload size={14} />
-                        <span>Upload Excel</span>
-                      </label>
-                      <input
-                        id="ia-marks-excel"
-                        type="file"
-                        accept=".xlsx,.xls,.csv"
-                        disabled={
-                          isAssessmentSubmitting ||
-                          subjectRosterLoading ||
-                          subjectRoster.length === 0
-                        }
-                        onChange={handleIaExcelUpload}
-                      />
-                    </div>
-                    {iaExcelFileName && (
-                      <p className="ia-upload-file">
-                        Imported file: <strong>{iaExcelFileName}</strong>
-                      </p>
-                    )}
-                  </div>
-                  <div className="erp-table-responsive">
-                    <table className="erp-data-table ia-marks-table">
-                      <thead>
-                        <tr>
-                          <th>Sl. No.</th>
-                          <th>USN</th>
-                          <th>Student Name</th>
-                          {IA_MARK_COLUMNS.map(({ field, label }) => (
-                            <th key={field} scope="col">
-                              {label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {subjectRosterLoading ? (
-                          <tr>
-                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
-                              Loading enrolled students...
-                            </td>
-                          </tr>
-                        ) : subjectRosterError ? (
-                          <tr>
-                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
-                              {subjectRosterError}
-                            </td>
-                          </tr>
-                        ) : subjectRoster.length === 0 ? (
-                          <tr>
-                            <td colSpan={IA_TABLE_COLUMN_COUNT}>
-                              No students match this subject's department,
-                              academic year, semester, and section.
-                            </td>
-                          </tr>
-                        ) : (
-                          subjectRoster.map((record, index) => {
-                            const draftKey = `${selectedSubject.id}-${record.studentId}`;
-                            const draft = iaMarksDraft[draftKey] || {
-                              ia1: record.iaMarks?.ia1 ?? "",
-                              ia2: record.iaMarks?.ia2 ?? "",
-                              task1: record.iaMarks?.task1 ?? "",
-                              task2: record.iaMarks?.task2 ?? "",
-                              external: record.iaMarks?.external ?? "",
-                            };
-                            const updateIa = (field, value, maximum = null) => {
-                              const parsed = readIaMark(value);
-                              const numericValue =
-                                parsed == null
-                                  ? ""
-                                  : Math.max(
-                                      0,
-                                      Math.min(parsed, maximum ?? Infinity),
-                                    );
-                              setIaMarksDraft((current) => ({
-                                ...current,
-                                [draftKey]: {
-                                  ...(current[draftKey] ?? draft),
-                                  [field]: numericValue,
-                                },
-                              }));
-                            };
-                            const results = {
-                              ...calculateIaResults(draft),
-                              creditPoints: selectedSubjectCredits,
-                            };
-                            return (
-                              <tr key={record.studentId}>
-                                <td>{index + 1}</td>
-                                <td className="cell-code">
-                                  {record.studentId}
-                                </td>
-                                <td>{record.studentName}</td>
-                                {IA_MARK_COLUMNS.map(
-                                  ({ field, label, maximum, editable }) => (
-                                    <td key={field}>
-                                      {editable ? (
-                                        <input
-                                          className="ia-mark-input"
-                                          type="number"
-                                          min="0"
-                                          max={maximum}
-                                          step="any"
-                                          disabled={isSubmittingIaMarks}
-                                          aria-label={`${label} marks for ${record.studentName}`}
-                                          value={draft[field]}
-                                          onChange={(event) =>
-                                            updateIa(
-                                              field,
-                                              event.target.value,
-                                              maximum,
-                                            )
-                                          }
-                                        />
-                                      ) : (
-                                        formatIaResult(results[field])
-                                      )}
-                                    </td>
-                                  ),
-                                )}
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-                {subjectFormStatus && (
-                  <Toast
-                    message={subjectFormStatus.message}
-                    type={subjectFormStatus.isError ? "error" : "success"}
-                    onClose={() => setSubjectFormStatus("")}
-                  />
-                )}
-                <div className="subject-form-actions">
-                  <button
-                    type="submit"
-                    className="subject-submit-button"
-                    disabled={
-                      isSubmittingIaMarks ||
-                      subjectRosterLoading ||
-                      subjectRoster.length === 0 ||
-                      Boolean(subjectRosterError)
-                    }
-                  >
-                    {/* <Check size={17} /> */}
-                    {isSubmittingIaMarks
-                      ? "Saving IA Marks..."
-                      : "Submit IA Marks"}
-                  </button>
-                </div>
-              </form>
+              </div>
             )}
           </div>
         ) : (

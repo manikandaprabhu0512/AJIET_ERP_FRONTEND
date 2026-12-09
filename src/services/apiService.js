@@ -151,6 +151,56 @@ export async function getFacultyProfileApi(token) {
   return data.profile;
 }
 
+export async function updateFacultyProfileApi(
+  token,
+  profilePayload,
+  { profilePhoto = null, signature = null } = {},
+) {
+  let body;
+  const headers = { Authorization: `Bearer ${token}` };
+
+  if (profilePhoto || signature) {
+    const formData = new FormData();
+    formData.append("profile", JSON.stringify(profilePayload));
+    if (profilePhoto) formData.append("profilePhoto", profilePhoto);
+    if (signature) formData.append("signature", signature);
+    body = formData;
+  } else {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(profilePayload);
+  }
+
+  const response = await fetch(`${API_BASE_URL}/auth/faculty-profile`, {
+    method: "PUT",
+    headers,
+    body,
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update faculty profile.");
+  }
+  return data;
+}
+
+export async function changePasswordApi(
+  token,
+  { currentPassword, newPassword, confirmPassword },
+) {
+  const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update password.");
+  }
+  return data;
+}
+
 /* ====================================================
    ACADEMIC & HOD / FACULTY APIs
    ==================================================== */
@@ -186,6 +236,97 @@ export async function getHodStudentsApi(token, filters = {}) {
   );
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to fetch department students");
+  return data;
+}
+
+export async function getHodPracticalBatchesApi(token, filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== "" && value !== null && value !== undefined) {
+      params.set(key, String(value));
+    }
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/academic/hod/practical-batches?${params.toString()}`,
+    {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to fetch practical batches.");
+  }
+  return data;
+}
+
+export async function createHodPracticalBatchApi(token, payload) {
+  const res = await fetch(`${API_BASE_URL}/academic/hod/practical-batches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to create practical batch.");
+  }
+  return data;
+}
+
+export async function assignPracticalBatchStudentsApi(
+  token,
+  batchId,
+  usns,
+  extra = {},
+) {
+  const res = await fetch(
+    `${API_BASE_URL}/academic/hod/practical-batches/${batchId}/assign`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ usns, ...extra }),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to assign students to batch.");
+  }
+  return data;
+}
+
+export async function removePracticalBatchStudentApi(token, batchId, usn) {
+  const res = await fetch(
+    `${API_BASE_URL}/academic/hod/practical-batches/${batchId}/students/${encodeURIComponent(usn)}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to remove student from batch.");
+  }
+  return data;
+}
+
+export async function deleteHodPracticalBatchApi(token, batchId) {
+  const res = await fetch(
+    `${API_BASE_URL}/academic/hod/practical-batches/${batchId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to remove practical batch.");
+  }
   return data;
 }
 
@@ -367,6 +508,33 @@ export async function getFacultySubjectRosterApi({
   if (!res.ok)
     throw new Error(data.message || "Failed to fetch subject student roster.");
   return data.students || [];
+}
+
+export async function getFacultyPracticalBatchesApi({
+  token,
+  subjectCode,
+  semester,
+  section,
+  academicYear,
+}) {
+  const params = new URLSearchParams({
+    subject_code: subjectCode,
+    semester: String(semester),
+    section,
+    academic_year: academicYear,
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/academic/faculty-practical-batches?${params.toString()}`,
+    {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to fetch practical batches.");
+  }
+  return data.batches || [];
 }
 
 export async function getFacultyAttendanceReportApi({
@@ -790,6 +958,7 @@ async function firstLoginRequest(action, body) {
   return data;
 }
 export const resendFirstLoginOtpApi = challengeToken => firstLoginRequest("resend", { challengeToken });
+export const updateFirstLoginEmailApi = (challengeToken, email) => firstLoginRequest("update-email", { challengeToken, email });
 export const verifyFirstLoginOtpApi = (challengeToken, otp) => firstLoginRequest("verify", { challengeToken, otp });
 export const completeFirstLoginApi = (challengeToken, passwordToken, newPassword) => firstLoginRequest("complete", { challengeToken, passwordToken, newPassword });
 

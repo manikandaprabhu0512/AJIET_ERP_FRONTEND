@@ -27,7 +27,14 @@ import {
   generateRandomOtp,
   updatePassword,
 } from "../services/authService";
-import { loginUserApi, updatePasswordApi, resendFirstLoginOtpApi, verifyFirstLoginOtpApi, completeFirstLoginApi } from "../services/apiService";
+import {
+  loginUserApi,
+  updatePasswordApi,
+  resendFirstLoginOtpApi,
+  updateFirstLoginEmailApi,
+  verifyFirstLoginOtpApi,
+  completeFirstLoginApi,
+} from "../services/apiService";
 import { saveSession } from "../utils/sessionManager";
 
 // Vite enables CAPTCHA only for production builds.
@@ -78,6 +85,7 @@ export default function LoginPortal({
   const [pendingUser, setPendingUser] = useState(null);
   const [currentOtp, setCurrentOtp] = useState("");
   const [firstLoginChallenge, setFirstLoginChallenge] = useState(null);
+  const [otpStatusMessage, setOtpStatusMessage] = useState("");
   const [passwordToken, setPasswordToken] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isForgotRecovery, setIsForgotRecovery] = useState(false);
@@ -184,6 +192,7 @@ export default function LoginPortal({
 
     setIsLoggingIn(true);
     setFirstLoginChallenge(null);
+    setOtpStatusMessage("");
     setPasswordToken("");
     // Try backend MySQL API authentication first
     loginUserApi(cleanUsername, cleanPassword)
@@ -285,14 +294,33 @@ export default function LoginPortal({
     if (firstLoginChallenge && !isForgotRecovery) {
       const data = await resendFirstLoginOtpApi(firstLoginChallenge.challengeToken);
       setFirstLoginChallenge(data);
+      setOtpStatusMessage("A new verification code has been sent to your registered email.");
       return;
     }
     const newOtp = generateRandomOtp();
     setCurrentOtp(newOtp);
+    setOtpStatusMessage("A new verification code has been generated.");
+  };
+
+  // Update registered email & resend OTP handler (Student first-time login)
+  const handleUpdateFirstLoginEmail = async (newEmail) => {
+    const cleanEmail = String(newEmail || "").trim().toLowerCase();
+    if (firstLoginChallenge && !isForgotRecovery) {
+      const data = await updateFirstLoginEmailApi(firstLoginChallenge.challengeToken, cleanEmail);
+      setFirstLoginChallenge(data);
+      setOtpStatusMessage(
+        data.message || "Email updated successfully. A new OTP has been sent to your email.",
+      );
+      return;
+    }
+    setPendingUser((prev) => (prev ? { ...prev, email: cleanEmail } : prev));
+    setCurrentOtp(generateRandomOtp());
+    setOtpStatusMessage("Email updated successfully. A new OTP has been generated.");
   };
 
   const handleVerifyEmailOtp = async (otp) => {
     const result = await verifyFirstLoginOtpApi(firstLoginChallenge.challengeToken, otp);
+    setOtpStatusMessage("");
     setPasswordToken(result.passwordToken);
   };
 
@@ -701,13 +729,23 @@ export default function LoginPortal({
       <OtpModal
         key={firstLoginChallenge?.challengeToken || `demo-${otpModalOpen}`}
         isOpen={otpModalOpen}
-        onClose={() => setOtpModalOpen(false)}
+        onClose={() => {
+          setOtpModalOpen(false);
+          setOtpStatusMessage("");
+        }}
         _identifier={pendingUser?.username}
         recipientEmail={firstLoginChallenge?.maskedEmail || pendingUser?.email}
         onVerifyOtp={firstLoginChallenge && !isForgotRecovery ? handleVerifyEmailOtp : undefined}
         expectedOtp={currentOtp}
         onVerifySuccess={handleOtpVerified}
         onResendOtp={handleResendOtp}
+        onUpdateEmail={
+          !isForgotRecovery && (firstLoginChallenge?.role === "student" || pendingUser?.role === "student")
+            ? handleUpdateFirstLoginEmail
+            : undefined
+        }
+        statusMessage={otpStatusMessage}
+        onClearStatus={() => setOtpStatusMessage("")}
         title={
           isForgotRecovery
             ? "Verify Recovery Code"

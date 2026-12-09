@@ -16,6 +16,7 @@ import FacultyLeaveTab from "./faculty/tabs/FacultyLeaveTab";
 import FacultyEventsTab from "./faculty/tabs/FacultyEventsTab";
 import FacultySubjectDetailsTab from "./faculty/tabs/FacultySubjectDetailsTab";
 import FacultyReportsTab from "./faculty/tabs/FacultyReportsTab";
+import FacultySettingsTab from "./faculty/tabs/FacultySettingsTab";
 import { getFacultyProfileApi } from "../services/apiService";
 import {
   User,
@@ -29,6 +30,7 @@ import {
   ChevronRight,
   FileText,
   Mail,
+  Settings,
   X,
 } from "lucide-react";
 
@@ -70,9 +72,22 @@ export default function FacultyDashboard({
     return () => document.removeEventListener("keydown", closeDrawer);
   }, [isSidebarOpen]);
 
-  // Active navigation tab for the seven Faculty Operations links.
+  // Active navigation tab for the Faculty Operations links.
   const [activeTab, setActiveTab] = useState("profile");
+  const [settingsSubTab, setSettingsSubTab] = useState("profile");
   const [timetableUploads, setTimetableUploads] = useState({});
+
+  const openFacultySettings = (subTab = "profile") => {
+    setSettingsSubTab(subTab);
+    selectFacultyTab("settings");
+  };
+
+  const handleFacultyProfileUpdated = (updatedProfile) => {
+    if (updatedProfile && typeof updatedProfile === "object") {
+      setRegisteredData(updatedProfile);
+    }
+    selectFacultyTab("profile");
+  };
 
   // Faculty Profile state
   const [registeredData, setRegisteredData] = useState(null);
@@ -253,6 +268,7 @@ export default function FacultyDashboard({
             message: "Messages",
             leave: "Leave Requests",
             reports: "Reports",
+            settings: "Settings",
           }[activeTab]
         }
         onLogout={onLogout}
@@ -314,6 +330,12 @@ export default function FacultyDashboard({
             label: "Report",
             category: "Reports",
             onSelect: () => setActiveTab("reports"),
+          },
+          {
+            id: "settings",
+            label: "Settings",
+            category: "Account",
+            onSelect: () => openFacultySettings("profile"),
           },
         ]}
       />
@@ -502,6 +524,23 @@ export default function FacultyDashboard({
                   </button>
                 </nav>
 
+                <div className="faculty-sidebar-bottom">
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "settings" ? "active" : ""}`}
+                    aria-current={activeTab === "settings" ? "page" : undefined}
+                    onClick={() => openFacultySettings("profile")}
+                    aria-label="Settings"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Settings size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Settings</span>
+                    </div>
+                  </button>
+                </div>
+
                 {/* Sidebar Footer Note */}
                 {/* <div className="sidebar-institutional-note">
                   <ShieldCheck size={14} />
@@ -629,6 +668,23 @@ export default function FacultyDashboard({
                 </button>
               </nav>
             )}
+            {!isSidebarOpen && (
+              <div className="faculty-sidebar-bottom is-mini">
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "settings" ? "active" : ""}`}
+                  aria-current={activeTab === "settings" ? "page" : undefined}
+                  onClick={() => openFacultySettings("profile")}
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <div className="mini-icon-wrap">
+                    <Settings size={19} />
+                  </div>
+                  <span className="mini-item-label">Settings</span>
+                </button>
+              </div>
+            )}
           </div>
         </aside>
 
@@ -649,6 +705,8 @@ export default function FacultyDashboard({
               facultyDisplayName={facultyDisplayName}
               profileImage={profileImage}
               teacherInitials={teacherInitials}
+              onEditProfile={() => openFacultySettings("profile")}
+              onChangePassword={() => openFacultySettings("password")}
             />
           )}
 
@@ -724,6 +782,21 @@ export default function FacultyDashboard({
               profileLoading={profileLoading}
               profileData={profileData}
               currentUser={currentUser}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <FacultySettingsTab
+              key={`${registeredData?.facultyId || "fac"}-${settingsSubTab}`}
+              authToken={authToken}
+              registeredData={registeredData}
+              profileData={profileData}
+              profileImage={profileImage}
+              teacherInitials={teacherInitials}
+              initialSubTab={settingsSubTab}
+              onProfileUpdated={handleFacultyProfileUpdated}
+              onBackToProfile={() => selectFacultyTab("profile")}
               showToast={showToast}
             />
           )}
