@@ -16,7 +16,7 @@ import FacultyLeaveTab from "./faculty/tabs/FacultyLeaveTab";
 import FacultyEventsTab from "./faculty/tabs/FacultyEventsTab";
 import FacultySubjectDetailsTab from "./faculty/tabs/FacultySubjectDetailsTab";
 import FacultyReportsTab from "./faculty/tabs/FacultyReportsTab";
-import { getFacultyProfileApi } from "../services/apiService";
+import { getFacultyProfileApi, getLessonPlanNotificationsApi, readLessonPlanNotificationApi } from "../services/apiService";
 import {
   User,
   Users,
@@ -151,6 +151,7 @@ export default function FacultyDashboard({
   ]);
 
   const [notification, setNotification] = useState("");
+  const [notificationType, setNotificationType] = useState("success");
 
   // Live institutional clock
   useEffect(() => {
@@ -211,7 +212,44 @@ export default function FacultyDashboard({
     };
   }, [authToken]);
 
+  const [approvalNotifications, setApprovalNotifications] = useState([]);
+  const [approvalUnread, setApprovalUnread] = useState(0);
+  const [lessonNotificationTarget, setLessonNotificationTarget] = useState(null);
+  useEffect(() => {
+    if (!authToken) return undefined;
+    const controller = new AbortController();
+    const seen = new Set();
+    let fetching = false;
+    async function refreshApprovals() {
+      if (fetching || controller.signal.aborted) return;
+      fetching = true;
+      try {
+        const data = await getLessonPlanNotificationsApi(authToken, controller.signal);
+        if (controller.signal.aborted) return;
+        setApprovalNotifications(data.notifications); setApprovalUnread(data.unreadCount);
+        const fresh = data.notifications.find(item => !item.readAt && !seen.has(item.id));
+        data.notifications.forEach(item => seen.add(item.id));
+        if (fresh) { setNotificationType(fresh.decision === "Rejected" ? "error" : "success"); setNotification(`${fresh.context.subjectCode}: Lesson plan ${fresh.decision.toLowerCase()}. HOD remarks: ${fresh.remarks}`); }
+      } catch { /* Keep the previous notifications available during temporary network failures. */ }
+      finally { fetching = false; }
+    }
+    refreshApprovals();
+    const timer = setInterval(refreshApprovals, 20000);
+    window.addEventListener("focus", refreshApprovals);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refreshApprovals); };
+  }, [authToken]);
+  async function openApprovalNotification(item) {
+    setLessonNotificationTarget({ ...item.context, notificationId: item.id });
+    selectFacultyTab("courses");
+    try {
+      await readLessonPlanNotificationApi(authToken, item.id);
+      const data = await getLessonPlanNotificationsApi(authToken);
+      setApprovalNotifications(data.notifications); setApprovalUnread(data.unreadCount);
+    } catch (error) { setNotificationType("error"); setNotification(error.message); }
+  }
+
   const showToast = (msg) => {
+    setNotificationType("success");
     setNotification(msg);
 
   };
@@ -265,6 +303,14 @@ export default function FacultyDashboard({
         currentDate={currentDate}
         currentTime={currentTime}
         onHomeClick={() => setActiveTab("profile")}
+        notificationCount={approvalUnread}
+        notifications={approvalNotifications.map(item => ({
+          id: `lesson-${item.id}`,
+          title: `${item.context.subjectCode}: Lesson plan ${item.decision.toLowerCase()}`,
+          description: `${item.context.academicYear} ? ${item.context.section} ? ${item.context.sessionType} ? ${item.remarks}`,
+          time: new Date(item.createdAt).toLocaleString("en-IN"),
+          onClick: () => openApprovalNotification(item),
+        }))}
         searchPlaceholder="Search faculty workspace..."
         searchItems={[
           {
@@ -322,7 +368,7 @@ export default function FacultyDashboard({
       {notification && (
         <Toast
           message={notification}
-          type="success"
+          type={notificationType}
           onClose={() => setNotification("")}
         />
       )}
@@ -685,6 +731,7 @@ export default function FacultyDashboard({
           {/* ============================================================ */}
           {activeTab === "courses" && (
             <FacultySubjectDetailsTab
+              initialSelection={lessonNotificationTarget}
               authToken={authToken}
               profileLoading={profileLoading}
               facultyId={profileData.facultyId}

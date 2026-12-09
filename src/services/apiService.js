@@ -420,6 +420,32 @@ export async function submitFacultyIaMarksApi(token, payload) {
   return data;
 }
 
+export async function getLessonPlanNotificationsApi(token, signal) {
+  const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/notifications`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load approval notifications.');
+  return data;
+}
+export async function readLessonPlanNotificationApi(token, id) {
+  const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/notifications/${id}/read`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to mark the notification as read.');
+}
+
+export async function getHodLessonPlansApi(token, id, signal) {
+  const response = await fetch(`${API_BASE_URL}/academic/hod/lesson-plans${id ? `/${id}` : ''}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load lesson-plan submissions.');
+  return id ? data.lessonPlan : data.plans;
+}
+
+export async function reviewHodLessonPlanApi(token, id, payload) {
+  const response = await fetch(`${API_BASE_URL}/academic/hod/lesson-plans/${id}/review`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to review this lesson plan.');
+  return data.lessonPlan;
+}
+
 export async function generateTheoryLessonPlanApi({ token, allocationId, file, totalHours, signal }) {
   const body = new FormData();
   body.append('allocationId', String(allocationId));
@@ -427,7 +453,7 @@ export async function generateTheoryLessonPlanApi({ token, allocationId, file, t
   body.append('syllabus', file);
   const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/generate`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(135000)]) : AbortSignal.timeout(135000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(330000)]) : AbortSignal.timeout(330000),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || 'Unable to generate the theory lesson plan.');

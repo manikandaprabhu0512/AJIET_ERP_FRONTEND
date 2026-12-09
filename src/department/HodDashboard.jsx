@@ -8,8 +8,10 @@ import Footer from "../common/Footer";
 import HodAttendance from "./HodAttendance";
 import HodReports from "./HodReports";
 import HodActivities from "./HodActivities";
+import HodLessonPlanApprovals from "./HodLessonPlanApprovals";
 import {
   getDepartmentOverviewApi,
+  getHodLessonPlansApi,
   getFacultiesApi,
   getHodStudentsApi,
   getHodStudentAssessmentReportApi,
@@ -200,8 +202,29 @@ export default function HodDashboard({
 
   // Department state
   const deptCode = (currentUser?.deptCode || "EC").trim().toUpperCase();
+  const [approvalCategory, setApprovalCategory] = useState("lesson");
   const authToken =
     currentUser?.token || localStorage.getItem("ajiet_auth_token") || "";
+  const [pendingLessonPlans, setPendingLessonPlans] = useState(0);
+  useEffect(() => {
+    if (!authToken) return undefined;
+    const controller = new AbortController();
+    let fetching = false;
+    async function refreshLessonAlerts() {
+      if (fetching || controller.signal.aborted) return;
+      fetching = true;
+      try {
+        const plans = await getHodLessonPlansApi(authToken, null, controller.signal);
+        if (!controller.signal.aborted) setPendingLessonPlans(plans.filter(plan => ["Submitted", "Pending"].includes(plan.hodStatus)).length);
+      } catch { /* Retain the previous pending count while offline. */ }
+      finally { fetching = false; }
+    }
+    refreshLessonAlerts();
+    const timer = setInterval(refreshLessonAlerts, 20000);
+    window.addEventListener("focus", refreshLessonAlerts);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refreshLessonAlerts); };
+  }, [authToken]);
+
   const [deptName, setDeptName] = useState(
     currentUser?.deptName || "Electronics & Communication Engineering",
   );
@@ -918,7 +941,7 @@ export default function HodDashboard({
       id: "approvals",
       label: "Approvals",
       miniLabel: "Approvals",
-      subtitle: `${iaSubmissions.filter((submission) => submission.status === "Pending").length} IA submissions`,
+      subtitle: "IA marks & lesson plans",
       icon: ClipboardCheck,
     },
     {
@@ -967,17 +990,18 @@ export default function HodDashboard({
           setActiveTab("profile");
         }}
         notificationCount={
-          iaSubmissions.filter((item) => item.status === "Pending").length +
+          pendingLessonPlans + iaSubmissions.filter((item) => item.status === "Pending").length +
           leaveRequests.filter((item) => item.status === "Pending").length
         }
         notifications={[
+          ...(pendingLessonPlans ? [{ id: "pending-lesson-plans", title: "Pending Lesson Plans", description: `${pendingLessonPlans} waiting for your review`, onClick: () => { setApprovalCategory("lesson"); setActiveTab("approvals"); } }] : []),
           ...(iaSubmissions.some((item) => item.status === "Pending")
             ? [
                 {
                   id: "pending-ia",
                   title: "Pending IA Submissions",
                   description: `${iaSubmissions.filter((item) => item.status === "Pending").length} waiting for review`,
-                  onClick: () => setActiveTab("approvals"),
+                  onClick: () => { setApprovalCategory("ia"); setActiveTab("approvals"); },
                 },
               ]
             : []),
@@ -2610,6 +2634,12 @@ export default function HodDashboard({
 
           {activeTab === "approvals" && (
             <div className="erp-tab-content">
+              <div className="hod-approval-tabs" role="tablist" aria-label="Approval category">
+                <button role="tab" aria-selected={approvalCategory === "ia"} onClick={() => setApprovalCategory("ia")}>IA Marks</button>
+                <button role="tab" aria-selected={approvalCategory === "lesson"} onClick={() => setApprovalCategory("lesson")}>Lesson Plans</button>
+              </div>
+              {approvalCategory === "lesson" && <HodLessonPlanApprovals authToken={authToken} />}
+              {approvalCategory === "ia" && (
               <div className="erp-card-container p-20">
                 <div className="roster-top-bar">
                   <div>
@@ -2772,6 +2802,7 @@ export default function HodDashboard({
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 

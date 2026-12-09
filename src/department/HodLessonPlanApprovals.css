@@ -1,0 +1,39 @@
+.hod-approval-tabs { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
+.hod-approval-tabs button { padding:10px 20px; border:1px solid #cbd5e1; border-radius:8px; background:white; color:#042d57; font:inherit; cursor:pointer; }
+.hod-approval-tabs button[aria-selected="true"] { background:#0369a1; color:white; border-color:#0369a1; }
+.hod-plan-approvals { display:grid; gap:20px; }
+.hod-plan-filters { display:grid; grid-template-columns:220px minmax(200px,1fr); gap:18px; margin:20px 0; }
+.hod-plan-approvals label { display:grid; gap:8px; font-weight:600; color:#334155; }
+.hod-plan-approvals input,.hod-plan-approvals select,.hod-plan-approvals textarea { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; color:#042d57; background:white; }
+.hod-plan-approvals textarea { resize:vertical; }
+.hod-plan-table-wrap { overflow:auto; max-height:65vh; }
+.hod-plan-approvals table { min-width:700px; }
+.hod-plan-approvals th { position:sticky; top:0; background:#f1f5f9; z-index:1; }
+.hod-plan-approvals td { padding:14px; vertical-align:top; white-space:normal; overflow-wrap:anywhere; }
+.hod-plan-approvals small { display:block; margin-top:5px; color:#64748b; }
+.hod-plan-pagination,.hod-plan-review-heading { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+.hod-plan-pagination { margin-top:18px; flex-wrap:wrap; }
+.hod-plan-pagination button { padding:8px 14px; background:white; border:1px solid #cbd5e1; border-radius:6px; }
+.hod-plan-review-heading { padding:24px; background:#042d57; color:white; border-radius:10px 10px 0 0; }
+.hod-plan-review-heading h3 { margin:0 0 8px; color:white; }
+.hod-plan-review-heading p { margin:5px 0; color:#e2e8f0; }
+.hod-plan-module { display:block; margin-bottom:8px; color:#042d57; }
+.hod-plan-decision { padding:24px; display:grid; gap:20px; border-top:1px solid #e2e8f0; background:#f8fafc; border-radius:0 0 10px 10px; }
+.hod-plan-decision .hod-plan-remarks-label { display:block; color:#334155; font-size:14px; font-weight:600; line-height:1.5; }
+.hod-plan-decision .hod-plan-required { display:inline; color:#dc2626; margin-left:3px; }
+.hod-plan-decision textarea { min-height:112px; padding:12px 14px; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; background:#fff; font-size:14px; font-weight:400; line-height:1.6; transition:border-color .15s,box-shadow .15s; }
+.hod-plan-decision textarea::placeholder { color:#94a3b8; }
+.hod-plan-decision textarea:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.12); }
+.hod-plan-decision textarea:disabled { background:#f1f5f9; color:#475569; cursor:default; }
+.hod-plan-review-actions { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+.hod-plan-review-actions > p { margin:0; color:#64748b; font-size:13px; line-height:1.5; }
+.hod-plan-review-buttons { display:flex; gap:12px; flex-wrap:wrap; margin-left:auto; }
+.hod-plan-approvals .hod-plan-action { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:11px 18px; border:1px solid transparent; border-radius:8px; font:inherit; font-size:14px; font-weight:600; line-height:1.4; cursor:pointer; transition:background .15s,box-shadow .15s; }
+.hod-plan-action svg { flex-shrink:0; }
+.hod-plan-approvals .hod-plan-action-reject { color:#b91c1c; border-color:#fecaca; background:#fff; }
+.hod-plan-approvals .hod-plan-action-reject:hover:not(:disabled) { background:#fff1f2; border-color:#fca5a5; }
+.hod-plan-approvals .hod-plan-action-approve { color:#fff; border-color:#042d57; background:#042d57; box-shadow:0 2px 4px rgba(4,45,87,.12); }
+.hod-plan-approvals .hod-plan-action-approve:hover:not(:disabled) { background:#064374; }
+.hod-plan-approvals .hod-plan-action:focus-visible { outline:3px solid #7dd3fc; outline-offset:3px; }
+.hod-plan-approvals button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:640px) { .hod-plan-filters { grid-template-columns:1fr; } .hod-plan-review-heading,.hod-plan-decision { padding:16px; } .hod-plan-review-buttons { width:100%; margin-left:0; } .hod-plan-review-buttons .hod-plan-action { flex:1 1 180px; } }
