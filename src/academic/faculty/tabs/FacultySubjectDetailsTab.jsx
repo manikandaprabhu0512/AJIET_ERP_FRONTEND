@@ -3,7 +3,7 @@ import {
   attendanceClock,
   availableAttendancePeriods,
 } from "../../../utils/attendancePeriods";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import * as XLSX from "xlsx";
 import {
   Check,
@@ -21,6 +21,7 @@ import {
 import Toast from "../../../common/Toast";
 import {
   getFacultyAssignedSubjectsApi,
+  generateTheoryLessonPlanApi,
   getFacultyLessonPlanApi,
   getFacultySubjectRosterApi,
   submitFacultyAttendanceApi,
@@ -41,6 +42,7 @@ import {
   saveLessonExecution,
 } from "../utils/lessonPlanStorage";
 import { generateLessonPlanFromFile } from "../utils/lessonPlanGenerator";
+import { defaultTheoryActivities, theoryPlanRows } from "../utils/theoryPlanFormat";
 
 const getStartTimeLabel = (timeSlot) =>
   String(timeSlot || "").split(" - ")[0].trim();
@@ -114,6 +116,7 @@ export default function FacultySubjectDetailsTab({
   const [isSubmittingLessonPlan, setIsSubmittingLessonPlan] = useState(false);
   const [isLessonPlanExpanded, setIsLessonPlanExpanded] = useState(true);
   const [lessonGeneratorNotice, setLessonGeneratorNotice] = useState(null);
+  const generationController = useRef(null);
 
   const updateLessonExecutionField = (index, field, value) => {
     setLessonExecution((current) => {
@@ -281,6 +284,16 @@ export default function FacultySubjectDetailsTab({
       ? "Lab"
       : "Theory";
   const generatedEntries = generatedLessonPlan?.entries || [];
+  const theoryActivities = activeLessonSessionType === "Theory"
+    ? (generatedLessonPlan?.supplementaryRows ?? defaultTheoryActivities(generatedEntries.length)) : [];
+  const displayedPlanRows = activeLessonSessionType === "Theory"
+    ? theoryPlanRows(generatedEntries, theoryActivities)
+    : generatedEntries;
+  useEffect(() => {
+    generationController.current?.abort();
+    setIsGeneratingLessonPlan(false);
+    return () => generationController.current?.abort();
+  }, [selectedSubjectId, activeLessonSessionType, authToken]);
   const activePlannedEntry =
     generatedEntries.find((entry) => entry.hourNo === selectedPlannedHourNo) ||
     generatedEntries[0] ||
@@ -576,11 +589,15 @@ export default function FacultySubjectDetailsTab({
 
   const handleLessonSyllabusUpload = (event) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
+    if (activeLessonSessionType === "Theory" && (!/\.(pdf|txt)$/i.test(file.name) || file.size > 5 * 1024 * 1024)) {
+      setLessonGeneratorNotice({ message: "Upload a syllabus PDF or TXT file up to 5 MB for theory generation.", isError: true });
+      return;
+    }
     setLessonSyllabusFile(file);
     setLessonSyllabusFileName(file.name);
     setLessonGeneratorNotice(null);
-    event.target.value = "";
   };
 
   const handleGenerateLessonPlan = async () => {
@@ -593,10 +610,11 @@ export default function FacultySubjectDetailsTab({
       return;
     }
 
-    const parsedHours = Math.round(Number(lessonTotalHours));
-    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 120) {
+    const parsedHours = Number(lessonTotalHours);
+    const minHours = activeLessonSessionType === "Theory" ? 5 : 1;
+    if (!Number.isInteger(parsedHours) || parsedHours < minHours || parsedHours > 120) {
       setLessonGeneratorNotice({
-        message: "Enter a valid number of hours between 1 and 120.",
+        message: `Enter a whole number of hours between ${minHours} and 120.`,
         isError: true,
       });
       return;
@@ -604,13 +622,18 @@ export default function FacultySubjectDetailsTab({
 
     setIsGeneratingLessonPlan(true);
     setLessonGeneratorNotice(null);
+    const controller = new AbortController();
+    generationController.current = controller;
     try {
-      const result = await generateLessonPlanFromFile({
+      const result = activeLessonSessionType === "Theory"
+        ? await generateTheoryLessonPlanApi({ token: authToken, allocationId: selectedSubject.allocation_id, file: lessonSyllabusFile, totalHours: parsedHours, signal: controller.signal })
+        : await generateLessonPlanFromFile({
         file: lessonSyllabusFile,
         totalHours: parsedHours,
         sessionType: activeLessonSessionType,
         subjectName: selectedSubject.name,
       });
+      if (controller.signal.aborted) return;
 
       const nextPlan = {
         sessionType: activeLessonSessionType,
@@ -618,6 +641,7 @@ export default function FacultySubjectDetailsTab({
         fileName: lessonSyllabusFile.name,
         generatedAt: result.generatedAt,
         entries: result.entries,
+        supplementaryRows: activeLessonSessionType === "Theory" ? defaultTheoryActivities(result.entries.length) : [],
       };
 
       saveGeneratedLessonPlan(
@@ -632,12 +656,15 @@ export default function FacultySubjectDetailsTab({
       setEditingTopicDraft("");
       setIsLessonPlanExpanded(true);
       setLessonGeneratorNotice({
-        message: result.usedFallback
+        message: result.provider === "groq"
+          ? `Generated ${result.entries.length} theory lectures covering all five modules. Review or edit the topics before submitting to HOD.`
+          : result.usedFallback
           ? `Generated ${result.entries.length}-hour ${activeLessonSessionType} lesson plan from ${lessonSyllabusFile.name}. No selectable text was found in this file, so editable structured hour slots were created.`
           : `Generated ${result.entries.length}-hour ${activeLessonSessionType} lesson plan from ${lessonSyllabusFile.name} (${result.extractedTopicCount} syllabus topics mapped).`,
         isError: false,
       });
     } catch (error) {
+      if (controller.signal.aborted) return;
       setLessonGeneratorNotice({
         message:
           error.message ||
@@ -645,12 +672,24 @@ export default function FacultySubjectDetailsTab({
         isError: true,
       });
     } finally {
-      setIsGeneratingLessonPlan(false);
+      if (generationController.current === controller) {
+        setIsGeneratingLessonPlan(false);
+        generationController.current = null;
+      }
     }
   };
 
+  const updatePlanRow = (row, field, value) => {
+    if (!selectedSubject || !generatedLessonPlan) return;
+    const updatedPlan = row.isActivity
+      ? { ...generatedLessonPlan, supplementaryRows: theoryActivities.map(item => item.rowId === row.rowId ? { ...item, [field]: value } : item) }
+      : { ...generatedLessonPlan, entries: generatedEntries.map(item => item.hourNo === row.hourNo ? { ...item, [field]: value } : item) };
+    setGeneratedLessonPlan(updatedPlan);
+    saveGeneratedLessonPlan(facultyId, selectedSubject, generatedLessonPlan.sessionType, updatedPlan);
+  };
+
   const handleStartEditLecture = (entry) => {
-    setEditingLectureNo(entry.hourNo);
+    setEditingLectureNo(entry.isActivity ? entry.rowId : entry.hourNo);
     setEditingTopicDraft(entry.plannedTopic || "");
   };
 
@@ -666,7 +705,8 @@ export default function FacultySubjectDetailsTab({
     const nextEntries = generatedLessonPlan.entries.map((entry) =>
       entry.hourNo === hourNo ? { ...entry, plannedTopic: trimmed } : entry,
     );
-    const updatedPlan = { ...generatedLessonPlan, entries: nextEntries };
+    const supplementaryRows = theoryActivities.map(row => row.rowId === hourNo ? { ...row, plannedTopic: trimmed } : row);
+    const updatedPlan = { ...generatedLessonPlan, entries: nextEntries, supplementaryRows };
     setGeneratedLessonPlan(updatedPlan);
     saveGeneratedLessonPlan(
       facultyId,
@@ -706,10 +746,12 @@ export default function FacultySubjectDetailsTab({
         totalHours: entriesToSubmit.length,
         fileName: generatedLessonPlan.fileName || lessonSyllabusFileName || "",
         entries: entriesToSubmit,
+        supplementaryRows: theoryActivities.map(row => row.rowId === editingLectureNo && trimmedDraft ? { ...row, plannedTopic: trimmedDraft } : row),
       });
 
       const submittedPlan = {
         ...generatedLessonPlan,
+        supplementaryRows: theoryActivities.map(row => row.rowId === editingLectureNo && trimmedDraft ? { ...row, plannedTopic: trimmedDraft } : row),
         entries: entriesToSubmit,
         hodStatus: response.lessonPlan?.hodStatus || "Submitted",
         submittedAt: response.lessonPlan?.submittedAt || generatedLessonPlan.submittedAt,
@@ -1410,8 +1452,9 @@ export default function FacultySubjectDetailsTab({
 
                   <div className="lesson-generator-card">
                     <p className="lesson-generator-subtext">
-                      Select the class type, upload syllabus, enter total hours,
-                      and generate the hour-wise lesson plan.
+                      {activeLessonSessionType === "Theory"
+                        ? "Upload the syllabus PDF or TXT (up to 5 MB) and enter the total theory hours. Generate one lecture per hour covering all five modules."
+                        : "Select the class type, upload syllabus, enter total hours, and generate the hour-wise lesson plan."}
                     </p>
 
                     <div
@@ -1455,7 +1498,7 @@ export default function FacultySubjectDetailsTab({
                             className="lesson-file-name"
                             title={
                               lessonSyllabusFileName ||
-                              "PDF, DOCX, XLSX, CSV, or TXT"
+                              (activeLessonSessionType === "Theory" ? "PDF or TXT, up to 5 MB" : "PDF, DOCX, XLSX, CSV, or TXT")
                             }
                           >
                             {lessonSyllabusFileName || "No file chosen"}
@@ -1464,7 +1507,7 @@ export default function FacultySubjectDetailsTab({
                         <input
                           id="lesson-syllabus-upload"
                           type="file"
-                          accept=".pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"
+                          accept={activeLessonSessionType === "Theory" ? ".pdf,.txt" : ".pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"}
                           disabled={
                             isAssessmentSubmitting || isGeneratingLessonPlan
                           }
@@ -1476,7 +1519,7 @@ export default function FacultySubjectDetailsTab({
                         <span>No. of Hours</span>
                         <input
                           type="number"
-                          min="1"
+                          min={activeLessonSessionType === "Theory" ? "5" : "1"}
                           max="120"
                           step="1"
                           placeholder={
@@ -1588,36 +1631,47 @@ export default function FacultySubjectDetailsTab({
 
                       {isLessonPlanExpanded && (
                         <div className="generated-plan-table-wrap">
-                          <table className="erp-data-table generated-plan-table">
+                          <table className={`erp-data-table generated-plan-table${activeLessonSessionType === "Theory" ? " is-theory" : ""}`}>
                             <thead>
                               <tr>
-                                <th>Lecture No.</th>
+                                <th>{activeLessonSessionType === "Theory" ? "Lecture hour" : "Lecture No."}</th>
                                 <th>Topics to be Covered</th>
+                                {activeLessonSessionType === "Theory" && <th>Teaching Mode</th>}
                                 <th>Edit</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {generatedEntries.map((entry) => {
+                              {displayedPlanRows.map((entry) => {
+                                const rowKey = entry.isActivity ? entry.rowId : entry.hourNo;
                                 const isEditingRow =
-                                  editingLectureNo === entry.hourNo;
+                                  editingLectureNo === rowKey;
                                 return (
                                   <tr
-                                    key={entry.hourNo}
+                                    key={rowKey}
                                     className={
                                       isEditingRow ? "is-selected-hour" : ""
                                     }
                                   >
                                     <td className="cell-code">
-                                      {entry.hourNo}
+                                      {activeLessonSessionType === "Theory" ? (entry.isActivity ? entry.label : `L${entry.hourNo}`) : entry.hourNo}
+                                      {entry.isActivity && isEditingRow && (
+                                        <select aria-label={`Position of ${entry.plannedTopic}`} value={entry.afterLecture} onChange={event => updatePlanRow(entry, "afterLecture", Number(event.target.value))}>
+                                          <option value={0}>Before L1</option>
+                                          {generatedEntries.map(lecture => <option key={lecture.hourNo} value={lecture.hourNo}>After L{lecture.hourNo}</option>)}
+                                        </select>
+                                      )}
                                     </td>
                                       <td className="generated-topic-cell">
+                                      {activeLessonSessionType === "Theory" && !entry.isActivity && entry.startsModule && (
+                                        <strong style={{ display: "block", marginBottom: 6 }}>{entry.moduleLabel}{entry.moduleTitle ? `: ${entry.moduleTitle}` : ""}</strong>
+                                      )}
                                       {isEditingRow ? (
                                         <textarea
                                           rows={2}
                                           className="generated-topic-input"
                                           value={editingTopicDraft}
                                           autoFocus
-                                          aria-label={`Topics to be covered for Lecture ${entry.hourNo}`}
+                                          aria-label={`Topics to be covered for ${entry.isActivity ? entry.plannedTopic : `L${entry.hourNo}`}`}
                                           onChange={(event) =>
                                             setEditingTopicDraft(
                                               event.target.value,
@@ -1630,7 +1684,7 @@ export default function FacultySubjectDetailsTab({
                                             ) {
                                               event.preventDefault();
                                               handleSaveEditLecture(
-                                                entry.hourNo,
+                                                rowKey,
                                               );
                                             } else if (
                                               event.key === "Escape"
@@ -1646,6 +1700,19 @@ export default function FacultySubjectDetailsTab({
                                         </span>
                                       )}
                                     </td>
+                                    {activeLessonSessionType === "Theory" && (
+                                      <td>
+                                        <input
+                                          className="generated-topic-input"
+                                          aria-label={`Teaching mode for ${entry.isActivity ? entry.plannedTopic : `L${entry.hourNo}`}`}
+                                          value={entry.teachingMode || ""}
+                                          maxLength={120}
+                                          placeholder="Enter teaching mode"
+                                          disabled={isAssessmentSubmitting}
+                                          onChange={event => updatePlanRow(entry, "teachingMode", event.target.value)}
+                                        />
+                                      </td>
+                                    )}
                                     <td>
                                       <div className="plan-row-actions">
                                         {isEditingRow ? (
@@ -1658,7 +1725,7 @@ export default function FacultySubjectDetailsTab({
                                               }
                                               onClick={() =>
                                                 handleSaveEditLecture(
-                                                  entry.hourNo,
+                                                  rowKey,
                                                 )
                                               }
                                             >

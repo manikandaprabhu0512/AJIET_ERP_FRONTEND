@@ -12,6 +12,7 @@ import {
   calculateIaResults,
   calculateSemesterGpa,
   calculateCumulativeCgpa,
+  formatIaResult,
 } from "../utils/iaResults";
 import {
   getProfileApi,
