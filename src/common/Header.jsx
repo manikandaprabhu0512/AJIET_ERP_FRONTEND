@@ -28,7 +28,7 @@ export default function Header({
   onHomeClick = null,
   onNotificationsClick = null,
   notifications = [],
-  notificationCount = 0,
+  notificationCount = null,
   searchItems = [],
   onSearch = null,
   searchPlaceholder = "Search...",
@@ -97,7 +97,7 @@ export default function Header({
   };
 
   const effectiveNotifCount =
-    notificationCount > 0 ? notificationCount : notifications.length;
+    notificationCount ?? notifications.length;
 
   useEffect(() => {
     if (!profileOpen) return;
