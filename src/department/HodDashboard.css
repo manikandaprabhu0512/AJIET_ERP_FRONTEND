@@ -1313,6 +1313,202 @@
   color: #b91c1c;
 }
 
+.student-list-feedback.success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.practical-batch-panel {
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.practical-batch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.85rem;
+}
+
+.practical-batch-select-wrap {
+  min-width: 240px;
+  flex: 0 1 280px;
+}
+
+.practical-batch-select-wrap select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.practical-create-batch-btn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.practical-batch-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.practical-batch-count-pill {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.4rem 0 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.practical-batch-pill-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.2rem 0.15rem;
+  cursor: pointer;
+}
+
+.practical-batch-pill-remove {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.practical-batch-pill-remove:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.practical-batch-count-pill.active .practical-batch-pill-remove {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.practical-batch-count-pill.active .practical-batch-pill-remove:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.practical-batch-count-pill strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--hod-primary, #1e3a8a);
+  font-size: 0.74rem;
+}
+
+.practical-batch-count-pill.active {
+  border-color: var(--hod-primary, #1e3a8a);
+  background: var(--hod-primary, #1e3a8a);
+  color: #ffffff;
+}
+
+.practical-batch-count-pill.active strong {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.practical-batch-panel .student-list-feedback {
+  margin: 0.75rem 0 0;
+}
+
+.practical-batch-workspace {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.practical-batch-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.practical-batch-view-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.practical-view-tab {
+  min-height: 36px;
+  padding: 0 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.practical-view-tab.active {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: var(--hod-primary, #1e3a8a);
+  font-weight: 700;
+}
+
+.practical-assign-btn,
+.practical-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.practical-remove-btn {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fef2f2;
+  min-height: 32px;
+  padding: 0 0.7rem;
+  font-size: 0.78rem;
+}
+
+.practical-remove-btn:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
 .student-profile-view-button {
   display: inline-flex;
   align-items: center;
@@ -1657,6 +1853,22 @@
 
   .student-list-filters {
     grid-template-columns: 1fr;
+  }
+
+  .practical-batch-controls,
+  .practical-batch-view-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .practical-batch-counts {
+    margin-left: 0;
+  }
+
+  .practical-assign-btn,
+  .practical-create-batch-btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .student-profile-modal-content {

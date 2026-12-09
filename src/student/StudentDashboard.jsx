@@ -97,6 +97,7 @@ const EMPTY_STUDENT_PROFILE = {
   motherMobileCountryCode: "+91",
   motherMobile: "",
   declarationAccepted: true,
+  profilePhotoUrl: "",
 };
 
 function StudentProfileSection({ title, children }) {
@@ -122,6 +123,7 @@ function StudentProfileDocument({
   preview = false,
   sheetRef = null,
 }) {
+  const [failedPhotoSrc, setFailedPhotoSrc] = useState("");
   const isPostgraduate = studentData.programType === "PG";
   const branchName = studentData.branch || "";
   const degree =
@@ -142,13 +144,42 @@ function StudentProfileDocument({
       ? studentData.diplomaPercentage
       : studentData.pucPcmPercentage;
 
+  const photoSrc = studentData.profilePhotoUrl || "";
+  const showPhoto = Boolean(photoSrc) && failedPhotoSrc !== photoSrc;
+  const studentInitials =
+    (studentData.fullName || "ST")
+      .trim()
+      .split(" ")
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "ST";
+
   return (
     <article
       className={`student-profile-document ${preview ? "student-profile-preview-page" : ""}`}
       ref={sheetRef}
     >
       <header className="student-record-header">
-        <div>
+        <div className="student-passport-photo-frame">
+          {showPhoto ? (
+            <img
+              src={photoSrc}
+              alt={`${studentData.fullName || "Student"} portrait`}
+              className="student-passport-photo-img"
+              onError={() => setFailedPhotoSrc(photoSrc)}
+            />
+          ) : (
+            <span
+              className="student-passport-photo-fallback"
+              aria-hidden="true"
+            >
+              {studentInitials}
+            </span>
+          )}
+        </div>
+        <div className="student-record-header-meta">
           <h2>{studentData.fullName || "Student Profile"}</h2>
           <p className="student-record-number">
             {studentData.usn || "USN not provided"}

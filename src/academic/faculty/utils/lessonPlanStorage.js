@@ -125,3 +125,37 @@ export const clearGeneratedLessonPlan = (
     // Ignore storage errors silently
   }
 };
+
+export const createDefaultCourseInformationSheet = () => ({
+  prerequisites: "",
+  courseObjectives: "",
+  courseOutcomes: "",
+  textbooks: "",
+  assessmentPlan: "",
+});
+
+export const loadCourseInformationSheet = (facultyId, subject) => {
+  const defaults = createDefaultCourseInformationSheet();
+  const baseKey = getLessonPlanStorageKey(facultyId, subject);
+  if (!baseKey) return defaults;
+  try {
+    const raw = localStorage.getItem(`${baseKey}_cis`);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object"
+      ? { ...defaults, ...parsed }
+      : defaults;
+  } catch {
+    return defaults;
+  }
+};
+
+export const saveCourseInformationSheet = (facultyId, subject, cisData) => {
+  const baseKey = getLessonPlanStorageKey(facultyId, subject);
+  if (!baseKey || !cisData) return;
+  try {
+    localStorage.setItem(`${baseKey}_cis`, JSON.stringify(cisData));
+  } catch {
+    // Ignore storage quota errors silently
+  }
+};

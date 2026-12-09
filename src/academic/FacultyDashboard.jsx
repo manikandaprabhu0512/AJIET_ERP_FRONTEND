@@ -16,7 +16,11 @@ import FacultyLeaveTab from "./faculty/tabs/FacultyLeaveTab";
 import FacultyEventsTab from "./faculty/tabs/FacultyEventsTab";
 import FacultySubjectDetailsTab from "./faculty/tabs/FacultySubjectDetailsTab";
 import FacultyReportsTab from "./faculty/tabs/FacultyReportsTab";
-import { getFacultyProfileApi, getLessonPlanNotificationsApi, readLessonPlanNotificationApi } from "../services/apiService";
+import {
+  getFacultyProfileApi,
+  getLessonPlanNotificationsApi,
+  readLessonPlanNotificationApi,
+} from "../services/apiService";
 import {
   User,
   Users,
@@ -29,6 +33,7 @@ import {
   ChevronRight,
   FileText,
   Mail,
+  Settings,
   X,
 } from "lucide-react";
 
@@ -70,9 +75,22 @@ export default function FacultyDashboard({
     return () => document.removeEventListener("keydown", closeDrawer);
   }, [isSidebarOpen]);
 
-  // Active navigation tab for the seven Faculty Operations links.
+  // Active navigation tab for the Faculty Operations links.
   const [activeTab, setActiveTab] = useState("profile");
+  const [settingsSubTab, setSettingsSubTab] = useState("profile");
   const [timetableUploads, setTimetableUploads] = useState({});
+
+  const openFacultySettings = (subTab = "profile") => {
+    setSettingsSubTab(subTab);
+    selectFacultyTab("settings");
+  };
+
+  const handleFacultyProfileUpdated = (updatedProfile) => {
+    if (updatedProfile && typeof updatedProfile === "object") {
+      setRegisteredData(updatedProfile);
+    }
+    selectFacultyTab("profile");
+  };
 
   // Faculty Profile state
   const [registeredData, setRegisteredData] = useState(null);
@@ -92,7 +110,10 @@ export default function FacultyDashboard({
     designation: registeredData?.designation || currentUser?.designation || "",
   };
   const facultyDisplayName =
-    profileData.title && !profileData.fullName.toLowerCase().startsWith(profileData.title.toLowerCase())
+    profileData.title &&
+    !profileData.fullName
+      .toLowerCase()
+      .startsWith(profileData.title.toLowerCase())
       ? `${profileData.title} ${profileData.fullName}`.trim()
       : profileData.fullName;
 
@@ -214,7 +235,8 @@ export default function FacultyDashboard({
 
   const [approvalNotifications, setApprovalNotifications] = useState([]);
   const [approvalUnread, setApprovalUnread] = useState(0);
-  const [lessonNotificationTarget, setLessonNotificationTarget] = useState(null);
+  const [lessonNotificationTarget, setLessonNotificationTarget] =
+    useState(null);
   useEffect(() => {
     if (!authToken) return undefined;
     const controller = new AbortController();
@@ -224,19 +246,39 @@ export default function FacultyDashboard({
       if (fetching || controller.signal.aborted) return;
       fetching = true;
       try {
-        const data = await getLessonPlanNotificationsApi(authToken, controller.signal);
+        const data = await getLessonPlanNotificationsApi(
+          authToken,
+          controller.signal,
+        );
         if (controller.signal.aborted) return;
-        setApprovalNotifications(data.notifications); setApprovalUnread(data.unreadCount);
-        const fresh = data.notifications.find(item => !item.readAt && !seen.has(item.id));
-        data.notifications.forEach(item => seen.add(item.id));
-        if (fresh) { setNotificationType(fresh.decision === "Rejected" ? "error" : "success"); setNotification(`${fresh.context.subjectCode}: Lesson plan ${fresh.decision.toLowerCase()}. HOD remarks: ${fresh.remarks}`); }
-      } catch { /* Keep the previous notifications available during temporary network failures. */ }
-      finally { fetching = false; }
+        setApprovalNotifications(data.notifications);
+        setApprovalUnread(data.unreadCount);
+        const fresh = data.notifications.find(
+          (item) => !item.readAt && !seen.has(item.id),
+        );
+        data.notifications.forEach((item) => seen.add(item.id));
+        if (fresh) {
+          setNotificationType(
+            fresh.decision === "Rejected" ? "error" : "success",
+          );
+          setNotification(
+            `${fresh.context.subjectCode}: Lesson plan ${fresh.decision.toLowerCase()}. HOD remarks: ${fresh.remarks}`,
+          );
+        }
+      } catch {
+        /* Keep the previous notifications available during temporary network failures. */
+      } finally {
+        fetching = false;
+      }
     }
     refreshApprovals();
     const timer = setInterval(refreshApprovals, 20000);
     window.addEventListener("focus", refreshApprovals);
-    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refreshApprovals); };
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshApprovals);
+    };
   }, [authToken]);
   async function openApprovalNotification(item) {
     setLessonNotificationTarget({ ...item.context, notificationId: item.id });
@@ -244,14 +286,17 @@ export default function FacultyDashboard({
     try {
       await readLessonPlanNotificationApi(authToken, item.id);
       const data = await getLessonPlanNotificationsApi(authToken);
-      setApprovalNotifications(data.notifications); setApprovalUnread(data.unreadCount);
-    } catch (error) { setNotificationType("error"); setNotification(error.message); }
+      setApprovalNotifications(data.notifications);
+      setApprovalUnread(data.unreadCount);
+    } catch (error) {
+      setNotificationType("error");
+      setNotification(error.message);
+    }
   }
 
   const showToast = (msg) => {
     setNotificationType("success");
     setNotification(msg);
-
   };
 
   const teacherInitials =
@@ -265,7 +310,9 @@ export default function FacultyDashboard({
       .slice(0, 2)
       .join("")
       .toUpperCase() || "FA";
-  const profileImage = registeredData?.profilePhotoUrl || getProfileImageSource(registeredData?.photograph);
+  const profileImage =
+    registeredData?.profilePhotoUrl ||
+    getProfileImageSource(registeredData?.photograph);
   const facultySubtitle = [
     profileData.designation,
     profileData.department && `Department of ${profileData.department}`,
@@ -291,6 +338,7 @@ export default function FacultyDashboard({
             message: "Messages",
             leave: "Leave Requests",
             reports: "Reports",
+            settings: "Settings",
           }[activeTab]
         }
         onLogout={onLogout}
@@ -304,7 +352,7 @@ export default function FacultyDashboard({
         currentTime={currentTime}
         onHomeClick={() => setActiveTab("profile")}
         notificationCount={approvalUnread}
-        notifications={approvalNotifications.map(item => ({
+        notifications={approvalNotifications.map((item) => ({
           id: `lesson-${item.id}`,
           title: `${item.context.subjectCode}: Lesson plan ${item.decision.toLowerCase()}`,
           description: `${item.context.academicYear} ? ${item.context.section} ? ${item.context.sessionType} ? ${item.remarks}`,
@@ -360,6 +408,12 @@ export default function FacultyDashboard({
             label: "Report",
             category: "Reports",
             onSelect: () => setActiveTab("reports"),
+          },
+          {
+            id: "settings",
+            label: "Settings",
+            category: "Account",
+            onSelect: () => openFacultySettings("profile"),
           },
         ]}
       />
@@ -548,6 +602,23 @@ export default function FacultyDashboard({
                   </button>
                 </nav>
 
+                <div className="faculty-sidebar-bottom">
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === "settings" ? "active" : ""}`}
+                    aria-current={activeTab === "settings" ? "page" : undefined}
+                    onClick={() => openFacultySettings("profile")}
+                    aria-label="Settings"
+                  >
+                    <div className="nav-item-icon-box">
+                      <Settings size={18} />
+                    </div>
+                    <div className="nav-item-text">
+                      <span className="nav-title">Settings</span>
+                    </div>
+                  </button>
+                </div>
+
                 {/* Sidebar Footer Note */}
                 {/* <div className="sidebar-institutional-note">
                   <ShieldCheck size={14} />
@@ -675,6 +746,23 @@ export default function FacultyDashboard({
                 </button>
               </nav>
             )}
+            {!isSidebarOpen && (
+              <div className="faculty-sidebar-bottom is-mini">
+                <button
+                  type="button"
+                  className={`sidebar-mini-item ${activeTab === "settings" ? "active" : ""}`}
+                  aria-current={activeTab === "settings" ? "page" : undefined}
+                  onClick={() => openFacultySettings("profile")}
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <div className="mini-icon-wrap">
+                    <Settings size={19} />
+                  </div>
+                  <span className="mini-item-label">Settings</span>
+                </button>
+              </div>
+            )}
           </div>
         </aside>
 
@@ -695,6 +783,8 @@ export default function FacultyDashboard({
               facultyDisplayName={facultyDisplayName}
               profileImage={profileImage}
               teacherInitials={teacherInitials}
+              onEditProfile={() => openFacultySettings("profile")}
+              onChangePassword={() => openFacultySettings("password")}
             />
           )}
 
@@ -771,6 +861,21 @@ export default function FacultyDashboard({
               profileLoading={profileLoading}
               profileData={profileData}
               currentUser={currentUser}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <FacultySettingsTab
+              key={`${registeredData?.facultyId || "fac"}-${settingsSubTab}`}
+              authToken={authToken}
+              registeredData={registeredData}
+              profileData={profileData}
+              profileImage={profileImage}
+              teacherInitials={teacherInitials}
+              initialSubTab={settingsSubTab}
+              onProfileUpdated={handleFacultyProfileUpdated}
+              onBackToProfile={() => selectFacultyTab("profile")}
               showToast={showToast}
             />
           )}
