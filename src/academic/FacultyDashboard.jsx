@@ -16,6 +16,7 @@ import FacultyLeaveTab from "./faculty/tabs/FacultyLeaveTab";
 import FacultyEventsTab from "./faculty/tabs/FacultyEventsTab";
 import FacultySubjectDetailsTab from "./faculty/tabs/FacultySubjectDetailsTab";
 import FacultyReportsTab from "./faculty/tabs/FacultyReportsTab";
+import FacultySettingsTab from "./faculty/tabs/FacultySettingsTab";
 import {
   getFacultyProfileApi,
   getLessonPlanNotificationsApi,
