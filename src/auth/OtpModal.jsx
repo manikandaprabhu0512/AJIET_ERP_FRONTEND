@@ -1,6 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './OtpModal.css';
-import { Mail, Clock, RefreshCw, X, AlertCircle, Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  Mail,
+  Clock,
+  RefreshCw,
+  X,
+  AlertCircle,
+  Sparkles,
+  CheckCircle2,
+  Pencil,
+  ArrowLeft,
+} from 'lucide-react';
 
 export default function OtpModal({
   isOpen,
@@ -11,6 +21,9 @@ export default function OtpModal({
   onVerifyOtp,
   onVerifySuccess,
   onResendOtp,
+  onUpdateEmail,
+  statusMessage = '',
+  onClearStatus,
   title = 'Two-Factor Authentication'
 }) {
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
@@ -19,7 +32,11 @@ export default function OtpModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [isEditingEmail, setIsEditingEmail] = useState(false);
+  const [nextEmail, setNextEmail] = useState('');
+  const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
   const inputRefs = useRef([]);
+  const emailInputRef = useRef(null);
 
   // Auto-focus first input box when modal opens
   useEffect(() => {
@@ -109,7 +126,7 @@ export default function OtpModal({
   };
 
   const handleResend = async () => {
-    if (!canResend || isResending || isVerifying) return;
+    if (!canResend || isResending || isVerifying || isUpdatingEmail) return;
     setIsResending(true);
     setErrorMsg('');
     try {
@@ -120,6 +137,47 @@ export default function OtpModal({
       inputRefs.current[0]?.focus();
     } catch (error) { setErrorMsg(error.message || 'Unable to resend OTP.'); }
     finally { setIsResending(false); }
+  };
+
+  const openEditEmail = () => {
+    setErrorMsg('');
+    onClearStatus?.();
+    setNextEmail('');
+    setIsEditingEmail(true);
+    setTimeout(() => {
+      emailInputRef.current?.focus();
+    }, 60);
+  };
+
+  const closeEditEmail = () => {
+    if (isUpdatingEmail) return;
+    setErrorMsg('');
+    setNextEmail('');
+    setIsEditingEmail(false);
+  };
+
+  const handleSaveNewEmail = async (e) => {
+    e?.preventDefault();
+    if (!onUpdateEmail || isUpdatingEmail || isVerifying || isResending) return;
+    const trimmed = nextEmail.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+    setIsUpdatingEmail(true);
+    setErrorMsg('');
+    try {
+      await onUpdateEmail(trimmed);
+      setIsEditingEmail(false);
+      setNextEmail('');
+      setOtpDigits(['', '', '', '', '', '']);
+      setTimer(60);
+      setCanResend(false);
+    } catch (error) {
+      setErrorMsg(error.message || 'Unable to update email address.');
+    } finally {
+      setIsUpdatingEmail(false);
+    }
   };
 
   // Mask email for realistic display
@@ -133,15 +191,17 @@ export default function OtpModal({
     return `${visible}***@${domain}`;
   };
 
+  const busy = isVerifying || isResending || isUpdatingEmail;
+
   return (
-    <div className="otp-modal-backdrop" onClick={() => { if (!isVerifying && !isResending) onClose(); }}>
+    <div className="otp-modal-backdrop" onClick={() => { if (!busy) onClose(); }}>
       <div
         className="otp-modal-card"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <button className="otp-modal-close" onClick={onClose} disabled={isVerifying || isResending} title="Close">
+        <button className="otp-modal-close" onClick={onClose} disabled={busy} title="Close">
           <X size={20} />
         </button>
 
@@ -151,14 +211,27 @@ export default function OtpModal({
           </div>
           <h3 className="otp-modal-title">{title}</h3>
           <p className="otp-modal-subtitle">
-            A verification code has been dispatched to your college email:
+            A verification code has been dispatched to your registered email:
             <br />
-            <strong className="otp-email-highlight">{onVerifyOtp ? recipientEmail : maskEmail(recipientEmail)}</strong>
+            <span className="otp-email-inline-row">
+              <strong className="otp-email-highlight">{onVerifyOtp ? recipientEmail : maskEmail(recipientEmail)}</strong>
+              {onUpdateEmail && !isEditingEmail && (
+                <button
+                  type="button"
+                  className="otp-edit-email-trigger"
+                  onClick={openEditEmail}
+                  disabled={busy}
+                >
+                  <Pencil size={12} />
+                  <span>Wrong email? Edit email</span>
+                </button>
+              )}
+            </span>
           </p>
         </div>
 
         {/* Demo Helper Banner for Testing */}
-        {!onVerifyOtp && <div className="demo-otp-banner">
+        {!onVerifyOtp && !isEditingEmail && <div className="demo-otp-banner">
           <div className="demo-otp-left">
             <Sparkles size={16} className="sparkle-icon" />
             <span>Simulated OTP:</span>
@@ -174,78 +247,133 @@ export default function OtpModal({
           </button>
         </div>}
 
-        {onVerifyOtp && <p className="otp-modal-subtitle">The code expires in 5 minutes.</p>}
+        {onVerifyOtp && !isEditingEmail && <p className="otp-modal-subtitle otp-expiry-note">The code expires in 5 minutes.</p>}
+
+        {statusMessage && !errorMsg && (
+          <div className="otp-success-alert" role="status">
+            <CheckCircle2 size={16} />
+            <span>{statusMessage}</span>
+          </div>
+        )}
 
         {errorMsg && (
-          <div className="otp-error-alert">
+          <div className="otp-error-alert" role="alert">
             <AlertCircle size={16} />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleVerify} className="otp-form">
-          <div className="otp-inputs-grid" onPaste={handlePaste}>
-            {otpDigits.map((digit, idx) => (
-              <input
-                key={idx}
-                ref={(el) => (inputRefs.current[idx] = el)}
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                onChange={(e) => handleChange(idx, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(idx, e)}
-                className={`otp-digit-box ${digit ? 'filled' : ''}`}
-                autoComplete="one-time-code"
-                aria-label={`Digit ${idx + 1}`}
-              />
-            ))}
-          </div>
-
-          <div className="otp-resend-row">
-            {canResend ? (
+        {isEditingEmail ? (
+          <form onSubmit={handleSaveNewEmail} className="otp-email-edit-panel">
+            <div className="otp-email-edit-header">
+              <h4>Update Registered Email</h4>
+              <p>
+                Entered the wrong email or cannot access it? Enter your active email address to save it and receive a new OTP.
+              </p>
+            </div>
+            <label className="otp-email-edit-label">
+              <span>New / Active Email Address</span>
+              <div className="otp-email-input-wrap">
+                <Mail size={16} />
+                <input
+                  ref={emailInputRef}
+                  type="email"
+                  required
+                  value={nextEmail}
+                  placeholder="Enter your active email address"
+                  onChange={(e) => {
+                    setNextEmail(e.target.value);
+                    setErrorMsg('');
+                  }}
+                  disabled={isUpdatingEmail}
+                />
+              </div>
+            </label>
+            <div className="otp-actions-row">
               <button
                 type="button"
-                className="otp-resend-btn active"
-                onClick={handleResend}
-                disabled={isResending || isVerifying}
+                className="otp-btn-secondary"
+                onClick={closeEditEmail}
+                disabled={isUpdatingEmail}
               >
-                <RefreshCw size={15} />
-                <span>{isResending ? "Sending..." : "Resend OTP"}</span>
+                <ArrowLeft size={16} />
+                <span>Back</span>
               </button>
-            ) : (
-              <div className="otp-timer-pill">
-                <Clock size={15} />
-                <span>Resend OTP in <strong>{timer}s</strong></span>
-              </div>
-            )}
-          </div>
+              <button
+                type="submit"
+                className="otp-btn-primary"
+                disabled={isUpdatingEmail || !nextEmail.trim()}
+              >
+                <RefreshCw size={16} />
+                <span>{isUpdatingEmail ? 'Updating & Sending...' : 'Update & Resend OTP'}</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleVerify} className="otp-form">
+            <div className="otp-inputs-grid" onPaste={handlePaste}>
+              {otpDigits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => (inputRefs.current[idx] = el)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(idx, e)}
+                  className={`otp-digit-box ${digit ? 'filled' : ''}`}
+                  autoComplete="one-time-code"
+                  aria-label={`Digit ${idx + 1}`}
+                />
+              ))}
+            </div>
 
-          <div className="otp-actions-row">
-            <button
-              type="button"
-              className="otp-btn-secondary"
-              onClick={onClose}
-              disabled={isVerifying || isResending}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="otp-btn-primary"
-              disabled={isVerifying || isResending || otpDigits.join('').length < 6}
-            >
-              {isVerifying ? (
-                <>Verifying...</>
+            <div className="otp-resend-row">
+              {canResend ? (
+                <button
+                  type="button"
+                  className="otp-resend-btn active"
+                  onClick={handleResend}
+                  disabled={busy}
+                >
+                  <RefreshCw size={15} />
+                  <span>{isResending ? "Sending..." : "Resend OTP"}</span>
+                </button>
               ) : (
-                <>
-                  <CheckCircle2 size={18} />
-                  <span>Verify & Proceed</span>
-                </>
+                <div className="otp-timer-pill">
+                  <Clock size={15} />
+                  <span>Resend OTP in <strong>{timer}s</strong></span>
+                </div>
               )}
-            </button>
-          </div>
-        </form>
+            </div>
+
+            <div className="otp-actions-row">
+              <button
+                type="button"
+                className="otp-btn-secondary"
+                onClick={onClose}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="otp-btn-primary"
+                disabled={busy || otpDigits.join('').length < 6}
+              >
+                {isVerifying ? (
+                  <>Verifying...</>
+                ) : (
+                  <>
+                    <CheckCircle2 size={18} />
+                    <span>Verify & Proceed</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

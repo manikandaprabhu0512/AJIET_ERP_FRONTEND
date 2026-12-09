@@ -5,7 +5,6 @@ import {
   totalProfessionalExperience,
 } from "../../../utils/facultyExperience";
 import React from "react";
-import { Mail, Phone } from "lucide-react";
 
 const PROFILE_FIELD_LABELS = {
   facultyId: "Faculty ID",
@@ -182,6 +181,8 @@ export default function FacultyProfileTab({
   facultyDisplayName,
   profileImage,
   teacherInitials,
+  onEditProfile,
+  onChangePassword,
 }) {
   const removedProfileFields = new Set([
     "licInstitutionName", "memberOfVtuExecutiveCouncil", "memberOfVtuAcademicSenate",
@@ -254,9 +255,13 @@ export default function FacultyProfileTab({
           name={facultyDisplayName}
           profile={profileData}
           registration={registeredData || {}}
+          photoUrl={profileImage}
+          initials={teacherInitials}
           educationGroups={profileEducationGroups}
           fieldGroups={profileFieldGroups}
           additionalFields={additionalProfileFields}
+          onEditProfile={onEditProfile}
+          onChangePassword={onChangePassword}
         />
       ) : (
         <p className="faculty-profile-message">
