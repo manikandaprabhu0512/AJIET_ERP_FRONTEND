@@ -420,6 +420,21 @@ export async function submitFacultyIaMarksApi(token, payload) {
   return data;
 }
 
+export async function generateTheoryLessonPlanApi({ token, allocationId, file, totalHours, signal }) {
+  const body = new FormData();
+  body.append('allocationId', String(allocationId));
+  body.append('totalHours', String(totalHours));
+  body.append('syllabus', file);
+  const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/generate`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(135000)]) : AbortSignal.timeout(135000),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to generate the theory lesson plan.');
+  if (!Array.isArray(data.entries) || data.entries.length !== totalHours) throw new Error('The generated lecture count is incorrect. Please generate again.');
+  return data;
+}
+
 export async function getFacultyLessonPlanApi({
   token,
   subjectCode,

@@ -1447,6 +1447,28 @@
   background: #eff6ff;
 }
 
+.generated-plan-table.is-theory {
+  min-width: 760px;
+}
+
+.generated-plan-table.is-theory th:nth-child(3),
+.generated-plan-table.is-theory td:nth-child(3) {
+  width: 190px;
+  text-align: left;
+}
+
+.generated-plan-table.is-theory input.generated-topic-input {
+  min-height: 36px;
+  resize: none;
+}
+
+.generated-plan-table.is-theory td:first-child select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font: inherit;
+}
+
 .generated-topic-text {
   display: block;
   color: var(--faculty-text-main);
