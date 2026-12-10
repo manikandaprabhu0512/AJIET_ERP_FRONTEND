@@ -14,9 +14,21 @@ export default function HodLessonPlanApprovals({ authToken }) {
   const [refresh, setRefresh] = useState(0), [toast, setToast] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
+    let fetching = false;
     setLoading(true); setError('');
-    getHodLessonPlansApi(authToken, null, controller.signal).then(setPlans).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    async function refreshPlans() {
+      if (fetching || controller.signal.aborted) return;
+      fetching = true;
+      try {
+        const plans = await getHodLessonPlansApi(authToken, null, controller.signal);
+        if (!controller.signal.aborted) { setPlans(plans); setError(''); }
+      } catch (error) { if (!controller.signal.aborted) setError(error.message); }
+      finally { fetching = false; if (!controller.signal.aborted) setLoading(false); }
+    }
+    refreshPlans();
+    const timer = setInterval(refreshPlans, 20000);
+    window.addEventListener('focus', refreshPlans);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', refreshPlans); };
   }, [authToken, refresh]);
   const filtered = plans.filter(plan => (!status || plan.hodStatus === status || status === 'Submitted' && plan.hodStatus === 'Pending') && `${plan.facultyName} ${plan.facultyId} ${plan.subjectCode} ${plan.subjectName} ${plan.academicYear}`.toLowerCase().includes(search.toLowerCase()));
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
