@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Routes,
   Route,
@@ -18,7 +18,13 @@ import {
   getStoredSession,
   saveSession,
   clearSession,
+  getStoredToken,
+  getSessionLoginRole,
+  expireSession,
+  SESSION_CHANGED_EVENT,
+  SESSION_EXPIRED_EVENT,
 } from "./utils/sessionManager";
+import { watchSessionExpiry } from "./utils/sessionExpiry.js";
 
 /* ── Gateway page (/): select a portal, then push to /login. If logged in, go to /dashboard ── */
 function GatewayPage() {
@@ -88,6 +94,19 @@ function LoginPage() {
 function DashboardPage() {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(() => getStoredSession());
+  useEffect(() => {
+    const syncSession = event => {
+      if (event.type === 'storage' && event.key && !['ajiet_auth_token', 'ajiet_current_user', 'ajiet_is_logged_in'].includes(event.key)) return;
+      const session = getStoredSession();
+      if (session) setCurrentUser(previous => previous?.token === session.token ? previous : session);
+    };
+    window.addEventListener('storage', syncSession);
+    window.addEventListener(SESSION_CHANGED_EVENT, syncSession);
+    return () => {
+      window.removeEventListener('storage', syncSession);
+      window.removeEventListener(SESSION_CHANGED_EVENT, syncSession);
+    };
+  }, []);
 
   const handleLogout = () => {
     clearSession();
@@ -97,7 +116,7 @@ function DashboardPage() {
 
   if (!currentUser) {
     // If not authenticated, redirect to portal gateway
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" state={{ role: getSessionLoginRole() }} replace />;
   }
 
   return <Dashboard onLogout={handleLogout} currentUser={currentUser} />;
@@ -105,6 +124,33 @@ function DashboardPage() {
 
 /* ── Root App: routes only ── */
 export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    let lastRole = getSessionLoginRole();
+    const watcher = watchSessionExpiry({ getToken: getStoredToken, onExpire: expireSession });
+    const expired = event => navigate('/login', { replace: true, state: { role: event.detail?.role || lastRole } });
+    const changed = () => { if (getStoredToken()) lastRole = getSessionLoginRole(); watcher.check(); };
+    const storageChanged = event => {
+      if (event.key && !['ajiet_auth_token', 'ajiet_current_user', 'ajiet_is_logged_in'].includes(event.key)) return;
+      watcher.check();
+      if (!getStoredSession() && location.pathname === '/dashboard') navigate('/login', { replace: true, state: { role: lastRole } });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    window.addEventListener(SESSION_CHANGED_EVENT, changed);
+    window.addEventListener('storage', storageChanged);
+    window.addEventListener('focus', watcher.check);
+    document.addEventListener('visibilitychange', watcher.check);
+    watcher.check();
+    return () => {
+      watcher.stop();
+      window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
+      window.removeEventListener(SESSION_CHANGED_EVENT, changed);
+      window.removeEventListener('storage', storageChanged);
+      window.removeEventListener('focus', watcher.check);
+      document.removeEventListener('visibilitychange', watcher.check);
+    };
+  }, [navigate, location.pathname]);
   return (
     <>
       <NoInternet />
