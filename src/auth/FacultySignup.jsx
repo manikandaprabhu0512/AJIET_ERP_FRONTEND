@@ -159,6 +159,29 @@ const FACULTY_EXPERIENCE_INPUTS = [
   },
 ];
 
+const capitalizeWordsFirstLetter = (value) =>
+  String(value || "").replace(
+    /(^|\s+)([a-z])/g,
+    (_, prefix, char) => `${prefix}${char.toUpperCase()}`,
+  );
+
+const FACULTY_CAPITALIZE_FIRST_LETTER_FIELDS = new Set([
+  "fullName",
+  "caste",
+  "phdCourse",
+  "phdUniversity",
+  "phdSpecialization",
+  "pgCourse",
+  "pgUniversity",
+  "ugCourse",
+  "ugUniversity",
+  "address",
+  "bankName",
+  "bankBranchName",
+]);
+
+const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 const isValidNumberRange = (val, max = 50) => {
   if (val === "" || val === undefined) return true;
   const num = parseFloat(val);
@@ -305,7 +328,10 @@ const facultySignupZodSchema = z
       .string()
       .trim()
       .min(1, "E-mail is required.")
-      .email("Enter a valid email address (e.g. staff@ajiet.ac.in)."),
+      .regex(
+        EMAIL_FORMAT_REGEX,
+        "Enter a valid email address (e.g. staff@ajiet.ac.in).",
+      ),
     address: z.string().trim().min(1, "Address is required."),
     panNumber: z
       .string()
@@ -529,16 +555,74 @@ export default function FacultySignup({ onBackToLogin }) {
     handleBlur(field);
   };
 
-  const handleFieldChange = (field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-      ...(field === "designation" ? {
-        experienceCategory: designationExperienceCategory(value) || "",
-      } : {}),
-    }));
+  const computeErrorsForData = (dataToCheck) => {
+    const result = facultySignupZodSchema.safeParse(dataToCheck);
+    const errMap = {};
+    if (!result.success) {
+      result.error.issues.forEach((issue) => {
+        const fieldName = issue.path[0];
+        if (fieldName) {
+          errMap[fieldName] = issue.message;
+        }
+      });
+    }
+    const phoneError = phoneNumberError(
+      dataToCheck.mobile,
+      dataToCheck.mobileCountryCode,
+    );
+    if (phoneError) errMap.mobile = phoneError;
+    for (const { field } of FACULTY_EXPERIENCE_INPUTS) {
+      const yrsVal = dataToCheck[`${field}Yrs`];
+      const mosVal = dataToCheck[`${field}Mos`];
+      if (!isValidIntRange(yrsVal, 50)) {
+        errMap[field] = "Enter valid years (0 - 50).";
+      } else if (!isValidIntRange(mosVal, 11)) {
+        errMap[field] = "Enter valid months (0 - 11).";
+      } else if (combineYearsMonthsToDecimal(yrsVal, mosVal) > 50) {
+        errMap[field] = "Combined experience cannot exceed 50 years.";
+      }
+    }
+    return errMap;
+  };
 
-    if (formErrors[field]) {
+  const handleFieldChange = (field, value) => {
+    let nextValue = value;
+    if (FACULTY_CAPITALIZE_FIRST_LETTER_FIELDS.has(field) && typeof nextValue === "string") {
+      nextValue = capitalizeWordsFirstLetter(nextValue);
+    } else if (field === "mobile" && typeof nextValue === "string") {
+      const maxDigits = formData.mobileCountryCode === "+91" ? 10 : 15;
+      nextValue = nextValue.replace(/\D/g, "").slice(0, maxDigits);
+    } else if (field === "email" && typeof nextValue === "string") {
+      nextValue = nextValue.trimStart();
+    }
+
+    const updatedData = {
+      ...formData,
+      [field]: nextValue,
+      ...(field === "designation" ? {
+        experienceCategory: designationExperienceCategory(nextValue) || "",
+      } : {}),
+    };
+    if (field === "mobileCountryCode" && nextValue === "+91" && updatedData.mobile) {
+      updatedData.mobile = updatedData.mobile.replace(/\D/g, "").slice(0, 10);
+    }
+
+    setFormData(updatedData);
+
+    const shouldRevalidateMobile =
+      field === "mobileCountryCode" && touched.mobile;
+    if (touched[field] || shouldRevalidateMobile) {
+      const errMap = computeErrorsForData(updatedData);
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        const fieldsToSync = shouldRevalidateMobile ? [field, "mobile"] : [field];
+        for (const target of fieldsToSync) {
+          if (errMap[target]) next[target] = errMap[target];
+          else delete next[target];
+        }
+        return next;
+      });
+    } else if (formErrors[field]) {
       setFormErrors((prev) => {
         const copy = { ...prev };
         delete copy[field];
@@ -549,19 +633,13 @@ export default function FacultySignup({ onBackToLogin }) {
 
   const handleBlur = (field) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
-    const result = facultySignupZodSchema.safeParse(formData);
-    const errMap = {};
-    if (!result.success) {
-      result.error.issues.forEach((issue) => {
-        const fieldName = issue.path[0];
-        if (fieldName) {
-          errMap[fieldName] = issue.message;
-        }
-      });
-      if (errMap[field]) {
-        setFormErrors((prev) => ({ ...prev, [field]: errMap[field] }));
-      }
-    }
+    const errMap = computeErrorsForData(formData);
+    setFormErrors((prev) => {
+      const next = { ...prev };
+      if (errMap[field]) next[field] = errMap[field];
+      else delete next[field];
+      return next;
+    });
   };
 
   const handleLhtUpload = (e) => {
@@ -581,32 +659,7 @@ export default function FacultySignup({ onBackToLogin }) {
     e.target.value = "";
   };
 
-  const validateAll = () => {
-    const result = facultySignupZodSchema.safeParse(formData);
-    const errMap = {};
-    if (!result.success) {
-      result.error.issues.forEach((issue) => {
-        const fieldName = issue.path[0];
-        if (fieldName) {
-          errMap[fieldName] = issue.message;
-        }
-      });
-    }
-    const phoneError = phoneNumberError(formData.mobile, formData.mobileCountryCode);
-    if (phoneError) errMap.mobile = phoneError;
-    for (const { field } of FACULTY_EXPERIENCE_INPUTS) {
-      const yrsVal = formData[`${field}Yrs`];
-      const mosVal = formData[`${field}Mos`];
-      if (!isValidIntRange(yrsVal, 50)) {
-        errMap[field] = "Enter valid years (0 - 50).";
-      } else if (!isValidIntRange(mosVal, 11)) {
-        errMap[field] = "Enter valid months (0 - 11).";
-      } else if (combineYearsMonthsToDecimal(yrsVal, mosVal) > 50) {
-        errMap[field] = "Combined experience cannot exceed 50 years.";
-      }
-    }
-    return errMap;
-  };
+  const validateAll = () => computeErrorsForData(formData);
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
@@ -753,9 +806,19 @@ export default function FacultySignup({ onBackToLogin }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("Faculty registration error:", err);
-      setSubmitError(
-        err.message || "Failed to submit faculty registration. Please check fields.",
-      );
+      const msg =
+        err.message || "Failed to submit faculty registration. Please check fields.";
+      setSubmitError(msg);
+      if (/mobile/i.test(msg)) {
+        setFormErrors((prev) => ({ ...prev, mobile: msg }));
+        setTouched((prev) => ({ ...prev, mobile: true }));
+      } else if (/email/i.test(msg)) {
+        setFormErrors((prev) => ({ ...prev, email: msg }));
+        setTouched((prev) => ({ ...prev, email: true }));
+      } else if (/faculty id/i.test(msg)) {
+        setFormErrors((prev) => ({ ...prev, facultyId: msg }));
+        setTouched((prev) => ({ ...prev, facultyId: true }));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -1637,18 +1700,15 @@ export default function FacultySignup({ onBackToLogin }) {
                     <div className="phone-input-split">
                       <CountryCodeSelect name="mobileCountryCode" value={formData.mobileCountryCode} onChange={(event) => handleFieldChange("mobileCountryCode", event.target.value)} label="Faculty mobile country calling code" />
                       <input
-                        type="text"
+                        type="tel"
                         className={`form-input ${
                           touched.mobile && formErrors.mobile ? "error" : ""
                         }`}
                         placeholder="Phone number"
-                        maxLength={15}
+                        maxLength={formData.mobileCountryCode === "+91" ? 10 : 15}
                         value={formData.mobile}
                         onChange={(e) =>
-                          handleFieldChange(
-                            "mobile",
-                            e.target.value.replace(/\D/g, ""),
-                          )
+                          handleFieldChange("mobile", e.target.value)
                         }
                         onBlur={() => handleBlur("mobile")}
                       />

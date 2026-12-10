@@ -105,6 +105,38 @@ const RELIGIONS = [
   "Other",
 ];
 
+const CAPITALIZE_FIRST_LETTER_FIELDS = new Set([
+  "caste",
+  "pgOwnerName",
+  "pgAddress",
+  "city",
+  "addressLine1",
+  "fatherName",
+  "fatherOccupation",
+  "motherName",
+  "motherOccupation",
+]);
+
+const capitalizeWordsFirstLetter = (value) =>
+  String(value || "").replace(
+    /(^|\s+)([a-z])/g,
+    (_, prefix, char) => `${prefix}${char.toUpperCase()}`,
+  );
+
+const PHONE_COUNTRY_FIELD = {
+  mobile: "mobileCountryCode",
+  fatherMobile: "fatherMobileCountryCode",
+  motherMobile: "motherMobileCountryCode",
+  pgContactNumber: "pgContactCountryCode",
+};
+
+const COUNTRY_PHONE_FIELD = {
+  mobileCountryCode: "mobile",
+  fatherMobileCountryCode: "fatherMobile",
+  motherMobileCountryCode: "motherMobile",
+  pgContactCountryCode: "pgContactNumber",
+};
+
 // Zod Schema for strict institutional student signup validation
 const studentSignupZodSchema = z.object({
   usn: z
@@ -490,8 +522,10 @@ export default function StudentSignup({ onBackToLogin }) {
       name === "motherMobile" ||
       name === "pgContactNumber"
     ) {
-      // Phone lengths are checked against the selected calling code.
-      val = val.replace(/\D/g, "").slice(0, 15);
+      // Indian (+91) numbers strictly allow 10 digits; international codes allow up to 15.
+      const dialCode = formData[PHONE_COUNTRY_FIELD[name]] || "+91";
+      const maxDigits = dialCode === "+91" ? 10 : 15;
+      val = val.replace(/\D/g, "").slice(0, maxDigits);
     } else if (name === "pincode") {
       // PIN Code: Digits only, max 6 digits
       val = val.replace(/\D/g, "").slice(0, 6);
@@ -504,13 +538,29 @@ export default function StudentSignup({ onBackToLogin }) {
     ) {
       // Academic scores: numeric + decimal point only
       val = val.replace(/[^0-9.]/g, "").slice(0, name === "ugCgpa" ? 4 : 6);
+    } else if (
+      CAPITALIZE_FIRST_LETTER_FIELDS.has(name) &&
+      typeof val === "string"
+    ) {
+      // Auto-capitalize the first letter of each word as the student types
+      val = capitalizeWordsFirstLetter(val);
     }
 
     const updatedData = { ...formData, [name]: val };
+    const pairedPhoneField = COUNTRY_PHONE_FIELD[name];
+    if (pairedPhoneField && val === "+91" && updatedData[pairedPhoneField]) {
+      updatedData[pairedPhoneField] = updatedData[pairedPhoneField]
+        .replace(/\D/g, "")
+        .slice(0, 10);
+    }
     setFormData(updatedData);
 
     // If user already blurred this field, validate immediately as they type
-    if (touched[name] || name === "admissionQuota") {
+    if (
+      touched[name] ||
+      (pairedPhoneField && touched[pairedPhoneField]) ||
+      name === "admissionQuota"
+    ) {
       const errs = computeValidationErrors(updatedData);
       setFormErrors(errs);
     }
@@ -1226,7 +1276,7 @@ export default function StudentSignup({ onBackToLogin }) {
                               name="pgContactNumber"
                               className={`form-input ${touched.pgContactNumber && formErrors.pgContactNumber ? "has-error" : ""}`}
                               placeholder="Phone number"
-                              maxLength={15}
+                              maxLength={formData.pgContactCountryCode === "+91" ? 10 : 15}
                               value={formData.pgContactNumber}
                               onChange={handleInputChange}
                               onBlur={() => handleBlur("pgContactNumber")}
@@ -1447,7 +1497,7 @@ export default function StudentSignup({ onBackToLogin }) {
                           name="mobile"
                           className={`form-input has-icon ${touched.mobile && formErrors.mobile ? "has-error" : ""}`}
                           placeholder="Phone number"
-                          maxLength={15}
+                          maxLength={formData.mobileCountryCode === "+91" ? 10 : 15}
                           value={formData.mobile}
                           onChange={handleInputChange}
                           onBlur={() => handleBlur("mobile")}
@@ -1673,7 +1723,7 @@ export default function StudentSignup({ onBackToLogin }) {
                         name="fatherMobile"
                         className={`form-input ${touched.fatherMobile && formErrors.fatherMobile ? "has-error" : ""}`}
                         placeholder="Phone number"
-                        maxLength={15}
+                        maxLength={formData.fatherMobileCountryCode === "+91" ? 10 : 15}
                         value={formData.fatherMobile}
                         onChange={handleInputChange}
                         onBlur={() => handleBlur("fatherMobile")}
@@ -1735,7 +1785,7 @@ export default function StudentSignup({ onBackToLogin }) {
                         name="motherMobile"
                         className={`form-input ${touched.motherMobile && formErrors.motherMobile ? "has-error" : ""}`}
                         placeholder="Phone number"
-                        maxLength={15}
+                        maxLength={formData.motherMobileCountryCode === "+91" ? 10 : 15}
                         value={formData.motherMobile}
                         onChange={handleInputChange}
                         onBlur={() => handleBlur("motherMobile")}
@@ -2351,10 +2401,26 @@ export default function StudentSignup({ onBackToLogin }) {
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     } catch (err) {
                       console.error("Registration failed:", err);
-                      setSubmitError(
+                      const msg =
                         err.message ||
-                          "Failed to submit registration. Please ensure backend server is running.",
-                      );
+                        "Failed to submit registration. Please ensure backend server is running.";
+                      setSubmitError(msg);
+                      if (/mobile/i.test(msg)) {
+                        setFormErrors((prev) => ({ ...prev, mobile: msg }));
+                        setTouched((prev) => ({ ...prev, mobile: true }));
+                      } else if (/aadhaar/i.test(msg)) {
+                        setFormErrors((prev) => ({ ...prev, aadhaarNumber: msg }));
+                        setTouched((prev) => ({ ...prev, aadhaarNumber: true }));
+                      } else if (/abc/i.test(msg)) {
+                        setFormErrors((prev) => ({ ...prev, abcId: msg }));
+                        setTouched((prev) => ({ ...prev, abcId: true }));
+                      } else if (/email/i.test(msg)) {
+                        setFormErrors((prev) => ({ ...prev, email: msg }));
+                        setTouched((prev) => ({ ...prev, email: true }));
+                      } else if (/usn/i.test(msg)) {
+                        setFormErrors((prev) => ({ ...prev, usn: msg }));
+                        setTouched((prev) => ({ ...prev, usn: true }));
+                      }
                     } finally {
                       setIsSubmitting(false);
                     }
