@@ -3,6 +3,13 @@
   gap: 18px;
   color: #042d57;
 }
+.faculty-cis .faculty-cis-mismatch {
+  padding: 12px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+}
 .faculty-cis-heading {
   display: flex;
   align-items: center;

@@ -132,19 +132,30 @@ export default function FacultyCisTab({ subject, authToken }) {
                     ? "Saved syllabus: " + data.source.fileName
                     : "Attach the syllabus used for this subject's lesson plan to prefill the CIS."}
                 </p>
-                {data.source && (
+                {data.source?.needsExtraction && (
+                  <p>
+                    The saved syllabus will be extracted with AI when you
+                    download the CIS. This may take a minute.
+                  </p>
+                )}
+                {data.source?.mismatchWarning && (
+                  <p role="status" className="faculty-cis-mismatch">{data.source.mismatchWarning}</p>
+                )}
+                {data.source && !data.source.needsExtraction && (
                   <p>
                     {data.source.modules} theory modules ·{" "}
                     {data.source.outcomes} course outcomes ·{" "}
                     {data.source.experiments} experiments
                   </p>
                 )}
-                {data.source && !data.source.outcomes && (
-                  <p role="status">
-                    No course outcomes were found. The document will contain
-                    blank outcome rows for faculty entry.
-                  </p>
-                )}
+                {data.source &&
+                  !data.source.needsExtraction &&
+                  !data.source.outcomes && (
+                    <p role="status">
+                      No course outcomes were found. The document will contain
+                      blank outcome rows for faculty entry.
+                    </p>
+                  )}
                 <label className="faculty-cis-file-label">
                   {data.source ? "Replace Syllabus" : "Attach Syllabus"}
                   <input
