@@ -1,3 +1,4 @@
+import FacultyCisTab from "./FacultyCisTab";
 import {
   CLASS_SCHEDULE,
   attendanceClock,
@@ -36,13 +37,10 @@ import {
 } from "../../../utils/iaResults";
 import {
   clearGeneratedLessonPlan,
-  createDefaultCourseInformationSheet,
   createDefaultLessonExecution,
-  loadCourseInformationSheet,
   loadGeneratedLessonPlan,
   getGeneratedLessonPlanStorageKey,
   loadLessonExecution,
-  saveCourseInformationSheet,
   saveGeneratedLessonPlan,
   saveLessonExecution,
 } from "../utils/lessonPlanStorage";
@@ -106,8 +104,6 @@ export default function FacultySubjectDetailsTab({
   const [subjectRosterError, setSubjectRosterError] = useState("");
   const [subjectAssessmentTab, setSubjectAssessmentTab] =
     useState("lesson-plan");
-  const [cisDraft, setCisDraft] = useState(createDefaultCourseInformationSheet);
-  const [cisStatus, setCisStatus] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(
     () => attendanceClock().date,
   );
@@ -749,8 +745,8 @@ export default function FacultySubjectDetailsTab({
     setSubjectAcademicYear(subject.academic_year);
     setSubjectSemester(String(subject.semester));
     setSelectedSubjectId(id);
-    setLessonSessionType(initialSelection.sessionType || "Theory");
-    setAttendanceSessionType(initialSelection.sessionType || "Theory");
+    setLessonSessionType(initialSelection.sessionType === "CIS" ? "Theory" : initialSelection.sessionType || "Theory");
+    setAttendanceSessionType(initialSelection.sessionType === "CIS" ? "Theory" : initialSelection.sessionType || "Theory");
     applyLoadedGeneratedPlan(
       {
         ...subject,
@@ -758,9 +754,9 @@ export default function FacultySubjectDetailsTab({
         code: subject.subject_code,
         name: subject.subject_name,
       },
-      initialSelection.sessionType || "Theory",
+      initialSelection.sessionType === "CIS" ? "Theory" : initialSelection.sessionType || "Theory",
     );
-    setSubjectAssessmentTab("attendance");
+    setSubjectAssessmentTab(initialSelection.documentType === "CIS" ? "cis" : "attendance");
   }, [initialSelection, assignedSubjects]);
 
   const handleLessonSyllabusUpload = (event) => {
@@ -1323,12 +1319,6 @@ export default function FacultySubjectDetailsTab({
                     ? loadLessonExecution(facultyId, nextSubject)
                     : createDefaultLessonExecution(),
                 );
-                setCisDraft(
-                  nextSubject
-                    ? loadCourseInformationSheet(facultyId, nextSubject)
-                    : createDefaultCourseInformationSheet(),
-                );
-                setCisStatus("");
                 setSubjectAssessmentTab("lesson-plan");
                 setSubjectFormStatus("");
                 setIaExcelFileName("");
@@ -1937,133 +1927,7 @@ export default function FacultySubjectDetailsTab({
                 </div>
               </form>
             ) : subjectAssessmentTab === "cis" ? (
-              <form
-                className="cis-entry-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!selectedSubject) return;
-                  saveCourseInformationSheet(
-                    facultyId,
-                    selectedSubject,
-                    cisDraft,
-                  );
-                  setCisStatus(
-                    "Course Information Sheet (CIS) saved successfully.",
-                  );
-                }}
-              >
-                <section className="subject-entry-section cis-entry-section">
-                  <div className="subject-entry-heading">
-                    <div>
-                      <span className="subject-entry-kicker">
-                        Course Information Sheet
-                      </span>
-                      <h3>CIS Details</h3>
-                    </div>
-                    <span className="delivery-period-pill">
-                      {selectedSubject.code} ·{" "}
-                      {selectedSubjectTeachingHours || "L:T:P:S"}
-                    </span>
-                  </div>
-
-                  <div className="cis-form-grid">
-                    <label className="cis-form-field">
-                      <span>Prerequisites</span>
-                      <input
-                        type="text"
-                        value={cisDraft.prerequisites}
-                        placeholder="e.g. Basic Electronics, Engineering Mathematics"
-                        onChange={(event) => {
-                          setCisDraft((prev) => ({
-                            ...prev,
-                            prerequisites: event.target.value,
-                          }));
-                          setCisStatus("");
-                        }}
-                      />
-                    </label>
-
-                    <label className="cis-form-field">
-                      <span>Assessment / CIE Overview</span>
-                      <input
-                        type="text"
-                        value={cisDraft.assessmentPlan}
-                        placeholder="e.g. IA1 (25) + IA2 (25) + Assignments/Lab (25)"
-                        onChange={(event) => {
-                          setCisDraft((prev) => ({
-                            ...prev,
-                            assessmentPlan: event.target.value,
-                          }));
-                          setCisStatus("");
-                        }}
-                      />
-                    </label>
-
-                    <label className="cis-form-field cis-full-width">
-                      <span>Course Objectives</span>
-                      <textarea
-                        rows={3}
-                        value={cisDraft.courseObjectives}
-                        placeholder="Enter course objectives for this subject..."
-                        onChange={(event) => {
-                          setCisDraft((prev) => ({
-                            ...prev,
-                            courseObjectives: event.target.value,
-                          }));
-                          setCisStatus("");
-                        }}
-                      />
-                    </label>
-
-                    <label className="cis-form-field cis-full-width">
-                      <span>Course Outcomes (COs)</span>
-                      <textarea
-                        rows={3}
-                        value={cisDraft.courseOutcomes}
-                        placeholder="CO1: ...&#10;CO2: ..."
-                        onChange={(event) => {
-                          setCisDraft((prev) => ({
-                            ...prev,
-                            courseOutcomes: event.target.value,
-                          }));
-                          setCisStatus("");
-                        }}
-                      />
-                    </label>
-
-                    <label className="cis-form-field cis-full-width">
-                      <span>Textbooks &amp; Reference Books</span>
-                      <textarea
-                        rows={3}
-                        value={cisDraft.textbooks}
-                        placeholder="List prescribed textbooks and reference materials..."
-                        onChange={(event) => {
-                          setCisDraft((prev) => ({
-                            ...prev,
-                            textbooks: event.target.value,
-                          }));
-                          setCisStatus("");
-                        }}
-                      />
-                    </label>
-                  </div>
-
-                  {cisStatus && (
-                    <p
-                      className="lesson-generator-notice is-success"
-                      role="status"
-                    >
-                      {cisStatus}
-                    </p>
-                  )}
-                </section>
-
-                <div className="subject-form-actions">
-                  <button type="submit" className="subject-submit-button">
-                    Save CIS
-                  </button>
-                </div>
-              </form>
+              <FacultyCisTab key={selectedSubject.allocation_id} subject={selectedSubject} authToken={authToken} />
             ) : subjectAssessmentTab === "ia" ? (
               <form
                 className="ia-entry-form"

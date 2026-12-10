@@ -9,9 +9,11 @@ import HodAttendance from "./HodAttendance";
 import HodReports from "./HodReports";
 import HodActivities from "./HodActivities";
 import HodLessonPlanApprovals from "./HodLessonPlanApprovals";
+import HodCisApprovals from "./HodCisApprovals";
 import {
   getDepartmentOverviewApi,
   getHodLessonPlansApi,
+  cisRequest,
   getFacultiesApi,
   getHodStudentsApi,
   getHodPracticalBatchesApi,
@@ -249,6 +251,7 @@ export default function HodDashboard({
   const authToken =
     currentUser?.token || localStorage.getItem("ajiet_auth_token") || "";
   const [pendingLessonPlans, setPendingLessonPlans] = useState(0);
+  const [pendingCis, setPendingCis] = useState(0);
   useEffect(() => {
     if (!authToken) return undefined;
     const controller = new AbortController();
@@ -257,8 +260,14 @@ export default function HodDashboard({
       if (fetching || controller.signal.aborted) return;
       fetching = true;
       try {
-        const plans = await getHodLessonPlansApi(authToken, null, controller.signal);
-        if (!controller.signal.aborted) setPendingLessonPlans(plans.filter(plan => ["Submitted", "Pending"].includes(plan.hodStatus)).length);
+        const results = await Promise.allSettled([
+          getHodLessonPlansApi(authToken, null, controller.signal),
+          cisRequest(authToken, '/hod', { signal: controller.signal }),
+        ]);
+        if (!controller.signal.aborted) {
+          if (results[0].status === 'fulfilled') setPendingLessonPlans(results[0].value.filter(plan => ["Submitted", "Pending"].includes(plan.hodStatus)).length);
+          if (results[1].status === 'fulfilled') setPendingCis(results[1].value.submissions.filter(item => item.status === 'Submitted').length);
+        }
       } catch { /* Retain the previous pending count while offline. */ }
       finally { fetching = false; }
     }
@@ -1221,10 +1230,11 @@ export default function HodDashboard({
           setActiveTab("profile");
         }}
         notificationCount={
-          pendingLessonPlans + iaSubmissions.filter((item) => item.status === "Pending").length +
+          pendingCis + pendingLessonPlans + iaSubmissions.filter((item) => item.status === "Pending").length +
           leaveRequests.filter((item) => item.status === "Pending").length
         }
         notifications={[
+          ...(pendingCis ? [{ id: "pending-cis", title: "Pending CIS Documents", description: `${pendingCis} waiting for your review`, onClick: () => { setApprovalCategory("cis"); setActiveTab("approvals"); } }] : []),
           ...(pendingLessonPlans ? [{ id: "pending-lesson-plans", title: "Pending Lesson Plans", description: `${pendingLessonPlans} waiting for your review`, onClick: () => { setApprovalCategory("lesson"); setActiveTab("approvals"); } }] : []),
           ...(iaSubmissions.some((item) => item.status === "Pending")
             ? [
@@ -3295,8 +3305,10 @@ export default function HodDashboard({
               <div className="hod-approval-tabs" role="tablist" aria-label="Approval category">
                 <button role="tab" aria-selected={approvalCategory === "ia"} onClick={() => setApprovalCategory("ia")}>IA Marks</button>
                 <button role="tab" aria-selected={approvalCategory === "lesson"} onClick={() => setApprovalCategory("lesson")}>Lesson Plans</button>
+                <button role="tab" aria-selected={approvalCategory === "cis"} onClick={() => setApprovalCategory("cis")}>CIS Documents</button>
               </div>
               {approvalCategory === "lesson" && <HodLessonPlanApprovals authToken={authToken} />}
+              {approvalCategory === "cis" && <HodCisApprovals authToken={authToken} onPendingChange={setPendingCis} />}
               {approvalCategory === "ia" && (
               <div className="erp-card-container p-20">
                 <div className="roster-top-bar">

@@ -590,13 +590,38 @@ export async function submitFacultyIaMarksApi(token, payload) {
   return data;
 }
 
+export async function cisRequest(token, path, options = {}) {
+  const response = await fetch(`${API_BASE_URL}/academic/cis${path}`, { ...options, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to complete the CIS request.');
+  return data;
+}
+export async function downloadCisTemplate(token, id, code) {
+  const response = await fetch(`${API_BASE_URL}/academic/cis/${id}/template`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  if (!response.ok) { const data = await response.json(); throw new Error(data.message || 'Unable to generate CIS.'); }
+  const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = `${code}_CIS.docx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadSubmittedCis(token, id) {
+  const { url } = await cisRequest(token, `/submissions/${id}/download`);
+  // A direct link avoids popup blocking after the asynchronous permission check.
+  const link = document.createElement('a');
+  link.href = url;
+  link.referrerPolicy = 'no-referrer';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 export async function getLessonPlanNotificationsApi(token, signal) {
   const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/notifications`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal });
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || 'Unable to load approval notifications.');
-  return data;
+  const cis = await cisRequest(token, '/notifications', { signal });
+  return { notifications: [...data.notifications, ...cis.notifications].sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt)), unreadCount: data.unreadCount + cis.unreadCount };
 }
 export async function readLessonPlanNotificationApi(token, id) {
+  if (String(id).startsWith('cis-')) return cisRequest(token, `/notifications/${String(id).slice(4)}/read`, { method: 'POST' });
   const response = await fetch(`${API_BASE_URL}/academic/faculty-lesson-plan/notifications/${id}/read`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || 'Unable to mark the notification as read.');

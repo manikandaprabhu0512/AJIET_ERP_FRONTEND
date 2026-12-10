@@ -263,7 +263,7 @@ export default function FacultyDashboard({
             fresh.decision === "Rejected" ? "error" : "success",
           );
           setNotification(
-            `${fresh.context.subjectCode}: Lesson plan ${fresh.decision.toLowerCase()}. HOD remarks: ${fresh.remarks}`,
+            `${fresh.context.subjectCode}: ${fresh.context.documentType === "CIS" ? "CIS" : "Lesson plan"} ${fresh.decision.toLowerCase()}. HOD remarks: ${fresh.remarks}`,
           );
         }
       } catch {
@@ -355,7 +355,7 @@ export default function FacultyDashboard({
         notificationCount={approvalUnread}
         notifications={approvalNotifications.map((item) => ({
           id: `lesson-${item.id}`,
-          title: `${item.context.subjectCode}: Lesson plan ${item.decision.toLowerCase()}`,
+          title: `${item.context.subjectCode}: ${item.context.documentType === "CIS" ? "CIS" : "Lesson plan"} ${item.decision.toLowerCase()}`,
           description: `${item.context.academicYear} ? ${item.context.section} ? ${item.context.sessionType} ? ${item.remarks}`,
           time: new Date(item.createdAt).toLocaleString("en-IN"),
           onClick: () => openApprovalNotification(item),
