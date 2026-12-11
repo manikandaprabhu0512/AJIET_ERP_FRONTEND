@@ -1,4 +1,9 @@
 import FacultyCisTab from "./FacultyCisTab";
+import IaQuestionPapersTab from "./IaQuestionPapersTab";
+import VtuQuestionPapersTab from "./VtuQuestionPapersTab";
+import MaterialsTab from "./MaterialsTab";
+import AttainmentCalculationTab from "./AttainmentCalculationTab";
+import ImpactAnalysisTab from "./ImpactAnalysisTab";
 import {
   CLASS_SCHEDULE,
   attendanceClock,
@@ -1447,6 +1452,60 @@ export default function FacultySubjectDetailsTab({
               >
                 IA Marks
               </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "ia-question-papers"}
+                className={
+                  subjectAssessmentTab === "ia-question-papers" ? "active" : ""
+                }
+                onClick={() => setSubjectAssessmentTab("ia-question-papers")}
+              >
+                IA Question Papers
+              </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "vtu-question-papers"}
+                className={
+                  subjectAssessmentTab === "vtu-question-papers" ? "active" : ""
+                }
+                onClick={() => setSubjectAssessmentTab("vtu-question-papers")}
+              >
+                VTU Question Papers
+              </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "materials"}
+                className={subjectAssessmentTab === "materials" ? "active" : ""}
+                onClick={() => setSubjectAssessmentTab("materials")}
+              >
+                Materials
+              </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "attainment"}
+                className={subjectAssessmentTab === "attainment" ? "active" : ""}
+                onClick={() => setSubjectAssessmentTab("attainment")}
+              >
+                Attainment Calculation
+              </button>
+              <button
+                type="button"
+                disabled={isAssessmentSubmitting}
+                role="tab"
+                aria-selected={subjectAssessmentTab === "impact"}
+                className={subjectAssessmentTab === "impact" ? "active" : ""}
+                onClick={() => setSubjectAssessmentTab("impact")}
+              >
+                Impact Analysis
+              </button>
             </div>
 
             {subjectAssessmentTab === "attendance" ? (
@@ -2127,6 +2186,48 @@ export default function FacultySubjectDetailsTab({
                   </button>
                 </div>
               </form>
+            ) : subjectAssessmentTab === "ia-question-papers" ? (
+              <IaQuestionPapersTab
+                key={`iaqp-${selectedSubject.allocation_id || selectedSubject.id}`}
+                subject={selectedSubject}
+                authToken={authToken}
+                facultyId={facultyId}
+                showToast={showToast}
+              />
+            ) : subjectAssessmentTab === "vtu-question-papers" ? (
+              <VtuQuestionPapersTab
+                key={`vtuqp-${selectedSubject.allocation_id || selectedSubject.id}`}
+                subject={selectedSubject}
+                authToken={authToken}
+                facultyId={facultyId}
+                showToast={showToast}
+              />
+            ) : subjectAssessmentTab === "materials" ? (
+              <MaterialsTab
+                key={`mat-${selectedSubject.allocation_id || selectedSubject.id}`}
+                subject={selectedSubject}
+                authToken={authToken}
+                facultyId={facultyId}
+                showToast={showToast}
+              />
+            ) : subjectAssessmentTab === "attainment" ? (
+              <AttainmentCalculationTab
+                key={`att-${selectedSubject.allocation_id || selectedSubject.id}`}
+                subject={selectedSubject}
+                subjectRoster={subjectRoster}
+                iaMarksDraft={iaMarksDraft}
+                rosterLoading={subjectRosterLoading}
+                showToast={showToast}
+              />
+            ) : subjectAssessmentTab === "impact" ? (
+              <ImpactAnalysisTab
+                key={`imp-${selectedSubject.allocation_id || selectedSubject.id}`}
+                subject={selectedSubject}
+                subjectRoster={subjectRoster}
+                iaMarksDraft={iaMarksDraft}
+                rosterLoading={subjectRosterLoading}
+                showToast={showToast}
+              />
             ) : (
               <div className="lesson-plan-tab-panel">
                 <section className="subject-entry-section lesson-generator-section">

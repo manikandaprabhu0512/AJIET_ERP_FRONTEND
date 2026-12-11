@@ -28,6 +28,7 @@ import {
   deleteFacultyFdpApi,
   addFacultyUniversityResponsibilityApi,
   deleteFacultyUniversityResponsibilityApi,
+  getFacultyAchievementDocumentApi,
 } from "../../../services/apiService";
 import {
   Award,
@@ -50,6 +51,56 @@ import {
 } from "lucide-react";
 
 const DEFAULT_ACADEMIC_YEAR = getDefaultAcademicYear();
+
+const MAX_ACHIEVEMENT_DOC_BYTES = 2.5 * 1024 * 1024;
+const ALLOWED_ACHIEVEMENT_DOC_EXT = /\.(pdf|doc|docx|png|jpe?g|webp|gif)$/i;
+
+const ACHIEVEMENT_DOC_VIEW_MAP = {
+  Publication: { section: "publications", nameField: "documentName" },
+  Patent: { section: "patents", nameField: "certificateName" },
+  Funding: { section: "funding", nameField: "documentName" },
+  Research: { section: "research", nameField: "documentName" },
+  Award: { section: "awards", nameField: "certificateName" },
+  "University Responsibility": {
+    section: "university-responsibilities",
+    nameField: "documentName",
+  },
+};
+
+function readAchievementDocumentFile(file, showToast, onLoaded) {
+  if (!file) return;
+  if (!ALLOWED_ACHIEVEMENT_DOC_EXT.test(file.name)) {
+    showToast?.("Please select a PDF, Word, or image file (JPG, PNG, WebP).");
+    return;
+  }
+  if (file.size === 0 || file.size > MAX_ACHIEVEMENT_DOC_BYTES) {
+    showToast?.("Uploaded document must be 2.5 MB or smaller.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = typeof reader.result === "string" ? reader.result : "";
+    onLoaded({ name: file.name, dataUrl });
+  };
+  reader.onerror = () => {
+    showToast?.("Unable to read the selected document.");
+  };
+  reader.readAsDataURL(file);
+}
+
+function isImagePreviewSource(dataUrl, fileName) {
+  return (
+    /^data:image\//i.test(dataUrl || "") ||
+    /\.(png|jpe?g|webp|gif)$/i.test(fileName || "")
+  );
+}
+
+function isPdfPreviewSource(dataUrl, fileName) {
+  return (
+    /^data:application\/pdf/i.test(dataUrl || "") ||
+    /\.pdf$/i.test(fileName || "")
+  );
+}
 
 const calculateInclusiveDays = (fromDate, toDate) => {
   if (!fromDate || !toDate) return "";
@@ -99,6 +150,13 @@ export default function FacultyAchievementsTab({
 
   // Consolidated View Academic Year Filter
   const [viewFilterYear, setViewFilterYear] = useState("All");
+  const [viewDocumentState, setViewDocumentState] = useState({
+    loading: false,
+    documentData: "",
+    documentName: "",
+    error: "",
+  });
+  const [viewDocumentBlobUrl, setViewDocumentBlobUrl] = useState("");
 
   // Date-range state (From Date / To Date) for each Achievements subtab
   const [sectionDateRanges, setSectionDateRanges] = useState({
@@ -150,6 +208,7 @@ export default function FacultyAchievementsTab({
     citations: 0,
     year: 2026,
     documentName: "",
+    documentData: "",
   };
   const [pubFormData, setPubFormData] = useState(initialPubFormState);
 
@@ -160,10 +219,15 @@ export default function FacultyAchievementsTab({
 
   const handlePubDocumentUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setPubFormData((prev) => ({ ...prev, documentName: file.name }));
-      showToast(`Selected document: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setPubFormData((prev) => ({
+        ...prev,
+        documentName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected document: ${name}`);
+    });
   };
 
   const handlePubFormSubmit = async (e) => {
@@ -188,7 +252,14 @@ export default function FacultyAchievementsTab({
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyPublicationApi(payload, authToken);
-      setPublicationsList((prev) => [created, ...prev]);
+      setPublicationsList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast(`Publication "${created.titleOfPaper.slice(0, 32)}..." added and stored in DB!`);
       setPubFormData({
         ...initialPubFormState,
@@ -227,6 +298,7 @@ export default function FacultyAchievementsTab({
     status: "Published",
     patentType: "Utility",
     certificateName: "",
+    documentData: "",
   };
   const [patentFormData, setPatentFormData] = useState(initialPatentFormState);
 
@@ -237,10 +309,15 @@ export default function FacultyAchievementsTab({
 
   const handlePatentCertificateUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setPatentFormData((prev) => ({ ...prev, certificateName: file.name }));
-      showToast(`Selected certificate: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setPatentFormData((prev) => ({
+        ...prev,
+        certificateName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected certificate: ${name}`);
+    });
   };
 
   const handlePatentFormSubmit = async (e) => {
@@ -269,7 +346,14 @@ export default function FacultyAchievementsTab({
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyPatentApi(payload, authToken);
-      setPatentsList((prev) => [created, ...prev]);
+      setPatentsList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast(`Patent "${created.title.slice(0, 32)}..." registered and stored in DB!`);
       setPatentFormData({
         ...initialPatentFormState,
@@ -306,6 +390,7 @@ export default function FacultyAchievementsTab({
     fundAmount: "",
     status: "Submitted",
     documentName: "",
+    documentData: "",
   };
   const [fundingFormData, setFundingFormData] = useState(initialFundingFormState);
   const [achievementViewRecord, setAchievementViewRecord] = useState(null);
@@ -317,10 +402,15 @@ export default function FacultyAchievementsTab({
 
   const handleFundingDocumentUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setFundingFormData((prev) => ({ ...prev, documentName: file.name }));
-      showToast(`Selected document: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setFundingFormData((prev) => ({
+        ...prev,
+        documentName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected document: ${name}`);
+    });
   };
 
   const handleFundingFormSubmit = async (e) => {
@@ -353,7 +443,14 @@ export default function FacultyAchievementsTab({
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyFundingApi(payload, authToken);
-      setFundingList((prev) => [created, ...prev]);
+      setFundingList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast(`Funding record "${created.projectTitle.slice(0, 32)}..." saved to database!`);
       setFundingFormData({
         ...initialFundingFormState,
@@ -388,6 +485,7 @@ export default function FacultyAchievementsTab({
     status: "Course Work Completion",
     researchDate: "",
     documentName: "",
+    documentData: "",
   };
   const [researchFormData, setResearchFormData] = useState(initialResearchFormState);
 
@@ -398,10 +496,15 @@ export default function FacultyAchievementsTab({
 
   const handleResearchDocumentUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setResearchFormData((prev) => ({ ...prev, documentName: file.name }));
-      showToast(`Selected document: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setResearchFormData((prev) => ({
+        ...prev,
+        documentName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected document: ${name}`);
+    });
   };
 
   const handleResearchFormSubmit = async (e) => {
@@ -434,7 +537,14 @@ export default function FacultyAchievementsTab({
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyResearchApi(payload, authToken);
-      setResearchList((prev) => [created, ...prev]);
+      setResearchList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast("Research record saved to database!");
       setResearchFormData(initialResearchFormState);
       setShowAddResearchForm(false);
@@ -463,6 +573,7 @@ export default function FacultyAchievementsTab({
     awardAgency: "",
     awardDate: "",
     certificateName: "",
+    documentData: "",
   };
   const [awardFormData, setAwardFormData] = useState(initialAwardFormState);
 
@@ -473,10 +584,15 @@ export default function FacultyAchievementsTab({
 
   const handleAwardFileUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setAwardFormData((prev) => ({ ...prev, certificateName: file.name }));
-      showToast(`Selected file: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setAwardFormData((prev) => ({
+        ...prev,
+        certificateName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected file: ${name}`);
+    });
   };
 
   const handleAwardFormSubmit = async (e) => {
@@ -503,7 +619,14 @@ export default function FacultyAchievementsTab({
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyAwardApi(payload, authToken);
-      setAwardsList((prev) => [created, ...prev]);
+      setAwardsList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast(`Award "${(created.awardName || created.awardTitle || "").slice(0, 32)}..." saved to database!`);
       setAwardFormData(initialAwardFormState);
       setShowAddAwardForm(false);
@@ -685,6 +808,7 @@ export default function FacultyAchievementsTab({
     fromDate: "",
     toDate: "",
     documentName: "",
+    documentData: "",
   };
   const [univRespFormData, setUnivRespFormData] = useState(
     initialUnivRespFormState,
@@ -697,10 +821,15 @@ export default function FacultyAchievementsTab({
 
   const handleUnivRespDocumentUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setUnivRespFormData((prev) => ({ ...prev, documentName: file.name }));
-      showToast(`Selected document: ${file.name}`);
-    }
+    e.target.value = "";
+    readAchievementDocumentFile(file, showToast, ({ name, dataUrl }) => {
+      setUnivRespFormData((prev) => ({
+        ...prev,
+        documentName: name,
+        documentData: dataUrl,
+      }));
+      showToast(`Selected document: ${name}`);
+    });
   };
 
   const handleUnivRespFormSubmit = async (e) => {
@@ -730,13 +859,21 @@ export default function FacultyAchievementsTab({
         fromDate: univRespFormData.fromDate,
         toDate: univRespFormData.toDate,
         documentName: univRespFormData.documentName || "",
+        documentData: univRespFormData.documentData || "",
         facultyId: profileData.facultyId || currentUser?.username || "DEFAULT",
       };
       const created = await addFacultyUniversityResponsibilityApi(
         payload,
         authToken,
       );
-      setUniversityResponsibilitiesList((prev) => [created, ...prev]);
+      setUniversityResponsibilitiesList((prev) => [
+        {
+          ...created,
+          hasDocument: Boolean(created.hasDocument || payload.documentData),
+          documentData: payload.documentData || "",
+        },
+        ...prev,
+      ]);
       showToast("University Responsibility saved to database!");
       setUnivRespFormData(initialUnivRespFormState);
       setShowAddUnivRespForm(false);
@@ -804,6 +941,137 @@ export default function FacultyAchievementsTab({
       isCurrent = false;
     };
   }, [profileLoading, profileData.facultyId, currentUser?.username, authToken]);
+
+  useEffect(() => {
+    let active = true;
+    if (!achievementViewRecord) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: "",
+            documentName: "",
+            error: "",
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const docCfg = ACHIEVEMENT_DOC_VIEW_MAP[achievementViewRecord.type];
+    const recordData = achievementViewRecord.data || {};
+    const existingName = docCfg ? recordData[docCfg.nameField] || "" : "";
+    if (!docCfg) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: "",
+            documentName: "",
+            error: "",
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (recordData.documentData) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: recordData.documentData,
+            documentName: existingName,
+            error: "",
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const targetId = recordData.dbId || recordData.id;
+    if (!targetId || (!recordData.hasDocument && !existingName)) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: "",
+            documentName: existingName,
+            error: "",
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setViewDocumentState({
+        loading: true,
+        documentData: "",
+        documentName: existingName,
+        error: "",
+      });
+      try {
+        const res = await getFacultyAchievementDocumentApi(
+          docCfg.section,
+          targetId,
+          authToken,
+        );
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: res.documentData || "",
+            documentName: res.documentName || existingName,
+            error: "",
+          });
+        }
+      } catch (err) {
+        if (active) {
+          setViewDocumentState({
+            loading: false,
+            documentData: "",
+            documentName: existingName,
+            error: err.message || "Unable to load uploaded document.",
+          });
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [achievementViewRecord, authToken]);
+
+  useEffect(() => {
+    const rawData = viewDocumentState.documentData;
+    let objectUrl = "";
+    const match = /^data:([^;]+);base64,(.+)$/i.exec(rawData || "");
+    if (match) {
+      try {
+        const binary = atob(match[2]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: match[1] }));
+      } catch {
+        objectUrl = "";
+      }
+    }
+    Promise.resolve().then(() => setViewDocumentBlobUrl(objectUrl));
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [viewDocumentState.documentData]);
 
   // Pre-fill dynamic faculty display name in new achievement forms once profile loads
   useEffect(() => {
@@ -5093,6 +5361,76 @@ export default function FacultyAchievementsTab({
                   ))}
                 </>
               )}
+              {(() => {
+                const docCfg = ACHIEVEMENT_DOC_VIEW_MAP[achievementViewRecord.type];
+                if (!docCfg) return null;
+                const docName =
+                  viewDocumentState.documentName ||
+                  achievementViewRecord.data[docCfg.nameField] ||
+                  "";
+                const docData = viewDocumentState.documentData;
+                if (!docName && !docData && !viewDocumentState.loading) return null;
+                const downloadHref = viewDocumentBlobUrl || docData;
+                const isImg = isImagePreviewSource(docData, docName);
+                const isPdf = isPdfPreviewSource(docData, docName);
+                return (
+                  <div className="achievement-detail-item achievement-doc-preview-card">
+                    <div className="achievement-doc-preview-header">
+                      <div>
+                        <span>Uploaded Document Preview</span>
+                        <strong>{docName || "Attached Document"}</strong>
+                      </div>
+                      {downloadHref && (
+                        <div className="achievement-doc-preview-actions">
+                          <a
+                            href={downloadHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-secondary-action"
+                          >
+                            <ExternalLink size={14} />
+                            <span>Open</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                    {viewDocumentState.loading ? (
+                      <div className="achievement-doc-empty">
+                        Loading uploaded document preview...
+                      </div>
+                    ) : viewDocumentState.error ? (
+                      <div className="achievement-doc-empty">
+                        {viewDocumentState.error}
+                      </div>
+                    ) : !docData ? (
+                      <div className="achievement-doc-empty">
+                        Only the file name was stored for this earlier record. Re-upload the document on a new entry to preview it directly here.
+                      </div>
+                    ) : isImg ? (
+                      <div className="achievement-doc-image-wrap">
+                        <img
+                          src={docData}
+                          alt={docName || `${achievementViewRecord.type} document`}
+                          className="achievement-doc-preview-img"
+                        />
+                      </div>
+                    ) : isPdf && viewDocumentBlobUrl ? (
+                      <iframe
+                        src={viewDocumentBlobUrl}
+                        title={docName || "PDF Preview"}
+                        className="achievement-doc-preview-frame"
+                      />
+                    ) : (
+                      <div className="achievement-doc-file-card">
+                        <FileText size={20} />
+                        <span>
+                          Document ready to view or download ({docName || "attachment"}).
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <div className="modal-footer-bar">
               <button
