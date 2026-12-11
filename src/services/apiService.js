@@ -1028,6 +1028,69 @@ async function firstLoginRequest(action, body) {
 export const resendFirstLoginOtpApi = challengeToken => firstLoginRequest("resend", { challengeToken });
 export const updateFirstLoginEmailApi = (challengeToken, email) => firstLoginRequest("update-email", { challengeToken, email });
 export const verifyFirstLoginOtpApi = (challengeToken, otp) => firstLoginRequest("verify", { challengeToken, otp });
+
+export async function getFacultyAchievementDocumentApi(section, recordId, token = "") {
+  const headers = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(
+    `${API_BASE_URL}/academic/faculty-achievements/${encodeURIComponent(section)}/${encodeURIComponent(recordId)}/document`,
+    { headers, cache: "no-store" },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to load achievement document");
+  return data;
+}
+
+export async function getFacultySubjectResourcesApi(params, token) {
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      qs.set(k, String(v));
+    }
+  });
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-subject-resources?${qs.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to load subject resources");
+  return data.resources || [];
+}
+
+export async function addFacultySubjectResourceApi(payload, token) {
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-subject-resources`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to upload subject resource");
+  return data.resource;
+}
+
+export async function getFacultySubjectResourceFileApi(id, token) {
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-subject-resources/${encodeURIComponent(id)}/file`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to load resource preview");
+  return data;
+}
+
+export async function deleteFacultySubjectResourceApi(id, token) {
+  const res = await fetch(`${API_BASE_URL}/academic/faculty-subject-resources/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Failed to delete resource");
+  return data;
+}
 export const completeFirstLoginApi = (challengeToken, passwordToken, newPassword) => firstLoginRequest("complete", { challengeToken, passwordToken, newPassword });
 
 export async function completeHodProfileApi(profileToken, fields, photo, signature) {
