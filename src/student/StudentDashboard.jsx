@@ -833,34 +833,34 @@ export default function StudentDashboard({
     if (activeTab !== "extracurricular") return;
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
+    let cancelled = false;
 
     setActivitiesLoading(true);
     setActivitiesError(null);
     getStudentActivitiesApi(usn, authToken)
       .then((data) => {
-        setActivitiesData(data);
-        // Default semester in form to current max semester
-        if (
-          data.eligibleSemesters &&
-          data.eligibleSemesters.length > 0 &&
-          !activityForm.semester
-        ) {
-          setActivityForm((prev) => ({
-            ...prev,
-            semester: data.eligibleSemesters[data.eligibleSemesters.length - 1],
-          }));
-        }
+        if (cancelled) return;
+        const profileSemester = Number(String(studentData.currentSemester).match(/\d+/)?.[0]);
+        const maxSemester = Math.min(Number(data.maxSemester) || 1, profileSemester || Number(data.maxSemester) || 1);
+        const eligibleSemesters = Array.from({ length: maxSemester }, (_, i) => i + 1);
+        setActivitiesData({ ...data, maxSemester, eligibleSemesters });
+        setActivityForm((prev) => eligibleSemesters.includes(Number(prev.semester))
+          ? prev
+          : { ...prev, semester: maxSemester });
+        setActivitySemFilter((prev) => prev === "ALL" || eligibleSemesters.includes(Number(prev)) ? prev : "ALL");
       })
       .catch((err) => {
+        if (cancelled) return;
         setActivitiesError(
           err.message || "Failed to load extracurricular activities",
         );
       })
       .finally(() => {
-        setActivitiesLoading(false);
+        if (!cancelled) setActivitiesLoading(false);
       });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, studentData.usn, authToken]);
+  }, [activeTab, studentData.usn, studentData.currentSemester, authToken]);
 
   // Handle Certificate Image Pick and Base64 conversion
   const handleCertificateFileChange = (e) => {
@@ -900,7 +900,7 @@ export default function StudentDashboard({
     const usn = studentData.usn || currentUser?.username;
     if (!usn) return;
 
-    if (!activityForm.semester) {
+    if (!activitiesData.eligibleSemesters.includes(Number(activityForm.semester))) {
       setActivitySubmitMsg({
         type: "error",
         text: "Please select an eligible semester.",
@@ -1776,14 +1776,14 @@ export default function StudentDashboard({
                                   </td>
                                 </tr>
                               )}
-                              <tr>
+                              {/* <tr>
                                 <td
                                   colSpan={13}
                                   className="student-report-signature"
                                 >
                                   Student signature
                                 </td>
-                              </tr>
+                              </tr> */}
                             </tfoot>
                           </table>
                         </div>

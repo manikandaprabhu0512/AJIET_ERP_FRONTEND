@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import { Bell, CheckCheck, Loader2, Search, X } from "lucide-react";
-import FacultyNotificationCard from "../common/FacultyNotificationCard";
-import { notificationIsRead } from "../utils/messagePresentation";
+import "../common/Messaging.css";
+import {
+  notificationTime,
+  notificationIsRead,
+} from "../utils/messagePresentation";
 import Toast from "../common/Toast";
 import "./StudentNotificationsTab.css";
 
@@ -47,7 +50,6 @@ export default function StudentNotificationsTab({
     try {
       await Promise.all(ids.map((id) => onMarkRead?.(id)));
     } catch {
-      dialog.current?.close();
       setActionError("Unable to update the read status. Please try again.");
     } finally {
       setPending([]);
@@ -56,6 +58,7 @@ export default function StudentNotificationsTab({
   const open = (message) => {
     setSelectedId(message.id);
     dialog.current.showModal();
+    if (!notificationIsRead(message) && onMarkRead) void markRead([message.id]);
   };
   const close = () => {
     dialog.current.close();
@@ -178,13 +181,41 @@ export default function StudentNotificationsTab({
             </p>
             <div className="student-message-list">
               {filtered.map((message) => (
-                <FacultyNotificationCard
+                <button
+                  type="button"
+                  className={`student-inbox-row${notificationIsRead(message) ? "" : " is-unread"}`}
                   key={message.id}
-                  message={message}
-                  onOpen={() => open(message)}
-                  onMarkRead={() => markRead([message.id])}
-                  busy={!!pending.length}
-                />
+                  onClick={() => open(message)}
+                >
+                  <span
+                    className="student-inbox-dot"
+                    aria-label={notificationIsRead(message) ? "Read" : "Unread"}
+                  />
+                  <span className="student-inbox-sender">
+                    {message.faculty_name || message.facultyName || "Faculty"}
+                  </span>
+                  <span className="student-inbox-course">
+                    {message.subject_name ||
+                      message.subject_code ||
+                      "Announcement"}
+                  </span>
+                  <span className="student-inbox-summary">
+                    <span className="student-inbox-title">
+                      {message.subject || "Message from faculty"}
+                    </span>
+                    <span className="student-inbox-preview">
+                      {" "}
+                      &mdash; {String(message.body || "").replace(/\s+/g, " ")}
+                    </span>
+                  </span>
+                  <time
+                    className="student-inbox-time"
+                    dateTime={message.sent_at || undefined}
+                    title={notificationTime(message.sent_at)}
+                  >
+                    {inboxTime(message.sent_at)}
+                  </time>
+                </button>
               ))}
             </div>
           </>
@@ -192,15 +223,20 @@ export default function StudentNotificationsTab({
       </section>
       <dialog
         ref={dialog}
-        className="portal-message-dialog"
+        className="portal-message-dialog student-inbox-dialog"
         aria-labelledby="student-message-detail-title"
         onClose={() => setSelectedId(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
       >
-        <header className="portal-message-dialog-heading">
-          <h2 id="student-message-detail-title">Faculty Message</h2>
+        <header className="student-inbox-detail-heading">
+          <h2 id="student-message-detail-title">
+            {selected?.subject || "Message from faculty"}
+          </h2>
           <button
             type="button"
-            className="portal-message-close"
+            className="student-inbox-close"
             onClick={close}
             aria-label="Close message"
           >
@@ -209,24 +245,33 @@ export default function StudentNotificationsTab({
         </header>
         {selected && (
           <>
-            <div className="portal-message-dialog-body">
-              <FacultyNotificationCard message={selected} expanded />
+            <div className="student-inbox-detail-meta">
+              <div>
+                <strong>
+                  {selected.faculty_name || selected.facultyName || "Faculty"}
+                </strong>
+                <span>{selected.subject_name || "Faculty announcement"}</span>
+              </div>
+              <time dateTime={selected.sent_at || undefined}>
+                {notificationTime(selected.sent_at)}
+              </time>
+              <p>
+                {[
+                  selected.subject_code,
+                  selected.semester && `Semester ${selected.semester}`,
+                  selected.section,
+                  selected.academic_year,
+                ]
+                  .filter(Boolean)
+                  .join(" \u00b7 ")}
+              </p>
             </div>
-            <footer className="portal-message-dialog-footer">
-              <span>Read-only notification. Replies are not available.</span>
-              {!notificationIsRead(selected) ? (
-                <button
-                  type="button"
-                  className="portal-messaging-secondary"
-                  disabled={!!pending.length}
-                  onClick={() => markRead([selected.id])}
-                >
-                  {pending.length ? "Updating..." : "Mark as Read"}
-                </button>
-              ) : (
-                <span>Marked as read</span>
-              )}
-            </footer>
+            <div className="student-inbox-detail-body">{selected.body}</div>
+            {actionError && (
+              <p className="student-inbox-read-error" role="alert">
+                {actionError}
+              </p>
+            )}
           </>
         )}
       </dialog>
@@ -239,4 +284,33 @@ export default function StudentNotificationsTab({
       )}
     </div>
   );
+}
+
+function inboxTime(value) {
+  const date = value && new Date(value);
+  if (!date || Number.isNaN(date.getTime())) return "";
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+  const year = new Intl.DateTimeFormat("en", {
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  return new Intl.DateTimeFormat(
+    "en-GB",
+    day.format(date) === day.format(new Date())
+      ? {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+          timeZone: "Asia/Kolkata",
+        }
+      : {
+          day: "2-digit",
+          month: "short",
+          year:
+            year.format(date) === year.format(new Date())
+              ? undefined
+              : "numeric",
+          timeZone: "Asia/Kolkata",
+        },
+  ).format(date);
 }

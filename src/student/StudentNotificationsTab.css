@@ -82,3 +82,229 @@
     align-items: flex-start;
   }
 }
+
+/* Compact student inbox; shared faculty message previews keep their own layout. */
+.student-messaging-ui .student-message-list {
+  display: block;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.student-messaging-ui .student-inbox-row {
+  display: grid;
+  grid-template-columns: 8px minmax(100px, 165px) minmax(90px, 155px) minmax(
+      0,
+      1fr
+    ) 85px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 18px;
+  border: 0;
+  border-bottom: 1px solid #e6edf3;
+  background: #fff;
+  color: #334155;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.student-messaging-ui .student-inbox-row:last-child {
+  border-bottom: 0;
+}
+.student-messaging-ui .student-inbox-row.is-unread {
+  background: #f3f8ff;
+  color: #0f2745;
+}
+.student-messaging-ui .student-inbox-row:hover {
+  background: #eaf2fc;
+}
+.student-messaging-ui .student-inbox-row:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: -3px;
+}
+.student-inbox-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.is-unread .student-inbox-dot {
+  background: #0284c7;
+}
+.student-inbox-sender,
+.student-inbox-course,
+.student-inbox-summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.student-inbox-sender {
+  font-size: 14px;
+  font-weight: 500;
+}
+.student-inbox-course {
+  color: #64748b;
+  font-size: 13px;
+}
+.student-inbox-summary {
+  font-size: 14px;
+}
+.student-inbox-title {
+  font-weight: 500;
+}
+.is-unread .student-inbox-sender,
+.is-unread .student-inbox-title {
+  font-weight: 700;
+}
+.student-inbox-preview {
+  color: #7b899a;
+  font-weight: 400;
+}
+.student-inbox-time {
+  color: #64748b;
+  text-align: right;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.portal-message-dialog.student-inbox-dialog {
+  width: min(740px, calc(100vw - 32px));
+  border-radius: 14px;
+  border: 1px solid #dce5ef;
+}
+.student-inbox-dialog::backdrop {
+  background: #10243a66;
+  backdrop-filter: blur(2px);
+}
+.student-inbox-detail-heading {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 30px 18px;
+  background: white;
+  z-index: 1;
+}
+.student-inbox-detail-heading h2 {
+  margin: 0;
+  color: #042d57;
+  font-size: 23px;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.student-inbox-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: pointer;
+}
+.student-inbox-close:hover {
+  background: #e2e8f0;
+  color: #042d57;
+}
+.student-inbox-detail-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  margin: 0 30px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+.student-inbox-detail-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.student-inbox-detail-meta strong {
+  color: #334155;
+  font-weight: 600;
+}
+.student-inbox-detail-meta span,
+.student-inbox-detail-meta time,
+.student-inbox-detail-meta p {
+  color: #718096;
+}
+.student-inbox-detail-meta time {
+  font-size: 12px;
+  padding-top: 2px;
+}
+.student-inbox-detail-meta p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+.student-inbox-detail-body {
+  padding: 26px 30px 36px;
+  min-height: 135px;
+  color: #24364b;
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .student-messaging-ui .student-inbox-row {
+    grid-template-columns: 6px minmax(70px, 1fr) minmax(55px, 1fr) 70px;
+    gap: 6px 10px;
+    padding: 13px 12px;
+  }
+  .student-inbox-sender {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 13px;
+  }
+  .student-inbox-dot {
+    grid-row: 1;
+  }
+  .student-inbox-course {
+    grid-column: 3;
+    grid-row: 1;
+    font-size: 12px;
+  }
+  .student-inbox-time {
+    grid-column: 4;
+    grid-row: 1;
+    font-size: 11px;
+  }
+  .student-inbox-summary {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    font-size: 13px;
+  }
+  .student-inbox-detail-heading {
+    padding: 20px 20px 14px;
+  }
+  .student-inbox-detail-heading h2 {
+    font-size: 20px;
+  }
+  .student-inbox-detail-meta {
+    grid-template-columns: 1fr;
+    margin: 0 20px;
+    gap: 8px;
+  }
+  .student-inbox-detail-meta time {
+    grid-row: 3;
+  }
+  .student-inbox-detail-body {
+    padding: 22px 20px 28px;
+  }
+}
+.student-inbox-read-error {
+  margin: 0 30px 22px;
+  color: #b91c1c;
+  font-size: 13px;
+}
